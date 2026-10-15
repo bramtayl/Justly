@@ -16,7 +16,6 @@ struct Voice {
 
 template <typename SubVoice>  // type properties
 concept VoiceInterface = std::derived_from<SubVoice, Voice> && requires() {
-  { SubVoice::get_pitched() } -> std::same_as<const char*>;
   { SubVoice::is_pitched() } -> std::same_as<bool>;
   { SubVoice::get_name_column() } -> std::same_as<int>;
 };

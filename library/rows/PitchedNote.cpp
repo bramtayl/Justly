@@ -78,10 +78,7 @@ auto PitchedNote::get_cells_mime() -> const char* {
   return "application/prs.pitched_notes_cells+xml";
 }
 
-auto PitchedNote::get_pitched() -> const char* {
-  // translated where it's shown
-  return QT_TRANSLATE_NOOP("QObject", "pitched");
-}
+auto PitchedNote::is_pitched() -> bool { return true; }
 
 auto PitchedNote::get_data(const int column_number) const -> QVariant {
   if (is_interval_column(column_number)) {

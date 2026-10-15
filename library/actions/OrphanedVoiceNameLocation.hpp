@@ -18,7 +18,8 @@ void warn_reassigned_voices(QWidget& parent, const int reassigned_count,
   QTextStream stream(&message);
   stream << QObject::tr("Reassigning ") << reassigned_count
          << (is_clipboard ? QObject::tr(" clipboard ") : QObject::tr(" "))
-         << QObject::tr(SubNote::get_pitched()) << QObject::tr(" note")
+         << QObject::tr(get_pitched(SubNote::is_pitched()))
+         << QObject::tr(" note")
          << (reassigned_count == 1 ? QObject::tr(" voice")
                                    : QObject::tr(" voices"))
          << QObject::tr(" to the first remaining voice \"")

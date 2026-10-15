@@ -31,7 +31,7 @@ void append_piano_roll_events(QList<PianoRollNoteEvent>& events,
     event.note_number = note_number;
     event.voice_number =
         get_voice_number(get_voices<SubNote>(song), sub_note.voice_name);
-    event.is_pitched = std::same_as<SubNote, PitchedNote>;
+    event.is_pitched = SubNote::is_pitched();
     if constexpr (std::same_as<SubNote, PitchedNote>) {
       event.frequency =
           play_state.current_key * interval_to_double(sub_note.interval);

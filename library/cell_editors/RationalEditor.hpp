@@ -4,7 +4,11 @@
 
 #include "cell_types/Rational.hpp"
 
+class QLayout;
 class QSpinBox;
+
+// leaves an even gap around a row of spin boxes
+void set_spin_box_row_margins(QLayout& row_layout);
 
 struct RationalEditor : QWidget {
   Q_OBJECT

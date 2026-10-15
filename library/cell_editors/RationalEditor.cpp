@@ -4,6 +4,12 @@
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QSpinBox>
 
+void set_spin_box_row_margins(QLayout& row_layout) {
+  // spin box frames already leave a blank pixel above and below themselves,
+  // so only pad the sides
+  row_layout.setContentsMargins(1, 0, 1, 0);
+}
+
 RationalEditor::RationalEditor(QWidget* const parent_pointer)
     : QWidget(parent_pointer),
       numerator_box(*(new QSpinBox)),
@@ -22,7 +28,7 @@ RationalEditor::RationalEditor(QWidget* const parent_pointer)
   row_layout.addWidget(
       new QLabel("/"));  // NOLINT(cppcoreguidelines-owning-memory)
   row_layout.addWidget(&denominator_box);
-  row_layout.setContentsMargins(1, 0, 1, 0);
+  set_spin_box_row_margins(row_layout);
 }
 
 auto RationalEditor::value() const -> Rational {

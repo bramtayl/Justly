@@ -9,6 +9,11 @@ auto to_int(const double value) -> int {
   return static_cast<int>(std::round(value));
 }
 
+auto get_pitched(const bool is_pitched) -> const char* {
+  return is_pitched ? QT_TRANSLATE_NOOP("QObject", "pitched")
+                    : QT_TRANSLATE_NOOP("QObject", "unpitched");
+}
+
 auto get_clipboard() -> QClipboard& {
   return get_reference(QGuiApplication::clipboard());
 }

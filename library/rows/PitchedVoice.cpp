@@ -4,11 +4,6 @@
 
 PitchedVoice::PitchedVoice() : Voice() { program = "Grand Piano"; }
 
-auto PitchedVoice::get_pitched() -> const char* {
-  // translated where it's shown
-  return QT_TRANSLATE_NOOP("QObject", "pitched");
-}
-
 auto PitchedVoice::is_pitched() -> bool { return true; }
 
 auto PitchedVoice::get_name_column() -> int {
@@ -98,7 +93,7 @@ void PitchedVoice::column_to_xml(xmlNode& node, const int column_number) const {
       Q_UNREACHABLE();
     case PitchedVoiceColumn::name_column:
       // only reached when saving: copy/cut are disabled when a voice name
-      // is selected; see ReplaceTable.cpp's update_actions
+      // is selected; see replace_table.cpp's update_actions
       maybe_add_qstring_to_xml(node, "name", name);
       break;
     case PitchedVoiceColumn::instrument_column:

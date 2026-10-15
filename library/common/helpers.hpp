@@ -61,6 +61,9 @@ template <typename Thing>
 
 [[nodiscard]] auto to_int(double value) -> int;
 
+// "pitched" or "unpitched", translated where it's shown
+[[nodiscard]] auto get_pitched(bool is_pitched) -> const char*;
+
 [[nodiscard]] auto get_clipboard() -> QClipboard&;
 
 // forgets every undo command and marks the result as saved, e.g. after

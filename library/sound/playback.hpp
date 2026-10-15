@@ -100,7 +100,7 @@ template <VoiceInterface SubVoice>
             velocity, play_state.current_time + VOICE_PREVIEW_MILLISECONDS,
             [&voice](QTextStream& stream) -> void {
               stream << QObject::tr(" for ")
-                     << QObject::tr(SubVoice::get_pitched())
+                     << QObject::tr(get_pitched(SubVoice::is_pitched()))
                      << QObject::tr(" voice \"") << voice.name
                      << QObject::tr("\"");
             })) {

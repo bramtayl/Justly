@@ -24,7 +24,7 @@ struct PitchedNote : Note {
 
   [[nodiscard]] static auto get_cells_mime() -> const char*;
 
-  [[nodiscard]] static auto get_pitched() -> const char*;
+  [[nodiscard]] static auto is_pitched() -> bool;
 
   [[nodiscard]] auto get_data(int column_number) const -> QVariant;
 

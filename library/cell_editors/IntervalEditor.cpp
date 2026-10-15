@@ -25,7 +25,7 @@ IntervalEditor::IntervalEditor(QWidget* const parent_pointer)
   row_layout.addWidget(
       new QLabel("o"));  // NOLINT(cppcoreguidelines-owning-memory)
   row_layout.addWidget(&octave_box);
-  row_layout.setContentsMargins(1, 0, 1, 0);
+  set_spin_box_row_margins(row_layout);
 }
 
 auto IntervalEditor::value() const -> Interval {

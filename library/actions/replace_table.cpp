@@ -1,13 +1,14 @@
-#include "actions/ReplaceTable.hpp"
+#include "actions/replace_table.hpp"
 
 #include <QtWidgets/QHeaderView>
 #include <QtWidgets/QLabel>
 #include <memory>
 
-#include "actions/ChangeId.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "widgets/ControlsColumn.hpp"
+#include "widgets/SwitchColumn.hpp"
+#include "widgets/SwitchTable.hpp"
 
 namespace {
 
@@ -15,9 +16,6 @@ template <RowInterface SubRow>
 void show_model(SwitchTable& switch_table, RowsModel<SubRow>& rows_model,
                 const RowType row_type) {
   set_model(switch_table, rows_model);
-  // fit each column to its contents, but at least as wide as its editor (if
-  // it's editable), and make rows as tall as the tallest editor, so editing a
-  // cell doesn't squash it
   const auto grid_width = switch_table.showGrid() ? 1 : 0;
   auto row_height = 0;
   for (auto column = 0; column < SubRow::get_number_of_columns(); column++) {
@@ -51,7 +49,6 @@ void show_notes(SwitchTable& switch_table, RowsModel<SubNote>& notes_model,
   }
 }
 
-// use to disable voice name copy-pasting and deleting
 template <RowInterface SubRow>
 auto selects_voice_name(const RowsModel<SubRow>& /*rows_model*/,
                         const QItemSelection& selection) -> bool {
@@ -68,14 +65,10 @@ auto selects_voice_name(const RowsModel<SubRow>& /*rows_model*/,
 
 auto every_row_selected(const QAbstractItemModel& model,
                         const QItemSelection& selection) -> bool {
-  // if the selection is empty, there won't be any range
   return selection.size() == 1 &&
          get_number_of_rows(selection.at(0)) >= model.rowCount();
 }
 
-// mirrors the switch table's current selection onto the piano roll (which
-// note bar(s) get highlighted, where the cursor jumps to); an empty
-// selection clears both
 void update_piano_roll_selection(PianoRollWidget& piano_roll_widget,
                                  const WindowBody& window_body) {
   set_piano_roll_selection(
@@ -97,7 +90,6 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
   const auto current_row_type = switch_table.delegate.current_row_type;
   const auto is_voice = is_voice_type(current_row_type);
 
-  // only chords and pitched notes have intervals
   set_interval_rows_are_enabled(
       controls_column,
       anything_selected && (current_row_type == RowType::chord_type ||
@@ -117,11 +109,9 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
   edit_menu.copy_action.setEnabled(can_copy_paste);
   auto& paste_menu = edit_menu.paste_menu;
   paste_menu.paste_over_action.setEnabled(can_copy_paste);
-  // pasting new rows disabled for voices
   paste_menu.paste_after_action.setEnabled(can_copy_paste && !is_voice);
   paste_menu.paste_into_start_action.setEnabled(!is_voice);
   edit_menu.delete_cells_action.setEnabled(can_copy_paste);
-  // can't remove every voice
   const auto removing_every_voice_row =
       is_voice &&
       every_row_selected(get_reference(switch_table.model()), selection);
@@ -225,32 +215,4 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
         update_actions(song_menu_bar, window_body, selection_model);
         update_piano_roll_selection(piano_roll_widget, window_body);
       });
-}
-
-auto ReplaceTable::id() const -> int { return REPLACE_TABLE_ID; }
-
-auto ReplaceTable::mergeWith(const QUndoCommand* const next_command_pointer)
-    -> bool {
-  Q_ASSERT(next_command_pointer != nullptr);
-  const auto& next_command =
-      get_reference(dynamic_cast<const ReplaceTable*>(next_command_pointer));
-  const auto next_row_type = next_command.new_row_type;
-  const auto next_chord_number = next_command.new_chord_number;
-  if (old_row_type == next_row_type && old_chord_number == next_chord_number) {
-    setObsolete(true);
-  }
-  new_row_type = next_row_type;
-  new_chord_number = next_chord_number;
-  new_note_number = next_command.new_note_number;
-  return true;
-}
-
-void ReplaceTable::undo() {
-  replace_table(song_menu_bar, window_body, old_row_type, old_chord_number,
-                piano_roll_widget);
-}
-
-void ReplaceTable::redo() {
-  replace_table(song_menu_bar, window_body, new_row_type, new_chord_number,
-                piano_roll_widget, new_note_number);
 }

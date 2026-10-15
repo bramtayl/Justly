@@ -7,8 +7,6 @@ static const auto MIDDLE_C_MIDI = 60;
 struct PitchedVoice : Voice {
   PitchedVoice();
 
-  [[nodiscard]] static auto get_pitched() -> const char*;
-
   [[nodiscard]] static auto is_pitched() -> bool;
 
   [[nodiscard]] static auto get_name_column() -> int;

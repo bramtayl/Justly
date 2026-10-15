@@ -45,8 +45,9 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
   // skip names already taken, e.g. by a voice loaded from a file
   do {
     ++created_voices;
-    sub_voice.name =
-        QString("%1 voice %2").arg(SubVoice::get_pitched()).arg(created_voices);
+    sub_voice.name = QString("%1 voice %2")
+                         .arg(get_pitched(SubVoice::is_pitched()))
+                         .arg(created_voices);
   } while (get_named_index(voices, sub_voice.name) != voices.cend());
   return make_insert_row(voices_model, row_number, std::move(sub_voice));
 }
