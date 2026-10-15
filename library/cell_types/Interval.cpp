@@ -2,7 +2,6 @@
 
 #include <QtWidgets/QMessageBox>
 
-#include "common/helpers.hpp"
 #include "io/XMLChildren.hpp"
 
 Interval::Interval(Rational ratio_input, const int octave_input)
@@ -68,9 +67,7 @@ void set_interval_from_xml(Interval& interval, xmlNode& node) {
       interval.octave = xml_to_int(field_node);
     }
   }
-  // route through the normalizing constructor so an XML ratio with even
-  // numerator/denominator factors folds into octave, matching the canonical
-  // form every other Interval comes in (see set_rational_from_xml)
+  // normalize the interval
   interval = Interval(interval.ratio, interval.octave);
 }
 
@@ -85,42 +82,28 @@ void maybe_add_interval_to_xml(xmlNode& node, const char* const column_name,
 
 namespace {
 
-struct IntervalLimit {
-  const char* name;
-  int value;
-  int maximum;
-  const char* comparison;
-};
+auto check_interval_field(QWidget& parent_widget, const QString& name,
+                           const int value, const int maximum,
+                           const QString& comparison) -> bool {
+  if (std::abs(value) > maximum) {
+    QMessageBox::warning(&parent_widget, QObject::tr("%1 error").arg(name),
+                         name + " " + QString::number(value) + comparison +
+                             QString::number(maximum));
+    return false;
+  }
+  return true;
+}
 
 }  // namespace
 
 auto check_interval(QWidget& parent_widget, const Interval& interval) -> bool {
-  for (const auto& limit :
-       {IntervalLimit{.name = QT_TRANSLATE_NOOP("QObject", "Numerator"),
-                      .value = interval.ratio.numerator,
-                      .maximum = MAX_NUMERATOR,
-                      .comparison = QT_TRANSLATE_NOOP(
-                          "QObject", " greater than maximum ")},
-        IntervalLimit{.name = QT_TRANSLATE_NOOP("QObject", "Denominator"),
-                      .value = interval.ratio.denominator,
-                      .maximum = MAX_DENOMINATOR,
-                      .comparison = QT_TRANSLATE_NOOP(
-                          "QObject", " greater than maximum ")},
-        IntervalLimit{.name = QT_TRANSLATE_NOOP("QObject", "Octave"),
-                      .value = interval.octave,
-                      .maximum = MAX_OCTAVE,
-                      .comparison = QT_TRANSLATE_NOOP(
-                          "QObject", " (absolutely) greater than maximum ")}}) {
-    if (std::abs(limit.value) > limit.maximum) {
-      QString message;
-      QTextStream stream(&message);
-      stream << QObject::tr(limit.name) << " " << limit.value
-             << QObject::tr(limit.comparison) << limit.maximum;
-      QMessageBox::warning(&parent_widget,
-                           QObject::tr("%1 error").arg(QObject::tr(limit.name)),
-                           message);
-      return false;
-    }
-  }
-  return true;
+  return check_interval_field(parent_widget, QObject::tr("Numerator"),
+                               interval.ratio.numerator, MAX_NUMERATOR,
+                               QObject::tr(" greater than maximum ")) &&
+         check_interval_field(parent_widget, QObject::tr("Denominator"),
+                               interval.ratio.denominator, MAX_DENOMINATOR,
+                               QObject::tr(" greater than maximum ")) &&
+         check_interval_field(
+             parent_widget, QObject::tr("Octave"), interval.octave,
+             MAX_OCTAVE, QObject::tr(" (absolutely) greater than maximum "));
 }

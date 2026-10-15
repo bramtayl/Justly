@@ -73,15 +73,15 @@ void Tester::test_xml_bytes_size_is_safe() {
   QCOMPARE(xml_bytes_size_is_safe(size), is_safe);
 }
 
-// get_share_file's missing-file path (Q_ASSERT compiles out in release
-// builds, so a broken/incomplete installation missing a bundled resource
-// -- an xsd schema, the icon, the soundfont -- must still be rejected
-// regardless of build type) now shows QMessageBox::critical and calls
-// std::exit(), so it can't be exercised from within this test binary
-// without killing the whole run; not covered here.
 void Tester::test_get_share_file_existing() const {
   QCOMPARE(get_share_file("Justly.svg"),
            test_dir.filePath("Justly.svg").toStdString());
+}
+
+void Tester::test_get_missing_share_files() const {
+  QVERIFY(get_missing_share_files(get_required_share_files()).empty());
+  QCOMPARE(get_missing_share_files({"Justly.svg", "missing.xsd"}),
+           QStringList({test_dir.filePath("missing.xsd")}));
 }
 
 void Tester::test_open_error_data() {

@@ -16,6 +16,16 @@
 #include "common/helpers.hpp"
 #include "song/Song.hpp"
 
+auto get_bundled_python() -> const char* {
+#if defined(JUSTLY_SYSTEM_PYTHON)
+  return nullptr;
+#elif defined(Q_OS_WIN)
+  return "python/python.exe";
+#else
+  return "python/bin/python3";
+#endif
+}
+
 namespace {
 
 struct ParsedNote {
@@ -60,10 +70,8 @@ auto get_python_program() -> QString {
   }
 #if defined(JUSTLY_SYSTEM_PYTHON)
   return QStringLiteral(JUSTLY_SYSTEM_PYTHON);
-#elif defined(Q_OS_WIN)
-  return QString::fromStdString(get_share_file("python/python.exe"));
 #else
-  return QString::fromStdString(get_share_file("python/bin/python3"));
+  return QString::fromStdString(get_share_file(get_bundled_python()));
 #endif
 }
 

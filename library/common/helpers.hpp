@@ -123,4 +123,9 @@ template <NamedInterface Named>
 // rather than alongside Contents/MacOS
 [[nodiscard]] auto get_share_folder() -> QDir;
 
+// file_name must exist; see get_required_share_files
 [[nodiscard]] auto get_share_file(const char* file_name) -> std::string;
+
+// the full paths of the file_names not in the share folder
+[[nodiscard]] auto get_missing_share_files(
+    const QList<const char*>& file_names) -> QStringList;

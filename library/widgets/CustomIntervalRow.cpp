@@ -61,12 +61,11 @@ CustomIntervalRow::CustomIntervalRow(QUndoStack& undo_stack_input,
       continue;
     }
     const auto& named_ratio = just_scale[halfsteps];
-    const auto ratio = named_ratio.ratio;
-    QString text;
-    QTextStream stream(&text);
-    stream << named_ratio.name << " (" << ratio.numerator << "/"
-           << ratio.denominator << ")";
-    presets_box.addItem(text, halfsteps);
+    presets_box.addItem(
+        QString("%1 (%2)").arg(
+            named_ratio.name,
+            interval_to_qstring(Interval(named_ratio.ratio, 0))),
+        halfsteps);
   }
 
   QObject::connect(

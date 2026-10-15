@@ -8,9 +8,16 @@
 
 #include "actions/replace_table.hpp"
 #include "column_numbers/ChordColumn.hpp"
+#include "io/musicxml_import.hpp"
 #include "io/song_file.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
+#include "rows/PitchedNote.hpp"
+#include "rows/PitchedVoice.hpp"
+#include "rows/UnpitchedNote.hpp"
+#include "rows/UnpitchedVoice.hpp"
+#include "widgets/SwitchColumn.hpp"
+#include "widgets/SwitchTable.hpp"
 
 namespace {
 
@@ -272,6 +279,25 @@ void MainWindow::closeEvent(QCloseEvent* close_event_pointer) {
   }
   remove_recovery_file();
   QMainWindow::closeEvent(close_event_pointer);
+}
+
+auto get_required_share_files() -> QList<const char*> {
+  QList<const char*> file_names = {"Justly.svg",
+                                   "MS_Basic.sf3",
+                                   "song.xsd",
+                                   // the other schemas include it
+                                   "common.xsd",
+                                   Chord::get_clipboard_schema(),
+                                   PitchedNote::get_clipboard_schema(),
+                                   PitchedVoice::get_clipboard_schema(),
+                                   UnpitchedNote::get_clipboard_schema(),
+                                   UnpitchedVoice::get_clipboard_schema(),
+                                   "import_score.py"};
+  const auto* const bundled_python = get_bundled_python();
+  if (bundled_python != nullptr) {
+    file_names.append(bundled_python);
+  }
+  return file_names;
 }
 
 void set_up() {

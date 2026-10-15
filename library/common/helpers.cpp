@@ -3,7 +3,6 @@
 #include <QtCore/QItemSelectionModel>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QUndoStack>
-#include <QtWidgets/QMessageBox>
 
 auto to_int(const double value) -> int {
   return static_cast<int>(std::round(value));
@@ -51,16 +50,20 @@ auto get_share_folder() -> QDir {
 auto get_share_file(const char* file_name) -> std::string {
   static const auto share_folder = get_share_folder();
   const auto result_file = share_folder.filePath(file_name);
-  if (!QFile::exists(result_file)) {
-    // Q_ASSERT compiles out in release builds, so a broken/incomplete
-    // installation missing a bundled resource (xsd schema, icon,
-    // soundfont) would otherwise silently hand the caller a nonexistent
-    // path instead of failing here; there's no valid path to hand back,
-    // so report it to the user and exit rather than throwing
-    QMessageBox::critical(
-        nullptr, QObject::tr("Missing resource file"),
-        QObject::tr("Missing bundled resource file: %1").arg(result_file));
-    std::exit(EXIT_FAILURE);  // NOLINT(concurrency-mt-unsafe)
-  }
+  // main checks the bundled files exist before anything uses them
+  Q_ASSERT(QFile::exists(result_file));
   return result_file.toStdString();
+}
+
+auto get_missing_share_files(const QList<const char*>& file_names)
+    -> QStringList {
+  const auto share_folder = get_share_folder();
+  QStringList missing_files;
+  for (const auto* const file_name : file_names) {
+    const auto file = share_folder.filePath(file_name);
+    if (!QFile::exists(file)) {
+      missing_files.append(file);
+    }
+  }
+  return missing_files;
 }

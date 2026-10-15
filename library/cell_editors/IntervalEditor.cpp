@@ -13,7 +13,6 @@ IntervalEditor::IntervalEditor(QWidget* const parent_pointer)
       octave_box(*(new QSpinBox)) {
   setAutoFillBackground(true);
 
-  // this editor's own margins already surround the nested one
   get_reference(rational_editor.layout()).setContentsMargins(0, 0, 0, 0);
 
   octave_box.setMinimum(-MAX_OCTAVE);

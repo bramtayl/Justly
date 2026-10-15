@@ -28,7 +28,6 @@ Q_DECLARE_METATYPE(Rational);
 
 [[nodiscard]] auto rational_to_double(const Rational& rational) -> double;
 
-// e.g. "3/2", leaving out a numerator or denominator of 1
 [[nodiscard]] auto rational_to_qstring(const Rational& rational) -> QString;
 
 void set_rational_from_xml(Rational& rational, xmlNode& node);

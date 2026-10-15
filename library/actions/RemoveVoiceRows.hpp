@@ -57,10 +57,6 @@ struct RemoveVoiceRows : public QUndoCommand {
     emit voices_model.show_rows_requested(-1);
     auto& chords = voices_model.song.chords;
 
-    // finish every mutation to song.chords and voices_model before showing
-    // the warning dialog below -- QMessageBox::warning runs a nested event
-    // loop, and anything that repaints while it's up (e.g. the piano roll)
-    // must never see a note naming a voice that's already been removed
     for (const auto& orphaned_location : orphaned_locations) {
       set_voice_name<SubNote>(chords, orphaned_location.location,
                               first_remaining_voice_name);

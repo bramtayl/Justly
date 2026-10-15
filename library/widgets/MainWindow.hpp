@@ -18,4 +18,7 @@ struct MainWindow : public QMainWindow {
   void closeEvent(QCloseEvent* close_event_pointer) override;
 };
 
+// the bundled files Justly can't run without, relative to the share folder
+[[nodiscard]] auto get_required_share_files() -> QList<const char*>;
+
 void set_up();

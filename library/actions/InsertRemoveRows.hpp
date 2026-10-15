@@ -22,8 +22,6 @@ void insert_or_remove(RowsModel<SubRow>& rows_model, const int first_row_number,
 template <RowInterface SubRow>
 struct InsertRemoveRows : public QUndoCommand {
   RowsModel<SubRow>& rows_model;
-  // the chord whose notes these are (-1 for chords and voices), since the
-  // notes models are shared between chords
   const int chord_number;
   const int first_row_number;
   const QList<SubRow> new_rows;

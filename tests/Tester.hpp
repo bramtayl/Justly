@@ -128,6 +128,7 @@ struct Tester : public QObject {
   static void test_string_to_maybe_int_data();
   static void test_string_to_maybe_int();
   void test_get_share_file_existing() const;
+  void test_get_missing_share_files() const;
   void test_import_musicxml_after_editing_chord_notes();
   void test_open_after_editing_chord_notes_resets_menu();
   void test_open_action_enabled_outside_chords_view();

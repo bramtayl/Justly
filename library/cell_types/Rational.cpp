@@ -54,10 +54,7 @@ void set_rational_from_xml(Rational& rational, xmlNode& node) {
       denominator = xml_to_int(field_node);
     }
   }
-  // the schema only bounds numerator/denominator to [1, 999], not that
-  // they're coprime, so route through the reducing constructor to match the
-  // canonical form every other Rational comes in (operator== assumes
-  // reduced form)
+  // reduce fraction
   rational = Rational(numerator, denominator);
 }
 

@@ -20,9 +20,8 @@ auto get_soundfont_id(FluidSynth& synth) -> int {
 Program::Program(const char* const name_input, const short bank_number_input,
                  const short preset_number_input,
                  const double release_milliseconds_input)
-    // the bundled soundfont's preset names are all UTF-8. sf2 preset names
-    // have no guaranteed encoding, so if loading custom soundfonts is ever
-    // supported, show a QMessageBox::warning for invalid UTF-8 instead
+    // if loading custom soundfonts is ever supported, warn and abort for
+    // invalid UTF-8
     : name([&]() -> QString {
         const QByteArray bytes(name_input);
         Q_ASSERT(bytes.isValidUtf8());
@@ -53,41 +52,34 @@ auto filter_programs(const QList<Program>& all_programs, const bool is_pitched)
 
 }  // namespace
 
-// triggers the program on a scratch synth and reads back its actual volume
-// envelope release time (GEN_VOLENVRELEASE, in timecents) from the resulting
-// voice(s), rather than assuming the conservative MAX_RELEASE_TIME constant.
-// Middle C is used as the reference key because it's the SF2 spec's reference
-// key for key-scaled generators, so this reads the unscaled nominal release.
 namespace {
 
+// voice_group_id must be unique per call: stopped voices are never reclaimed
+// (this synth never renders), so a reused ID would pick up earlier presets'
+// voices
 auto get_actual_release_milliseconds(FluidSynth& synth,
-                                     fluid_preset_t* const preset_pointer)
+                                     fluid_preset_t* const preset_pointer,
+                                     const unsigned int voice_group_id)
     -> double {
   static const auto PREVIEW_KEY = 60;
   static const auto PREVIEW_VELOCITY = 100;
   static const auto MAX_MATCHING_VOICES = 16;
-  // SF2 timecents are a log2 scale: seconds = 2^(timecents / 1200)
+  // seconds = 2^(timecents / 1200)
   static const auto MILLISECONDS_PER_SECOND = 1000.0;
-  static const auto TIMECENTS_PER_OCTAVE = 1200.0;
+  static const auto TIMECENTS_PER_DOUBLE = 1200.0;
   static const auto TIMECENTS_BASE = 2.0;
 
-  // fluid_synth_stop() doesn't reclaim a voice's slot until the engine
-  // actually renders past its release tail, which never happens on this
-  // synth (see the polyphony comment above) -- a fixed voice ID would make
-  // fluid_synth_get_voicelist() below also return every prior call's
-  // still-lingering voice, contaminating this measurement with old maxima,
-  // so every call gets its own never-reused ID
-  static auto next_voice_id = 0U;
-  const auto voice_id = next_voice_id++;
-
-  if (fluid_synth_start(synth.internal_pointer, voice_id, preset_pointer, 0, 0,
-                        PREVIEW_KEY, PREVIEW_VELOCITY) != FLUID_OK) {
-    return MAX_RELEASE_TIME;
-  }
+  // some instruments combine several samples e.g. voices
+  // check the max release on all voices
+  [[maybe_unused]] const auto start_result =
+      fluid_synth_start(synth.internal_pointer, voice_group_id, preset_pointer,
+                        0, 0, PREVIEW_KEY, PREVIEW_VELOCITY);
+  Q_ASSERT(start_result == FLUID_OK);
 
   std::array<fluid_voice_t*, MAX_MATCHING_VOICES> voices{};
   fluid_synth_get_voicelist(synth.internal_pointer, voices.data(),
-                            MAX_MATCHING_VOICES, static_cast<int>(voice_id));
+                            MAX_MATCHING_VOICES,
+                            static_cast<int>(voice_group_id));
 
   auto release_milliseconds = 0.0;
   for (auto* const voice : voices) {
@@ -99,10 +91,10 @@ auto get_actual_release_milliseconds(FluidSynth& synth,
     release_milliseconds = std::max(
         release_milliseconds,
         MILLISECONDS_PER_SECOND *
-            std::pow(TIMECENTS_BASE, release_timecents / TIMECENTS_PER_OCTAVE));
+            std::pow(TIMECENTS_BASE, release_timecents / TIMECENTS_PER_DOUBLE));
   }
 
-  fluid_synth_stop(synth.internal_pointer, voice_id);
+  fluid_synth_stop(synth.internal_pointer, voice_group_id);
 
   return release_milliseconds > 0 ? release_milliseconds
                                   : static_cast<double>(MAX_RELEASE_TIME);
@@ -113,17 +105,8 @@ auto get_actual_release_milliseconds(FluidSynth& synth,
 auto get_some_programs(const bool is_pitched) -> const QList<Program>& {
   static const auto all_programs = []() -> QList<Program> {
     FluidSettings settings;
-    // fluid_synth_stop() releases a voice but doesn't reclaim its slot until
-    // the engine actually renders past its release tail -- this synth never
-    // renders audio, so without headroom well beyond the default polyphony
-    // (256), later get_actual_release_milliseconds calls would silently fail
-    // to start and fall back to MAX_RELEASE_TIME. This has to be set on the
-    // settings before construction, not via fluid_synth_set_polyphony()
-    // afterward: that call only resizes the voice-slot array, not the
-    // eventhandler ringbuffer new_fluid_synth() sizes as polyphony * 64 --
-    // left at the default, that ringbuffer never drains (no audio is ever
-    // rendered here) and overflows partway through the hundreds of
-    // start/stop calls below, logging "Ringbuffer full" for the rest
+    // since audio is never rendered, notes are never fully deleted
+    // so make room for all possible instruments
     static const auto INTROSPECTION_POLYPHONY = 8192;
     set_fluid_int(settings, "synth.polyphony", INTROSPECTION_POLYPHONY);
     FluidSynth synth(settings);
@@ -136,21 +119,20 @@ auto get_some_programs(const bool is_pitched) -> const QList<Program>& {
     auto* preset_pointer = fluid_sfont_iteration_next(soundfont_pointer);
 
     QList<Program> programs;
+    auto next_voice_group_id = 0U;
     while (preset_pointer != nullptr) {
       const auto* const name = fluid_preset_get_name(preset_pointer);
       const auto bank_number =
           static_cast<short>(fluid_preset_get_banknum(preset_pointer));
       const auto preset_number =
           static_cast<short>(fluid_preset_get_num(preset_pointer));
-      // "Expr." presets only differ from their plain siblings (same preset
-      // number, lower bank) in reading volume from the breath controller
-      // instead of velocity, to allow dynamics changes mid-note -- Justly
-      // never changes dynamics mid-note, so skip them. MS_Basic's readme
-      // marks every expressive preset with this suffix
+      // Expr. instruments are for mid-note sound changes
+      // but that isn't supported
       if (!std::string_view(name).ends_with("Expr.")) {
         const auto release_milliseconds =
             is_pitched_bank_number(bank_number)
-                ? get_actual_release_milliseconds(synth, preset_pointer)
+                ? get_actual_release_milliseconds(synth, preset_pointer,
+                                                  next_voice_group_id++)
                 : static_cast<double>(MAX_RELEASE_TIME);
         programs.push_back(
             Program(name, bank_number, preset_number, release_milliseconds));

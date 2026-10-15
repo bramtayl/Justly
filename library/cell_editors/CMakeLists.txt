@@ -1,12 +1,8 @@
-set(EDITOR_HEADERS 
+target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
     "IntervalEditor.hpp"
     "RationalEditor.hpp"
     "StringPicker.hpp"
     "TextEditor.hpp"
-)
-
-target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
-    ${EDITOR_HEADERS}
 )
 
 target_sources(JustlyLibrary PRIVATE

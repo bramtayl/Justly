@@ -16,9 +16,6 @@ template <NoteInterface SubNote>
   return get_notes<SubNote>(chord)[note_number];
 }
 
-// walks every note across every chord once, calling function(chord_number,
-// note_number, voice_name) for each; shared by RenameVoice and
-// RemoveVoiceRows to find the notes on the affected voice(s)
 template <NoteInterface SubNote, typename Function>
 void for_each_note(QList<Chord>& chords, Function function) {
   for (auto chord_number = 0; chord_number < chords.size(); ++chord_number) {

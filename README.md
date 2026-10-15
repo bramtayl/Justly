@@ -178,17 +178,15 @@ For example, a minor third is up a perfect fifth and down a major third: 3/2 * 4
 
 Here are some useful composite intervals:
 
-- Minor second: 16/15 = octave / perfect fifth / major third
-- Major second: 9/8 = perfect fifth * perfect fifth / octave
-- Minor third: 6/5 = perfect fifth / major third
-- Perfect fourth: 4/3 = octave / perfect fifth
-- Tritone: 45/32 = perfect fifth * perfect fifth * major third / octave
-- Minor sixth: 8/5 = octave / major third
+- Minor second: 16/15 (/15o4) = octave / perfect fifth / major third
+- Major second: 9/8 (9o-3) = perfect fifth * perfect fifth / octave
+- Minor third: 6/5 (3/5o1) = perfect fifth / major third
+- Perfect fourth: 4/3 (/3o2) = octave / perfect fifth
+- Tritone: 45/32 (45o-5) = perfect fifth * perfect fifth * major third / octave
+- Minor sixth: 8/5 (/5o3) = octave / major third
 - Major sixth: 5/3 = octave / perfect fifth * major third
 - Minor seventh: 9/5 = perfect fifth * perfect fifth / major third
-- Major seventh: 15/8 = perfect fifth * major third
-
-I suggest using a [rational calculator](https://www.symbolab.com/solver/rational-expression-calculator) to multiply and divide intervals.
+- Major seventh: 15/8 (15o-3) = perfect fifth * major third
 
 ### Gain vs. velocity
 
@@ -265,7 +263,7 @@ There are buttons on the left for raising (+) or lowering (-) the pitch ratio of
 - An octave (2)
 
 Below these, there is one more row for raising or lowering by any interval you choose.
-You can type the interval in directly, or pick one from the dropdown underneath: a minor second (16/15), major second (9/8), minor third (6/5), perfect fourth (4/3), tritone (45/32), minor sixth (8/5), major sixth (5/3), minor seventh (9/5), or major seventh (15/8).
+You can type the interval in directly, or pick one from the dropdown underneath: a minor second (/15o4), major second (9o-3), minor third (3/5o1), perfect fourth (/3o2), tritone (45o-5), minor sixth (/5o3), major sixth (5/3), minor seventh (9/5), or major seventh (15o-3).
 The dropdown shows "Custom" when the interval you typed isn't one of these.
 
 ### Table editor
