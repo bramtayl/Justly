@@ -2,8 +2,9 @@
 
 #include <fluidsynth.h>
 
+#include <memory>
+
 #include "common/helpers.hpp"
 
-struct FluidDriver : CHandle<fluid_audio_driver_t, delete_fluid_audio_driver> {
-  using CHandle::CHandle;
-};
+using FluidDriver =
+    std::unique_ptr<fluid_audio_driver_t, CDeleter<delete_fluid_audio_driver>>;

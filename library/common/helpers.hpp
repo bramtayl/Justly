@@ -1,7 +1,6 @@
 #pragma once
 
 #include <QtCore/QDir>
-#include <utility>
 
 class QClipboard;
 class QAbstractItemModel;
@@ -20,37 +19,12 @@ class QUndoStack;
   auto operator=(classname&&)->classname = delete;
 // NOLINTEND(cppcoreguidelines-macro-usage,bugprone-macro-parentheses)
 
-// owns a pointer from a C library, freeing it with free_function, which is
-// skipped for null since not every library's free function accepts null;
-// moving leaves the source null
-template <typename Pointee, auto free_function>
-struct CHandle {
-  Pointee* internal_pointer;
-
-  explicit CHandle(Pointee* const internal_pointer_input)
-      : internal_pointer(internal_pointer_input) {}
-
-  CHandle(CHandle&& other) noexcept
-      : internal_pointer(std::exchange(other.internal_pointer, nullptr)) {}
-
-  auto operator=(CHandle&& other) noexcept -> CHandle& {
-    if (this != &other) {
-      reset();
-      internal_pointer = std::exchange(other.internal_pointer, nullptr);
-    }
-    return *this;
-  }
-
-  ~CHandle() { reset(); }
-
-  void reset() {
-    if (internal_pointer != nullptr) {
-      free_function(internal_pointer);
-    }
-    internal_pointer = nullptr;
-  }
-
-  NO_COPY(CHandle)
+// lets a std::unique_ptr own a pointer from a C library, freeing it with
+// free_function; unique_ptr skips the deleter for null, since not every
+// library's free function accepts null
+template <auto free_function>
+struct CDeleter {
+  void operator()(auto* const pointer) const { free_function(pointer); }
 };
 
 template <typename Thing>
@@ -112,9 +86,26 @@ template <NamedInterface Named>
   return names;
 }
 
+// returns base_name if it isn't in nameds yet, or else base_name with the
+// lowest numbered suffix, starting from (2), that isn't
+template <NamedInterface Named>
+[[nodiscard]] auto get_unused_name(const QList<Named>& nameds,
+                                   const QString& base_name) -> QString {
+  const auto is_used = [&nameds](const QString& name) -> bool {
+    return get_named_index(nameds, name) != nameds.cend();
+  };
+  auto name = base_name;
+  auto number = 2;
+  while (is_used(name)) {
+    name = base_name + QString(" (%1)").arg(number);
+    ++number;
+  }
+  return name;
+}
+
 [[nodiscard]] auto get_share_folder() -> QDir;
 
 [[nodiscard]] auto get_share_file(const char* file_name) -> QString;
 
-[[nodiscard]] auto get_missing_share_files(
-    const QList<const char*>& file_names) -> QStringList;
+[[nodiscard]] auto get_missing_share_files(const QList<const char*>& file_names)
+    -> QStringList;

@@ -3,12 +3,12 @@
 #include "Tester.hpp"
 #include "io/FileOpener.hpp"
 
-// regression test: CHandle's (here, FluidDriver's) move-assignment must free
+// regression test: FluidDriver's move-assignment must free
 // any audio driver it already owns before taking on a new one, and must be a
-// no-op on self-move-assignment -- the original bug overwrote
-// internal_pointer unconditionally, which would leak a live driver on
-// reassignment and, on self-move specifically, null out internal_pointer
-// without ever freeing it, losing the handle entirely
+// no-op on self-move-assignment -- an earlier hand-written handle type
+// overwrote its pointer unconditionally, which would leak a live driver on
+// reassignment and, on self-move specifically, null out the pointer without
+// ever freeing it, losing the handle entirely
 void Tester::test_fluid_driver_move_assign() {
   // the "file" audio driver renders to a file instead of a sound card, so
   // this doesn't depend on the environment having an audio backend
@@ -20,7 +20,7 @@ void Tester::test_fluid_driver_move_assign() {
                    temp_dir.filePath("driver.wav").toStdString().c_str());
   const FluidSynth synth(settings);
   auto* const audio_driver_pointer =
-      new_fluid_audio_driver(settings.internal_pointer, synth.internal_pointer);
+      new_fluid_audio_driver(settings.get(), synth.get());
   if (audio_driver_pointer == nullptr) {
     QSKIP("no audio driver available in this environment");
   }
@@ -29,26 +29,23 @@ void Tester::test_fluid_driver_move_assign() {
   // directly
   FluidDriver source_driver(audio_driver_pointer);
   FluidDriver driver(std::move(source_driver));
-  QCOMPARE(driver.internal_pointer, audio_driver_pointer);
+  QCOMPARE(driver.get(), audio_driver_pointer);
   // checking the moved-from state is the point of this test
   // NOLINTNEXTLINE(bugprone-use-after-move,hicpp-invalid-access-moved)
-  QCOMPARE(source_driver.internal_pointer,
-           static_cast<fluid_audio_driver_t*>(nullptr));
+  QCOMPARE(source_driver.get(), static_cast<fluid_audio_driver_t*>(nullptr));
 
   // an intermediate reference keeps this a genuine self-move at runtime
   // without the literal "driver = std::move(driver)" syntax that trips
   // -Wself-move
   auto& driver_ref = driver;
   driver = std::move(driver_ref);
-  QCOMPARE(driver.internal_pointer, audio_driver_pointer);
+  QCOMPARE(driver.get(), audio_driver_pointer);
 
   FluidDriver empty_driver(nullptr);
   driver = std::move(empty_driver);
-  QCOMPARE(driver.internal_pointer,
-           static_cast<fluid_audio_driver_t*>(nullptr));
+  QCOMPARE(driver.get(), static_cast<fluid_audio_driver_t*>(nullptr));
   // NOLINTNEXTLINE(bugprone-use-after-move,hicpp-invalid-access-moved)
-  QCOMPARE(empty_driver.internal_pointer,
-           static_cast<fluid_audio_driver_t*>(nullptr));
+  QCOMPARE(empty_driver.get(), static_cast<fluid_audio_driver_t*>(nullptr));
 }
 
 // regression test: read_xml_document casts a QByteArray's size down to int

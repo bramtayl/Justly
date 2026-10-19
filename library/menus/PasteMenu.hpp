@@ -107,7 +107,7 @@ template <RowInterface SubRow>
   }
 
   auto document = read_xml_document(mime_data.data(mime_type));
-  if (document.internal_pointer == nullptr) {
+  if (document.get() == nullptr) {
     QMessageBox::warning(&parent, PasteMenu::tr("Paste error"),
                          PasteMenu::tr("Invalid XML"));
     return {};

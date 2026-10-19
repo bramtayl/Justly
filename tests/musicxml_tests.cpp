@@ -706,7 +706,7 @@ auto make_named_parts(const QList<QString>& part_names) -> QString {
 }  // namespace
 
 // every imported voice needs a non-empty name, so an unnamed part gets a
-// placeholder
+// default name
 void Tester::test_import_musicxml_unnamed_voice() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
@@ -717,14 +717,14 @@ void Tester::test_import_musicxml_unnamed_voice() {
 
   const auto& pitched_voices = main_window.window_body.song.pitched_voices;
   QCOMPARE(pitched_voices.size(), 2);
-  QCOMPARE(pitched_voices.at(0).name, QString("Unnamed instrument"));
+  QCOMPARE(pitched_voices.at(0).name, QString("pitched voice"));
   QCOMPARE(pitched_voices.at(1).name, QString("Flute"));
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-// voices are looked up by name, so a repeated part name, or a second unnamed
-// part, gets a numbered suffix
+// voices are looked up by name, so a repeated part name gets a numbered
+// suffix, and each unnamed part the next default name
 void Tester::test_import_musicxml_duplicate_voice_names() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
@@ -737,9 +737,9 @@ void Tester::test_import_musicxml_duplicate_voice_names() {
   const auto& pitched_voices = main_window.window_body.song.pitched_voices;
   QCOMPARE(pitched_voices.size(), 4);
   QCOMPARE(pitched_voices.at(0).name, QString("Flute"));
-  QCOMPARE(pitched_voices.at(1).name, QString("Unnamed instrument"));
+  QCOMPARE(pitched_voices.at(1).name, QString("pitched voice"));
   QCOMPARE(pitched_voices.at(2).name, QString("Flute (2)"));
-  QCOMPARE(pitched_voices.at(3).name, QString("Unnamed instrument (2)"));
+  QCOMPARE(pitched_voices.at(3).name, QString("pitched voice (2)"));
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }

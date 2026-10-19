@@ -40,16 +40,11 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
 [[nodiscard]] auto make_insert_command(
     VoicesModel<SubVoice, SubNote>& voices_model, const int row_number)
     -> QUndoCommand* {
-  auto& created_voices = voices_model.created_voices;
   const auto& voices = voices_model.get_rows();
   SubVoice sub_voice;
   // skip names already taken, e.g. by a voice loaded from a file
-  do {
-    ++created_voices;
-    sub_voice.name = (SubVoice::is_pitched() ? QString("pitched voice %1")
-                                             : QString("unpitched voice %1"))
-                         .arg(created_voices);
-  } while (get_named_index(voices, sub_voice.name) != voices.cend());
+  sub_voice.name =
+      get_unused_name(voices, get_default_voice_name(SubVoice::is_pitched()));
   return make_insert_row(voices_model, row_number, std::move(sub_voice));
 }
 

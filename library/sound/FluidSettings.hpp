@@ -2,9 +2,12 @@
 
 #include <fluidsynth.h>
 
+#include <memory>
+
 #include "common/helpers.hpp"
 
-struct FluidSettings : CHandle<fluid_settings_t, delete_fluid_settings> {
+struct FluidSettings
+    : std::unique_ptr<fluid_settings_t, CDeleter<delete_fluid_settings>> {
   // midi_channels/cpu_cores/audio_driver must be set (when wanted) before
   // the settings are handed to new_fluid_synth() -- left at their defaults,
   // no playback config is applied, matching plain fluidsynth defaults;

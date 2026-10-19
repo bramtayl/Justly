@@ -2,8 +2,8 @@
 
 FluidSettings::FluidSettings(const int midi_channels, const int cpu_cores,
                              const char* const audio_driver)
-    : CHandle(new_fluid_settings()) {
-  Q_ASSERT(internal_pointer != nullptr);
+    : unique_ptr(new_fluid_settings()) {
+  Q_ASSERT(get() != nullptr);
   if (midi_channels > 0) {
     set_fluid_int(*this, "synth.midi-channels", midi_channels);
   }
@@ -22,14 +22,12 @@ void check_fluid_ok(const int fluid_result) {
 void set_fluid_int(FluidSettings& settings, const char* const field,
                    const int value) {
   Q_ASSERT(field != nullptr);
-  check_fluid_ok(
-      fluid_settings_setint(settings.internal_pointer, field, value));
+  check_fluid_ok(fluid_settings_setint(settings.get(), field, value));
 }
 
 void set_fluid_string(FluidSettings& settings, const char* const field,
                       const char* const value) {
   Q_ASSERT(field != nullptr);
   Q_ASSERT(value != nullptr);
-  check_fluid_ok(
-      fluid_settings_setstr(settings.internal_pointer, field, value));
+  check_fluid_ok(fluid_settings_setstr(settings.get(), field, value));
 }

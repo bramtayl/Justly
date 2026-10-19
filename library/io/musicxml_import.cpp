@@ -5,7 +5,6 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QMap>
 #include <QtCore/QProcess>
-#include <QtCore/QSet>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
 #include <numeric>
@@ -133,32 +132,31 @@ auto notes_fit(const QList<SubNote>& notes) -> bool {
   });
 }
 
-auto deduplicate_voice_names(QList<MusicXMLVoice> voices)
-    -> QList<MusicXMLVoice> {
-  QSet<QString> used_names;
-  for (auto& voice : voices) {
-    auto& voice_name = voice.name;
-    if (voice_name.isEmpty()) {
-      voice_name = ImportedScore::tr("Unnamed instrument");
+// gives repeated names a numbered suffix, and unnamed voices a default name
+auto deduplicate_voice_names(const QList<MusicXMLVoice>& voices,
+                             const bool is_pitched) -> QList<MusicXMLVoice> {
+  // unnamed voices stay empty until the second pass, so no name matches them
+  QList<MusicXMLVoice> named_voices;
+  // named voices first, so a default name can't take a name from the score
+  for (auto voice : voices) {
+    if (!voice.name.isEmpty()) {
+      voice.name = get_unused_name(named_voices, voice.name);
     }
-    auto candidate_name = voice_name;
-    auto suffix_number = 2;
-    while (used_names.contains(candidate_name)) {
-      candidate_name = voice_name + QString(" (%1)").arg(suffix_number);
-      ++suffix_number;
-    }
-    voice_name = candidate_name;
-    used_names.insert(candidate_name);
+    named_voices.push_back(std::move(voice));
   }
-  return voices;
+  const auto default_name = get_default_voice_name(is_pitched);
+  for (auto& voice : named_voices) {
+    if (voice.name.isEmpty()) {
+      voice.name = get_unused_name(named_voices, default_name);
+    }
+  }
+  return named_voices;
 }
 
-void add_default_voice_if_empty(QList<MusicXMLVoice>& voices,
-                                const QString& default_name) {
+// deduplicate_voice_names names the added voice
+void add_default_voice_if_empty(QList<MusicXMLVoice>& voices) {
   if (voices.empty()) {
-    MusicXMLVoice default_voice;
-    default_voice.name = default_name;
-    voices.push_back(std::move(default_voice));
+    voices.push_back(MusicXMLVoice());
   }
 }
 
@@ -348,14 +346,12 @@ auto import_score(QWidget& parent, const QString& filename)
   }
 
   // need at least one pitched/unpitched voice
-  add_default_voice_if_empty(voices.pitched,
-                             ImportedScore::tr("pitched voice 1"));
-  add_default_voice_if_empty(voices.unpitched,
-                             ImportedScore::tr("unpitched voice 1"));
+  add_default_voice_if_empty(voices.pitched);
+  add_default_voice_if_empty(voices.unpitched);
 
   ImportedScore score;
-  score.voices.pitched = deduplicate_voice_names(voices.pitched);
-  score.voices.unpitched = deduplicate_voice_names(voices.unpitched);
+  score.voices.pitched = deduplicate_voice_names(voices.pitched, true);
+  score.voices.unpitched = deduplicate_voice_names(voices.unpitched, false);
   score.starting_midi_key = get_most_recent(midi_keys, chords_dict.firstKey())
                                 .value_or(DEFAULT_STARTING_MIDI);
   score.starting_tempo = get_most_recent(tempos, chords_dict.firstKey())

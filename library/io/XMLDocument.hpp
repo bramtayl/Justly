@@ -1,12 +1,16 @@
 #pragma once
 
-#include "io/xml_helpers.hpp"
+#include <libxml/parser.h>
 
-struct XMLDocument : CHandle<xmlDoc, xmlFreeDoc> {
-  XMLDocument() : CHandle(xmlNewDoc(nullptr)) {}
+#include <memory>
 
-  explicit XMLDocument(xmlDoc* internal_pointer_input)
-      : CHandle(internal_pointer_input) {}
+#include "common/helpers.hpp"
+
+struct XMLDocument : std::unique_ptr<xmlDoc, CDeleter<xmlFreeDoc>> {
+  XMLDocument() : unique_ptr(xmlNewDoc(nullptr)) {}
+
+  explicit XMLDocument(xmlDoc* const document_pointer)
+      : unique_ptr(document_pointer) {}
 };
 
 [[nodiscard]] auto get_root(const XMLDocument& document) -> xmlNode&;
@@ -17,12 +21,8 @@ struct XMLDocument : CHandle<xmlDoc, xmlFreeDoc> {
 [[nodiscard]] auto document_to_byte_array(const XMLDocument& document)
     -> QByteArray;
 
-// rejects buffers that don't fit in the int size xmlReadMemory takes --
-// casting an oversized qsizetype down to int would both under-report the
-// buffer length and cause xmlReadMemory to read past the end of it
 [[nodiscard]] auto xml_bytes_size_is_safe(qsizetype size) -> bool;
 
 [[nodiscard]] auto read_xml_document(const QByteArray& bytes) -> XMLDocument;
 
-// a null document if the file is missing or isn't well-formed XML
 [[nodiscard]] auto read_xml_file(const QString& filename) -> XMLDocument;

@@ -13,7 +13,7 @@ void set_double(Song& song, FluidSynth& synth, const ChangeId control_id,
                 QDoubleSpinBox& spin_box, const double set_value) {
   switch (control_id) {
     case ChangeId::gain_id:
-      fluid_synth_set_gain(synth.internal_pointer,
+      fluid_synth_set_gain(synth.get(),
                            static_cast<float>(set_value));
       break;
     case ChangeId::starting_key_id:

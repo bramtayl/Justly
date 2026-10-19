@@ -23,6 +23,12 @@ concept VoiceInterface = std::derived_from<SubVoice, Voice> && requires() {
   { SubVoice::get_name_column() } -> std::same_as<int>;
 };
 
+// a placeholder name for a voice Justly creates
+[[nodiscard]] inline auto get_default_voice_name(const bool is_pitched)
+    -> QString {
+  return is_pitched ? Voice::tr("pitched voice") : Voice::tr("unpitched voice");
+}
+
 [[nodiscard]] inline auto get_voice_program(const QList<Program>& programs,
                                             const Voice& voice)
     -> const Program& {

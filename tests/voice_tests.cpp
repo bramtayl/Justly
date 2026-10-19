@@ -977,10 +977,7 @@ void Tester::test_insert_voice_unique_name() {
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
 
   open_text(main_window,
-            make_voice_song_xml({"pitched voice 1"}, {"unpitched voice 1"}));
-  // the counter otherwise depends on how many voices earlier tests inserted
-  switch_table.pitched_voices_model.created_voices = 0;
-  switch_table.unpitched_voices_model.created_voices = 0;
+            make_voice_song_xml({"pitched voice"}, {"unpitched voice"}));
 
   switch_to(main_window, row_type, -1);
   select_cell(switch_table, 0, 0);
@@ -989,7 +986,8 @@ void Tester::test_insert_voice_unique_name() {
   QCOMPARE(
       is_pitched ? song.pitched_voices.at(1).name
                  : song.unpitched_voices.at(1).name,
-      is_pitched ? QString("pitched voice 2") : QString("unpitched voice 2"));
+      is_pitched ? QString("pitched voice (2)")
+                 : QString("unpitched voice (2)"));
   main_window.song_menu_bar.view_menu.back_to_chords_action.trigger();
 
   // restore the shared fixture

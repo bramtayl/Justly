@@ -1,6 +1,5 @@
 #pragma once
 
-#include "common/helpers.hpp"
 #include "io/XMLChildren.hpp"
 
 template <typename SubRow>

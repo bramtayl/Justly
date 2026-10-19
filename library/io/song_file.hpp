@@ -19,7 +19,6 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool;
 
 auto import_musicxml(MainWindow& main_window, const QString& filename) -> bool;
 
-// opens or imports by extension, without asking about unsaved changes
 auto load_file(MainWindow& main_window, const QString& filename) -> bool;
 
 auto open_or_import(MainWindow& main_window, const QString& filename) -> bool;

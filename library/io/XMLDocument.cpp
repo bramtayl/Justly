@@ -1,23 +1,25 @@
 #include "io/XMLDocument.hpp"
 
+#include "io/xml_helpers.hpp"
+
 auto get_root(const XMLDocument& document) -> xmlNode& {
-  return get_reference(xmlDocGetRootElement(document.internal_pointer));
+  return get_reference(xmlDocGetRootElement(document.get()));
 }
 
 auto make_root(XMLDocument& document, const char* field_name) -> xmlNode& {
-  xmlDocSetRootElement(document.internal_pointer,
+  xmlDocSetRootElement(document.get(),
                        xmlNewNode(nullptr, c_string_to_xml_string(field_name)));
   return get_root(document);
 }
 
 auto document_to_byte_array(const XMLDocument& document) -> QByteArray {
-  XMLString char_buffer;
+  xmlChar* char_buffer_pointer = nullptr;
   auto buffer_size = 0;
-  xmlDocDumpMemory(document.internal_pointer, &char_buffer.internal_pointer,
-                   &buffer_size);
+  xmlDocDumpMemory(document.get(), &char_buffer_pointer, &buffer_size);
+  const XMLString char_buffer(char_buffer_pointer);
   return {
       reinterpret_cast<  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-          const char*>(char_buffer.internal_pointer),
+          const char*>(char_buffer.get()),
       buffer_size};
 }
 

@@ -47,11 +47,11 @@ auto get_channel_number(Player& player, const Program& program,
 
   auto& sequencer = player.sequencer;
   auto& event = player.event;
-  fluid_event_program_select(event.internal_pointer, channel_number,
+  fluid_event_program_select(event.get(), channel_number,
                              player.soundfont_id, program.bank_number,
                              program.preset_number);
   send_event_at(sequencer, event, current_time);
-  fluid_event_pitch_bend(event.internal_pointer, channel_number,
+  fluid_event_pitch_bend(event.get(), channel_number,
                          pitch.pitch_bend);
   send_event_at(sequencer, event, current_time);
 
@@ -134,11 +134,11 @@ void play_note(Player& player, const int channel_number, const Program& program,
   auto& sequencer = player.sequencer;
   auto& event = player.event;
 
-  fluid_event_noteon(event.internal_pointer, channel_number, midi_number,
+  fluid_event_noteon(event.get(), channel_number, midi_number,
                      velocity);
   send_event_at(sequencer, event, current_time);
 
-  fluid_event_noteoff(event.internal_pointer, channel_number, midi_number);
+  fluid_event_noteoff(event.get(), channel_number, midi_number);
   send_event_at(sequencer, event, end_time);
 
   auto& state = player.channel_states[channel_number];
@@ -204,11 +204,11 @@ void export_to_file(Player& player, const Song& song,
               START_END_MILLISECONDS);
 
   set_destination(event, finished_timer_id);
-  fluid_event_timer(event.internal_pointer, nullptr);
+  fluid_event_timer(event.get(), nullptr);
   send_event_at(sequencer, event, player.final_time + START_END_MILLISECONDS);
 
   auto* const renderer_pointer =
-      new_fluid_file_renderer(player.synth.internal_pointer);
+      new_fluid_file_renderer(player.synth.get());
   if (renderer_pointer == nullptr) {
     QMessageBox::warning(&player.parent, Player::tr("Export error"),
                          Player::tr("Cannot write to file"));

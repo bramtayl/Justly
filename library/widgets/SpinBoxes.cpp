@@ -72,7 +72,7 @@ SpinBoxes::SpinBoxes(Song& song, FluidSynth& synth, QUndoStack& undo_stack)
                      });
   };
   connect_control(gain_editor, ChangeId::gain_id, [&synth]() -> double {
-    return fluid_synth_get_gain(synth.internal_pointer);
+    return fluid_synth_get_gain(synth.get());
   });
   connect_control(starting_key_editor, ChangeId::starting_key_id,
                   [&song]() -> double { return song.starting_key; });

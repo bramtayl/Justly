@@ -87,9 +87,6 @@ EditMenu::EditMenu(WindowBody& window_body)
         auto& switch_table = window_body.switch_column.switch_table;
         const auto& range = get_only_range(switch_table);
 
-        // remove_rows_action is disabled (see update_actions) whenever the
-        // selection covers every remaining voice row, so removing voices
-        // never needs to guard against removing the last one
         window_body.undo_stack.push(dispatch_row_type(
             switch_table, [&range](auto& rows_model) -> QUndoCommand* {
               return make_remove_command(rows_model, range.top(),

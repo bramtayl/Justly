@@ -2,23 +2,25 @@
 
 #include <libxml/xmlschemas.h>
 
+#include <memory>
+
 #include "io/XMLDocument.hpp"
 
 struct XMLParserContext
-    : CHandle<_xmlSchemaParserCtxt, xmlSchemaFreeParserCtxt> {
+    : std::unique_ptr<_xmlSchemaParserCtxt, CDeleter<xmlSchemaFreeParserCtxt>> {
   explicit XMLParserContext(const char* filename)
-      : CHandle(xmlSchemaNewParserCtxt(filename)) {}
+      : unique_ptr(xmlSchemaNewParserCtxt(filename)) {}
 };
 
-struct XMLSchema : CHandle<_xmlSchema, xmlSchemaFree> {
+struct XMLSchema : std::unique_ptr<_xmlSchema, CDeleter<xmlSchemaFree>> {
   explicit XMLSchema(const XMLParserContext& context)
-      : CHandle(xmlSchemaParse(context.internal_pointer)) {}
+      : unique_ptr(xmlSchemaParse(context.get())) {}
 };
 
 struct XMLValidationContext
-    : CHandle<_xmlSchemaValidCtxt, xmlSchemaFreeValidCtxt> {
+    : std::unique_ptr<_xmlSchemaValidCtxt, CDeleter<xmlSchemaFreeValidCtxt>> {
   explicit XMLValidationContext(XMLSchema& schema)
-      : CHandle(xmlSchemaNewValidCtxt(schema.internal_pointer)) {}
+      : unique_ptr(xmlSchemaNewValidCtxt(schema.get())) {}
 };
 
 struct XMLValidator {
@@ -31,9 +33,5 @@ struct XMLValidator {
 };
 
 // 0 if document matches the validator's schema
-[[nodiscard]] inline auto validate_against_schema(XMLValidator& validator,
-                                                  XMLDocument& document)
-    -> int {
-  return xmlSchemaValidateDoc(validator.context.internal_pointer,
-                              document.internal_pointer);
-}
+[[nodiscard]] auto validate_against_schema(XMLValidator& validator,
+                                           XMLDocument& document) -> int;

@@ -63,7 +63,7 @@ void write_recovery_file(WindowBody& window_body) {
   XMLDocument document;
   populate_song_document(window_body, document);
   xmlSaveFile(get_recovery_file_path().toStdString().c_str(),
-              document.internal_pointer);
+              document.get());
 }
 
 void save_as_file(WindowBody& window_body, const QString& filename) {
@@ -72,7 +72,7 @@ void save_as_file(WindowBody& window_body, const QString& filename) {
   XMLDocument document;
   populate_song_document(window_body, document);
 
-  if (xmlSaveFile(filename.toStdString().c_str(), document.internal_pointer) <
+  if (xmlSaveFile(filename.toStdString().c_str(), document.get()) <
       0) {
     QMessageBox::warning(&window_body, WindowBody::tr("Save error"),
                          WindowBody::tr("Failed to save file"));
@@ -90,7 +90,7 @@ namespace {
 auto check_document(QWidget& parent, XMLDocument& document,
                     XMLValidator& validator, const QString& invalid_message)
     -> bool {
-  if (document.internal_pointer == nullptr) {
+  if (document.get() == nullptr) {
     QMessageBox::warning(&parent, WindowBody::tr("XML error"),
                          WindowBody::tr("Invalid XML file"));
     return false;
@@ -142,8 +142,7 @@ void replace_song(MainWindow& main_window, QList<Chord> chords,
 }
 
 auto xml_to_double(const xmlNode& element) -> double {
-  // std::stod uses the current C locale; QString::toDouble is always
-  // locale-independent, so this matches set_xml_double above
+  // QString::toDouble is locale-independent
   bool was_ok = false;
   const auto value =
       QString::fromStdString(get_content(element)).toDouble(&was_ok);
@@ -208,10 +207,6 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
 
   auto& song_node = get_root(document);
 
-  // parse into scratch lists and validate voice names/references before
-  // touching the current song, so a file that fails validation leaves
-  // whatever was already open intact (loading clears the undo stack, so
-  // there'd be no way to get it back)
   QList<Chord> new_chords;
   QList<PitchedVoice> new_pitched_voices;
   QList<UnpitchedVoice> new_unpitched_voices;
@@ -259,7 +254,7 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
     return false;
   }
 
-  // before replace_song, which updates the save action from it
+  // before replace_song, which updates the save action
   window_body.current_file = filename;
 
   replace_song(main_window, std::move(new_chords),
@@ -269,13 +264,13 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
 }
 
 auto load_file(MainWindow& main_window, const QString& filename) -> bool {
-  // relative to the working directory now, which might change
   const QFileInfo file_info(filename);
   const auto absolute_path = file_info.absoluteFilePath();
   const auto suffix = file_info.suffix().toLower();
   if (suffix == "musicxml" || suffix == "mxl") {
     return import_musicxml(main_window, absolute_path);
   }
+  Q_ASSERT(suffix == "justly");
   return open_file(main_window, absolute_path);
 }
 
@@ -300,19 +295,12 @@ auto maybe_restore_recovery(MainWindow& main_window) -> bool {
     return false;
   }
 
-  // open_file removes recovery.justly as a side effect once loaded
   if (!open_file(main_window, recovery_file)) {
-    // e.g. written by an older version of Justly. open_file has already
-    // warned; delete it so the prompt doesn't come back every launch
+    // delete a broken recovery file
     remove_recovery_file();
     return false;
   }
-  // open_file points current_file at recovery.justly, which is gone now, so
-  // the recovered work is untitled until the user saves it somewhere
   window_body.current_file.clear();
-
-  // the recovered content was never saved, so mark it dirty even though
-  // open_file's normal load path leaves the undo stack clean
   window_body.undo_stack.resetClean();
   return true;
 }
@@ -341,8 +329,6 @@ void connect_recovery_timer(WindowBody& window_body) {
 
 namespace {
 
-// the program with this preset number in general midi's melodic or
-// percussion bank
 auto find_midi_program(const QList<Program>& programs, const bool is_pitched,
                        const short preset_number) {
   static const short PITCHED_BANK_NUMBER = 0;

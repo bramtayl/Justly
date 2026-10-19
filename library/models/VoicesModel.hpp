@@ -11,7 +11,6 @@
 // can rename its notes too
 template <VoiceInterface SubVoice, NoteInterface SubNote>
 struct VoicesModel : public UndoRowsModel<SubVoice> {
-  int created_voices = 0;
   explicit VoicesModel(QWidget& parent_input, QUndoStack& undo_stack,
                        Song& song_input)
       : UndoRowsModel<SubVoice>(parent_input, undo_stack, song_input) {}
