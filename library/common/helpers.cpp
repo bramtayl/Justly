@@ -42,11 +42,11 @@ auto get_share_folder() -> QDir {
   return folder;
 }
 
-auto get_share_file(const char* file_name) -> std::string {
+auto get_share_file(const char* file_name) -> QString {
   static const auto share_folder = get_share_folder();
   const auto result_file = share_folder.filePath(file_name);
   Q_ASSERT(QFile::exists(result_file));
-  return result_file.toStdString();
+  return result_file;
 }
 
 auto get_missing_share_files(const QList<const char*>& file_names)

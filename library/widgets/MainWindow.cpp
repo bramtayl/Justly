@@ -106,7 +106,7 @@ MainWindow::MainWindow()
       song_menu_bar(*(new SongMenuBar(window_body))),
       piano_roll_widget(*(new PianoRollWidget(window_body))),
       piano_roll_dock(*(new QDockWidget(MainWindow::tr("Piano Roll"), this))) {
-  setWindowIcon(QIcon(QString::fromStdString(get_share_file("Justly.svg"))));
+  setWindowIcon(QIcon(get_share_file("Justly.svg")));
 
   auto& switch_table = window_body.switch_column.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -282,17 +282,13 @@ void MainWindow::closeEvent(QCloseEvent* close_event_pointer) {
 }
 
 auto get_required_share_files() -> QList<const char*> {
-  QList<const char*> file_names = {"Justly.svg",
-                                   "MS_Basic.sf3",
-                                   "song.xsd",
-                                   // the other schemas include it
-                                   "common.xsd",
-                                   Chord::get_clipboard_schema(),
-                                   PitchedNote::get_clipboard_schema(),
-                                   PitchedVoice::get_clipboard_schema(),
-                                   UnpitchedNote::get_clipboard_schema(),
-                                   UnpitchedVoice::get_clipboard_schema(),
-                                   "import_score.py"};
+  QList<const char*> file_names = {
+      "Justly.svg", "MS_Basic.sf3", "song.xsd",
+      // the other schemas include it
+      "common.xsd", Chord::get_clipboard_schema(),
+      PitchedNote::get_clipboard_schema(), PitchedVoice::get_clipboard_schema(),
+      UnpitchedNote::get_clipboard_schema(),
+      UnpitchedVoice::get_clipboard_schema(), "import_score.py"};
   const auto* const bundled_python = get_bundled_python();
   if (bundled_python != nullptr) {
     file_names.append(bundled_python);
@@ -309,7 +305,7 @@ void set_up() {
   QApplication::setApplicationName("Justly");
   QApplication::setApplicationDisplayName("Justly");
 
-  const QPixmap pixmap(get_share_file("Justly.svg").c_str());
+  const QPixmap pixmap(get_share_file("Justly.svg"));
   if (!pixmap.isNull()) {
     QApplication::setWindowIcon(QIcon(pixmap));
   }

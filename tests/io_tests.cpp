@@ -74,8 +74,7 @@ void Tester::test_xml_bytes_size_is_safe() {
 }
 
 void Tester::test_get_share_file_existing() const {
-  QCOMPARE(get_share_file("Justly.svg"),
-           test_dir.filePath("Justly.svg").toStdString());
+  QCOMPARE(get_share_file("Justly.svg"), test_dir.filePath("Justly.svg"));
 }
 
 void Tester::test_get_missing_share_files() const {

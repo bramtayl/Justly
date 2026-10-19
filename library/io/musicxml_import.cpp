@@ -5,11 +5,9 @@
 #include <QtCore/QJsonObject>
 #include <QtCore/QMap>
 #include <QtCore/QProcess>
-#include <QtCore/QProcessEnvironment>
 #include <QtCore/QSet>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
-#include <limits>
 #include <numeric>
 #include <set>
 
@@ -31,9 +29,7 @@ namespace {
 struct ParsedNote {
   int duration = 0;
   int voice_number = 0;
-  // for pitched notes, at sounding pitch
   int midi_number = 0;
-  // Johnston septimal quartertones (36/35): -1 for a 7, +1 for an el
   int septimal_quartertones = 0;
   QString words;
 };
@@ -43,47 +39,24 @@ struct ParsedChord {
   QList<ParsedNote> unpitched_notes;
 };
 
-// every part's notes at sounding pitch, with repeats unrolled and ties
-// combined, all timed in song_divisions per beat
 struct ParsedScore {
   int song_divisions = 1;
-  // notes that start at the same time, in any part, form a chord
   QMap<int, ParsedChord> chords;
-  // notes name their voices by number from voices
   MusicXMLVoices voices;
-  // each keyed by the time of the change
   QMap<int, int> midi_keys;
   QMap<int, int> measure_numbers;
-  // in quarter notes per minute
   QMap<int, int> tempos;
 };
 
-// long enough for a big score on a slow computer
-static const auto CONVERTER_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
+const auto CONVERTER_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
 
-// the python bundled with Justly (or on Linux, the system's), which has
-// music21, unless JUSTLY_PYTHON names another
 auto get_python_program() -> QString {
-  const auto environment = QProcessEnvironment::systemEnvironment();
-  if (environment.contains("JUSTLY_PYTHON")) {
-    return environment.value("JUSTLY_PYTHON");
-  }
 #if defined(JUSTLY_SYSTEM_PYTHON)
   return QStringLiteral(JUSTLY_SYSTEM_PYTHON);
 #else
-  return QString::fromStdString(get_share_file(get_bundled_python()));
+  return get_share_file(get_bundled_python());
 #endif
 }
-
-// shows a wait cursor until it goes out of scope
-struct WaitCursor {
-  WaitCursor() { QApplication::setOverrideCursor(Qt::WaitCursor); }
-  ~WaitCursor() { QApplication::restoreOverrideCursor(); }
-  WaitCursor(const WaitCursor&) = delete;
-  auto operator=(const WaitCursor&) -> WaitCursor& = delete;
-  WaitCursor(WaitCursor&&) = delete;
-  auto operator=(WaitCursor&&) -> WaitCursor& = delete;
-};
 
 // warns and returns nullopt if the converter doesn't run, or can't convert
 // the score
@@ -91,25 +64,26 @@ auto run_converter(QWidget& parent, const QString& filename)
     -> std::optional<QJsonObject> {
   const auto python_program = get_python_program();
   QProcess process;
-  {
-    const WaitCursor wait_cursor;
-    process.start(
-        python_program,
-        {QString::fromStdString(get_share_file("import_score.py")), filename});
-    if (!process.waitForStarted()) {
-      QMessageBox::warning(
-          &parent, ImportedScore::tr("Python error"),
-          ImportedScore::tr("Couldn't run %1").arg(python_program));
-      return std::nullopt;
-    }
-    if (!process.waitForFinished(CONVERTER_TIMEOUT_MILLISECONDS)) {
-      process.kill();
-      process.waitForFinished();
-      QMessageBox::warning(
-          &parent, ImportedScore::tr("Python error"),
-          ImportedScore::tr("Reading the score took too long"));
-      return std::nullopt;
-    }
+  QApplication::setOverrideCursor(Qt::WaitCursor);
+  process.start(python_program, {get_share_file("import_score.py"), filename});
+  const auto started = process.waitForStarted();
+  const auto finished =
+      started && process.waitForFinished(CONVERTER_TIMEOUT_MILLISECONDS);
+  if (started && !finished) {
+    process.kill();
+    process.waitForFinished();
+  }
+  QApplication::restoreOverrideCursor();
+  if (!started) {
+    QMessageBox::warning(
+        &parent, ImportedScore::tr("Python error"),
+        ImportedScore::tr("Couldn't run %1").arg(python_program));
+    return std::nullopt;
+  }
+  if (!finished) {
+    QMessageBox::warning(&parent, ImportedScore::tr("Python error"),
+                         ImportedScore::tr("Reading the score took too long"));
+    return std::nullopt;
   }
   if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
     // e.g. music21 isn't installed
@@ -121,12 +95,8 @@ auto run_converter(QWidget& parent, const QString& filename)
   }
   const auto document =
       QJsonDocument::fromJson(process.readAllStandardOutput());
-  if (!document.isObject()) {
-    QMessageBox::warning(
-        &parent, ImportedScore::tr("Python error"),
-        ImportedScore::tr("Couldn't understand music21's output"));
-    return std::nullopt;
-  }
+  // import_score.py always prints a json object when it exits normally
+  Q_ASSERT(document.isObject());
   auto result = document.object();
   if (result.contains("error")) {
     QMessageBox::warning(&parent, ImportedScore::tr("Import error"),
@@ -152,61 +122,47 @@ void warn_import_error(QWidget& parent, const QString& message) {
 }
 
 // of a [numerator, denominator] fraction of quarter notes
-auto get_denominator(const QJsonValue& time_value) -> qint64 {
-  return time_value.toArray().at(1).toInteger(1);
+auto get_denominator(const QJsonValue& time_value) -> int {
+  return time_value.toArray().at(1).toInt(1);
 }
 
-// converts times to divisions per quarter note, noting if any doesn't fit in
-// an int
-struct TimeConverter {
-  qint64 divisions = 1;
-  bool overflowed = false;
-
-  // the fewest divisions per quarter note that every time fits into
-  explicit TimeConverter(const QJsonObject& result) {
-    const auto add_time = [this](const QJsonValue& time_value) {
-      divisions = std::lcm(divisions, get_denominator(time_value));
-      if (divisions > std::numeric_limits<int>::max()) {
-        overflowed = true;
-        divisions = 1;
-      }
-    };
-    const auto add_change_times = [&add_time](const QJsonValue& changes_value) {
-      for (const auto& change_value : changes_value.toArray()) {
-        add_time(change_value.toArray().at(0));
-      }
-    };
-    for (const auto& note_value : result.value("notes").toArray()) {
-      const auto note_object = note_value.toObject();
-      add_time(note_object.value("time"));
-      add_time(note_object.value("duration"));
+// the fewest divisions per quarter note that every time fits into
+auto get_divisions(const QJsonObject& result) -> int {
+  auto divisions = 1;
+  const auto add_time = [&divisions](const QJsonValue& time_value) -> void {
+    divisions = std::lcm(divisions, get_denominator(time_value));
+  };
+  const auto add_change_times =
+      [&add_time](const QJsonValue& changes_value) -> void {
+    for (const auto& change_value : changes_value.toArray()) {
+      add_time(change_value.toArray().at(0));
     }
-    for (const auto& staff_value : result.value("staves").toArray()) {
-      add_change_times(staff_value.toObject().value("key_signatures"));
-    }
-    add_change_times(result.value("measure_numbers"));
-    add_change_times(result.value("tempos"));
+  };
+  for (const auto& note_value : result.value("notes").toArray()) {
+    const auto note_object = note_value.toObject();
+    add_time(note_object.value("time"));
+    add_time(note_object.value("duration"));
   }
-
-  auto operator()(const QJsonValue& time_value) -> int {
-    static const qint64 MAX_TIME = std::numeric_limits<int>::max();
-    const auto numerator = time_value.toArray().at(0).toInteger();
-    const auto scale = divisions / get_denominator(time_value);
-    if (numerator > MAX_TIME || numerator * scale > MAX_TIME) {
-      overflowed = true;
-      return 0;
-    }
-    return static_cast<int>(numerator * scale);
+  for (const auto& staff_value : result.value("staves").toArray()) {
+    add_change_times(staff_value.toObject().value("key_signatures"));
   }
-};
+  add_change_times(result.value("measure_numbers"));
+  add_change_times(result.value("tempos"));
+  return divisions;
+}
+
+auto to_divisions(const int divisions, const QJsonValue& time_value) -> int {
+  return time_value.toArray().at(0).toInt() *
+         (divisions / get_denominator(time_value));
+}
 
 // [time, value] pairs, keyed by time
-auto get_changes(TimeConverter& to_divisions, const QJsonValue& changes_value)
+auto get_changes(const int divisions, const QJsonValue& changes_value)
     -> QMap<int, double> {
   QMap<int, double> changes;
   for (const auto& change_value : changes_value.toArray()) {
     const auto change = change_value.toArray();
-    changes[to_divisions(change.at(0))] = change.at(1).toDouble();
+    changes[to_divisions(divisions, change.at(0))] = change.at(1).toDouble();
   }
   return changes;
 }
@@ -287,14 +243,14 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
   static const auto MAX_MIDI_NUMBER = 127;
 
   ParsedScore score;
-  TimeConverter to_divisions(result);
+  score.song_divisions = get_divisions(result);
   const auto measure_numbers =
-      get_changes(to_divisions, result.value("measure_numbers"));
+      get_changes(score.song_divisions, result.value("measure_numbers"));
   for (auto iterator = measure_numbers.cbegin();
        iterator != measure_numbers.cend(); ++iterator) {
     score.measure_numbers[iterator.key()] = to_int(iterator.value());
   }
-  const auto tempos = get_changes(to_divisions, result.value("tempos"));
+  const auto tempos = get_changes(score.song_divisions, result.value("tempos"));
   for (auto iterator = tempos.cbegin(); iterator != tempos.cend(); ++iterator) {
     const auto tempo = to_int(iterator.value());
     // tempo ratios are of tempos, so a tempo that fits in a ratio's
@@ -320,12 +276,14 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
   VoiceNumbers unpitched_voices;
   for (const auto& note_value : result.value("notes").toArray()) {
     const auto note_object = note_value.toObject();
-    const auto time = to_divisions(note_object.value("time"));
+    const auto time =
+        to_divisions(score.song_divisions, note_object.value("time"));
     const auto staff_number = note_object.value("staff").toInt();
     const auto is_pitched = note_object.value("is_pitched").toBool();
     auto& voice_numbers = is_pitched ? pitched_voices : unpitched_voices;
     ParsedNote note;
-    note.duration = to_divisions(note_object.value("duration"));
+    note.duration =
+        to_divisions(score.song_divisions, note_object.value("duration"));
     note.voice_number = voice_numbers.get_voice_number(
         staves.at(staff_number).toObject(), note_object);
     note.words = voice_numbers.voice_words.at(note.voice_number);
@@ -358,7 +316,7 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
       continue;
     }
     const auto sharps_changes =
-        get_changes(to_divisions,
+        get_changes(score.song_divisions,
                     staves.at(staff_number).toObject().value("key_signatures"));
     QMap<int, int> keys;
     for (auto iterator = sharps_changes.cbegin();
@@ -369,14 +327,6 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
     }
     staff_keys.push_back(std::move(keys));
   }
-
-  if (to_divisions.overflowed) {
-    warn_import_error(
-        parent,
-        ImportedScore::tr("The score is too long, or its rhythms too fine"));
-    return std::nullopt;
-  }
-  score.song_divisions = static_cast<int>(to_divisions.divisions);
 
   auto maybe_midi_keys =
       get_midi_keys(parent, staff_keys, score.measure_numbers);

@@ -12,7 +12,8 @@ const auto MAX_RELEASE_TIME = 6000;
 
 auto get_soundfont_id(FluidSynth& synth) -> int {
   const auto soundfont_id = fluid_synth_sfload(
-      synth.internal_pointer, get_share_file("MS_Basic.sf3").c_str(), 1);
+      synth.internal_pointer,
+      get_share_file("MS_Basic.sf3").toStdString().c_str(), 1);
   Q_ASSERT(soundfont_id >= 0);
   return soundfont_id;
 }

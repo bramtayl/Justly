@@ -114,7 +114,7 @@ template <NamedInterface Named>
 
 [[nodiscard]] auto get_share_folder() -> QDir;
 
-[[nodiscard]] auto get_share_file(const char* file_name) -> std::string;
+[[nodiscard]] auto get_share_file(const char* file_name) -> QString;
 
 [[nodiscard]] auto get_missing_share_files(
     const QList<const char*>& file_names) -> QStringList;

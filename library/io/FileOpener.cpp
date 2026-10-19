@@ -2,6 +2,7 @@
 
 #include <QtGui/QFileOpenEvent>
 
+#include "common/helpers.hpp"
 #include "io/song_file.hpp"
 
 FileOpener::FileOpener(MainWindow& main_window_input)
@@ -25,10 +26,10 @@ void FileOpener::start() {
   }
 }
 
-auto FileOpener::eventFilter(QObject* watched, QEvent* event) -> bool {
-  if (event->type() == QEvent::FileOpen) {
-    open(static_cast<QFileOpenEvent*>(event)->file());
+auto FileOpener::eventFilter(QObject* watched, QEvent* event_pointer) -> bool {
+  if (get_reference(event_pointer).type() == QEvent::FileOpen) {
+    open(get_reference(dynamic_cast<QFileOpenEvent*>(event_pointer)).file());
     return true;
   }
-  return QObject::eventFilter(watched, event);
+  return QObject::eventFilter(watched, event_pointer);
 }
