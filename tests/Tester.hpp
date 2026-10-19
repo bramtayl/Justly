@@ -117,6 +117,8 @@ struct Tester : public QObject {
   void test_musicxml_ties_in_voices();
   static void test_musicxml_accidentals_data();
   void test_musicxml_accidentals();
+  static void test_musicxml_note_words_data();
+  void test_musicxml_note_words();
   void test_import_musicxml_voice_named_like_program();
   void test_import_musicxml_midi_program();
   void test_import_musicxml_tempo();

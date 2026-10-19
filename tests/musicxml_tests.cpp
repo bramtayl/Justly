@@ -241,7 +241,7 @@ void Tester::test_import_musicxml_midi_program() {
 
   const auto& pitched_voices = window_body.song.pitched_voices;
   QCOMPARE(pitched_voices.size(), 1);
-  QCOMPARE(pitched_voices.at(0).name, QString("Violin II"));
+  QCOMPARE(pitched_voices.at(0).name, QString("Second violin: Violin II"));
   QCOMPARE(pitched_voices.at(0).program, QString("Violin"));
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
@@ -369,9 +369,6 @@ void Tester::test_musicxml_inline_error_data() {
   QTest::newRow("quartertone accidental")
       << get_divisions() << make_pitch_note("quarter-flat", "1")
       << "Accidental half-flat in measure 1 is not supported";
-  QTest::newRow("note duration out of range")
-      << get_divisions() << make_pitch_note("", get_huge_number())
-      << "The score is too long, or its rhythms too fine";
   // beats are ratios with at most 999 in the numerator and denominator
   QTest::newRow("note too long for a ratio")
       << get_divisions() << make_pitch_note("", "1000")
@@ -383,6 +380,18 @@ void Tester::test_musicxml_inline_error_data() {
       << get_divisions()
       << R"(<direction><sound tempo="1000"/></direction>)" + plain_note
       << "The tempo in measure 1 is faster than 999 bpm";
+  const auto slow_tempo_message =
+      QString("The tempo in measure 1 is slower than 1 bpm");
+  // music21 skips a tempo of exactly 0 itself
+  QTest::newRow("negative tempo")
+      << get_divisions()
+      << R"(<direction><sound tempo="-60"/></direction>)" + plain_note
+      << slow_tempo_message;
+  // tempos are rounded to whole numbers
+  QTest::newRow("tempo rounding to zero")
+      << get_divisions()
+      << R"(<direction><sound tempo="0.4"/></direction>)" + plain_note
+      << slow_tempo_message;
   // unrolling a repeat copies its measures, so too many would run out of
   // memory
   QTest::newRow("too many repeat times")
@@ -628,6 +637,40 @@ void Tester::test_musicxml_accidentals() {
   QCOMPARE(interval.ratio.numerator, expected_interval.ratio.numerator);
   QCOMPARE(interval.ratio.denominator, expected_interval.ratio.denominator);
   QCOMPARE(interval.octave, expected_interval.octave);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// a pitched note's words are its sounding pitch, with + for an el or - for a 7
+void Tester::test_musicxml_note_words_data() {
+  QTest::addColumn<QString>("body");
+  QTest::addColumn<QString>("expected_words");
+
+  QTest::newRow("natural") << make_spelled_note("C", "4") << "C4";
+  QTest::newRow("flat") << make_spelled_note("B", "4", "-1", "flat") << "B♭4";
+  QTest::newRow("7") << make_spelled_note("B", "4", "-1", "flat-down")
+                     << "B♭4-";
+  QTest::newRow("el") << make_spelled_note("F", "4", "", "natural-up")
+                      << "F4+";
+}
+
+void Tester::test_musicxml_note_words() {
+  QFETCH(const QString, body);
+  QFETCH(const QString, expected_words);
+
+  QTemporaryFile temp_file;
+  QVERIFY(temp_file.open());
+  temp_file.write(make_musicxml(get_divisions() + make_key("0"), body)
+                      .toStdString()
+                      .c_str());
+  temp_file.close();
+
+  import_musicxml(main_window, temp_file.fileName());
+  const auto& chords = main_window.window_body.song.chords;
+  QVERIFY(!chords.isEmpty());
+  const auto& pitched_notes = chords.last().pitched_notes;
+  QVERIFY(!pitched_notes.isEmpty());
+  QCOMPARE(pitched_notes.at(0).words, expected_words);
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }

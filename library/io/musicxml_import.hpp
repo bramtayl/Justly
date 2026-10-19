@@ -9,16 +9,13 @@
 
 class QWidget;
 
-// a midi-instrument's sound, 0-based like a soundfont's
-struct MidiProgram {
-  // if the file doesn't say
-  std::optional<short> bank_number;
-  short preset_number = 0;
-};
-
 struct MusicXMLVoice {
   QString name;
-  std::optional<MidiProgram> midi_program;
+  // the instrument or part name alone, to match a program by name
+  QString program_name;
+  // a midi-instrument's general midi program, 0-based like a soundfont's
+  // preset number
+  std::optional<short> midi_program;
 };
 
 struct MusicXMLVoices {

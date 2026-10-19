@@ -375,17 +375,8 @@ void connect_recovery_timer(WindowBody& window_body) {
 
 namespace {
 
-auto find_midi_program(const QList<Program>& programs, const short bank_number,
-                       const short preset_number) {
-  return std::ranges::find_if(
-      programs, [bank_number, preset_number](const Program& program) -> auto {
-        return program.bank_number == bank_number &&
-               program.preset_number == preset_number;
-      });
-}
-
-// the program a voice's midi-program and midi-bank point to, or failing that,
-// the one with the voice's name
+// the general midi program a voice's midi-program points to, or failing
+// that, the one with the voice's name
 template <VoiceInterface SubVoice>
 auto find_imported_program(const QList<Program>& programs,
                            const MusicXMLVoice& imported_voice) {
@@ -394,22 +385,19 @@ auto find_imported_program(const QList<Program>& programs,
   static const short UNPITCHED_BANK_NUMBER = 128;
 
   if (imported_voice.midi_program.has_value()) {
-    const auto& midi_program = imported_voice.midi_program.value();
-    const auto default_bank_number =
+    const auto bank_number =
         SubVoice::is_pitched() ? PITCHED_BANK_NUMBER : UNPITCHED_BANK_NUMBER;
-    // a bank the soundfont doesn't have might still have a general midi
-    // preset with the same number
-    for (const auto bank_number :
-         {midi_program.bank_number.value_or(default_bank_number),
-          default_bank_number}) {
-      const auto matching_program =
-          find_midi_program(programs, bank_number, midi_program.preset_number);
-      if (matching_program != programs.cend()) {
-        return matching_program;
-      }
+    const auto preset_number = imported_voice.midi_program.value();
+    const auto matching_program = std::ranges::find_if(
+        programs, [preset_number](const Program& program) -> auto {
+          return program.bank_number == bank_number &&
+                 program.preset_number == preset_number;
+        });
+    if (matching_program != programs.cend()) {
+      return matching_program;
     }
   }
-  return get_named_index(programs, imported_voice.name);
+  return get_named_index(programs, imported_voice.program_name);
 }
 
 // a voice per imported voice, playing the program it matches if there is one
