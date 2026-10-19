@@ -8,6 +8,6 @@ struct ChordsModel : public UndoRowsModel<Chord> {
                        Song& song_input)
       : UndoRowsModel(parent_input, undo_stack, song_input) {}
 
-  void add_to_status(QTextStream& stream, int row_number,
-                     const Chord& chord) const override;
+  [[nodiscard]] auto get_status(int row_number, const Chord& chord) const
+      -> QString override;
 };

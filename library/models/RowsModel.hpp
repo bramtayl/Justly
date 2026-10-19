@@ -68,8 +68,11 @@ struct RowsModel : public RowsModelBase {
                : uneditable;
   }
 
-  virtual void add_to_status(QTextStream& /*stream*/, const int /*row_number*/,
-                             const SubRow& /*row*/) const {}
+  [[nodiscard]] virtual auto get_status(const int /*row_number*/,
+                                        const SubRow& /*row*/) const
+      -> QString {
+    return {};
+  }
 
   [[nodiscard]] auto data(const QModelIndex& index, const int role) const
       -> QVariant override {
@@ -77,11 +80,7 @@ struct RowsModel : public RowsModelBase {
     const auto row_number = index.row();
 
     if (role == Qt::StatusTipRole) {
-      QString result;
-      QTextStream stream(&result);
-      const auto& row = get_rows().at(row_number);
-      add_to_status(stream, row_number, row);
-      return result;
+      return get_status(row_number, get_rows().at(row_number));
     }
 
     if (role == Qt::DisplayRole || role == Qt::EditRole) {

@@ -41,8 +41,8 @@ template <NoteInterface SubNote, VoiceInterface SubVoice>
 void maybe_warn_reassigned_voices(QWidget& parent, const int reassigned_count,
                                   const QList<SubVoice>& voices) {
   if (reassigned_count > 0) {
-    warn_reassigned_voices<SubNote>(parent, reassigned_count, voices.at(0).name,
-                                    /*is_clipboard=*/true);
+    warn_reassigned_voices(parent, reassigned_count, voices.at(0).name,
+                           SubNote::is_pitched(), /*is_clipboard=*/true);
   }
 }
 
@@ -88,11 +88,10 @@ template <RowInterface SubRow>
                            QObject::tr("Nothing to paste!"));
       return {};
     };
-    QString message;
-    QTextStream stream(&message);
-    stream << QObject::tr("Cannot paste ") << get_mime_description(formats[0])
-           << QObject::tr(" as ") << get_mime_description(mime_type);
-    QMessageBox::warning(&parent, QObject::tr("MIME type error"), message);
+    QMessageBox::warning(&parent, QObject::tr("MIME type error"),
+                         QObject::tr("Cannot paste %1 as %2")
+                             .arg(get_mime_description(formats[0]),
+                                  get_mime_description(mime_type)));
     return {};
   }
 

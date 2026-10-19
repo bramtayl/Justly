@@ -4,8 +4,6 @@
 
 UnpitchedVoice::UnpitchedVoice() : Voice() { program = "Standard"; }
 
-auto UnpitchedVoice::is_pitched() -> bool { return false; }
-
 auto UnpitchedVoice::get_name_column() -> int {
   return static_cast<int>(UnpitchedVoiceColumn::name_column);
 }

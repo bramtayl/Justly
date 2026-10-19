@@ -422,7 +422,7 @@ auto make_notes(const QList<ParsedNote>& parse_notes,
     new_note.beats = Rational(parse_note.duration, song_divisions);
     new_note.words = parse_note.words;
     new_note.voice_name = voices.at(parse_note.voice_number).name;
-    if constexpr (std::same_as<SubNote, PitchedNote>) {
+    if constexpr (SubNote::is_pitched()) {
       new_note.interval = get_interval(parse_note.midi_number - key,
                                        parse_note.septimal_quartertones);
     }

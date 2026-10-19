@@ -65,9 +65,9 @@ struct RemoveVoiceRows : public QUndoCommand {
                              static_cast<int>(old_voice_rows.size()));
 
     if (!orphaned_locations.empty()) {
-      warn_reassigned_voices<SubNote>(
-          voices_model.parent, static_cast<int>(orphaned_locations.size()),
-          first_remaining_voice_name);
+      warn_reassigned_voices(voices_model.parent,
+                             static_cast<int>(orphaned_locations.size()),
+                             first_remaining_voice_name, SubNote::is_pitched());
     }
   }
 };

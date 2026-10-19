@@ -29,7 +29,7 @@ struct Song {
 // the voices that a SubNote's voice_name refers to
 template <NoteInterface SubNote>
 [[nodiscard]] auto get_voices(const Song& song) -> const auto& {
-  if constexpr (std::same_as<SubNote, PitchedNote>) {
+  if constexpr (SubNote::is_pitched()) {
     return song.pitched_voices;
   } else {
     return song.unpitched_voices;
@@ -80,7 +80,9 @@ template <NoteInterface SubNote>
 
 [[nodiscard]] auto get_note_name(int closest_midi) -> QString;
 
-void add_frequency_to_stream(QTextStream& stream, double frequency);
-
-void add_timing_to_stream(QTextStream& stream, const PlayState& play_state,
-                          double velocity, double beats_double);
+// the status tip for chords and pitched notes, e.g. "261.626 Hz ≈ C4 + 5
+// cents; Velocity 64; 100 bpm; Start at 0 ms; Duration 600 ms"
+[[nodiscard]] auto get_pitched_status(double frequency,
+                                      const PlayState& play_state,
+                                      double velocity, double beats_double)
+    -> QString;

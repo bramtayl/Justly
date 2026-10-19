@@ -39,11 +39,3 @@ template <typename SubNote>  // type properties
 concept NoteInterface = std::derived_from<SubNote, Note> && requires() {
   { SubNote::is_pitched() } -> std::same_as<bool>;
 };
-
-template <NoteInterface SubNote>
-void add_note_location(QTextStream& stream, const int chord_number,
-                       const int note_number) {
-  stream << QObject::tr(" for chord ") << chord_number + 1 << QObject::tr(", ")
-         << QObject::tr(get_pitched(SubNote::is_pitched()))
-         << QObject::tr(" note ") << note_number + 1;
-}

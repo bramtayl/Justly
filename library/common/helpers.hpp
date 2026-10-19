@@ -61,16 +61,10 @@ template <typename Thing>
 
 [[nodiscard]] auto to_int(double value) -> int;
 
-// "pitched" or "unpitched", translated where it's shown
-[[nodiscard]] auto get_pitched(bool is_pitched) -> const char*;
-
 [[nodiscard]] auto get_clipboard() -> QClipboard&;
 
-// forgets every undo command and marks the result as saved, e.g. after
-// loading a song
 void clear_and_clean(QUndoStack& undo_stack);
 
-// pushes undo_command unless it's null, e.g. because making it was cancelled
 void maybe_push(QUndoStack& undo_stack, QUndoCommand* undo_command);
 
 [[nodiscard]] auto get_number_of_rows(const QItemSelectionRange& range) -> int;
@@ -118,14 +112,9 @@ template <NamedInterface Named>
   return names;
 }
 
-// installed layout is <prefix>/share next to the binary's folder, except
-// inside a macOS app bundle, where resources live in Contents/Resources
-// rather than alongside Contents/MacOS
 [[nodiscard]] auto get_share_folder() -> QDir;
 
-// file_name must exist; see get_required_share_files
 [[nodiscard]] auto get_share_file(const char* file_name) -> std::string;
 
-// the full paths of the file_names not in the share folder
 [[nodiscard]] auto get_missing_share_files(
     const QList<const char*>& file_names) -> QStringList;

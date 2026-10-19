@@ -202,12 +202,14 @@ template <NoteInterface SubNote, VoiceInterface SubVoice>
                                      const int chord_number) -> bool {
   for (auto note_number = 0; note_number < notes.size(); ++note_number) {
     if (!has_voice(voices, notes.at(note_number).voice_name)) {
-      QString message;
-      QTextStream stream(&message);
-      stream << QObject::tr("Voice");
-      add_note_location<SubNote>(stream, chord_number, note_number);
-      stream << QObject::tr(" has no corresponding voice");
-      warn_voice_name(parent, message);
+      warn_voice_name(parent,
+                      (SubNote::is_pitched()
+                           ? QObject::tr("Voice for chord %1, pitched note %2 "
+                                         "has no corresponding voice")
+                           : QObject::tr("Voice for chord %1, unpitched note "
+                                         "%2 has no corresponding voice"))
+                          .arg(chord_number + 1)
+                          .arg(note_number + 1));
       return false;
     }
   }

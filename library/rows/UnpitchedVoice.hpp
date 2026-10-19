@@ -9,7 +9,7 @@ struct UnpitchedVoice : Voice {
 
   int midi_number = DEFAULT_MIDI_NUMBER;
 
-  [[nodiscard]] static auto is_pitched() -> bool;
+  [[nodiscard]] static constexpr auto is_pitched() -> bool { return false; }
 
   [[nodiscard]] static auto get_name_column() -> int;
 

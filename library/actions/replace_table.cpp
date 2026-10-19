@@ -148,10 +148,9 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
       new_row_type != RowType::unpitched_voice_type);
 
   QString label_text;
-  QTextStream stream(&label_text);
 
   if (new_row_type == RowType::chord_type) {
-    stream << SongMenuBar::tr("Chords");
+    label_text = SongMenuBar::tr("Chords");
 
     const auto old_parent_chord_number = get_parent_chord_number(switch_table);
 
@@ -175,23 +174,23 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
         break;
     }
   } else if (new_row_type == RowType::pitched_voice_type) {
-    stream << SongMenuBar::tr("Pitched voices");
+    label_text = SongMenuBar::tr("Pitched voices");
     show_model(switch_table, switch_table.pitched_voices_model, new_row_type);
   } else if (new_row_type == RowType::unpitched_voice_type) {
-    stream << SongMenuBar::tr("Unpitched voices");
+    label_text = SongMenuBar::tr("Unpitched voices");
     show_model(switch_table, switch_table.unpitched_voices_model, new_row_type);
   } else {
     auto& chord = chords[new_chord_number];
     if (new_row_type == RowType::pitched_note_type) {
-      stream << SongMenuBar::tr("Pitched notes for chord ")
-             << new_chord_number + 1;
+      label_text =
+          SongMenuBar::tr("Pitched notes for chord %1").arg(new_chord_number + 1);
       show_notes(switch_table, switch_table.pitched_notes_model,
                  chord.pitched_notes, new_row_type, row_type_changed,
                  new_chord_number, new_note_number);
     } else {
       Q_ASSERT(new_row_type == RowType::unpitched_note_type);
-      stream << SongMenuBar::tr("Unpitched notes for chord ")
-             << new_chord_number + 1;
+      label_text = SongMenuBar::tr("Unpitched notes for chord %1")
+                       .arg(new_chord_number + 1);
       show_notes(switch_table, switch_table.unpitched_notes_model,
                  chord.unpitched_notes, new_row_type, row_type_changed,
                  new_chord_number, new_note_number);

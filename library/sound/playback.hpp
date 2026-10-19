@@ -37,45 +37,15 @@ void play_note(Player& player, int channel_number, const Program& program,
                short midi_number, short velocity, double current_time,
                double end_time);
 
-// plays program from the current time until end_time, shared by notes and
-// voice previews; get_pitch() picks the key and bend, and add_location(stream)
-// says which row a too-loud warning is about. Warns and returns false if the
-// key is out of range, the velocity is too loud, or no channel is free
-template <typename GetPitch, typename AddLocation>
-[[nodiscard]] auto play_checked_note(Player& player, const Program& program,
-                                     GetPitch get_pitch, const double velocity,
-                                     const double end_time,
-                                     AddLocation add_location) -> bool {
-  auto& parent = player.parent;
-  const auto current_time = player.play_state.current_time;
+// plays program from the current time until end_time on a free channel,
+// shared by notes and voice previews once they've checked pitch and velocity;
+// returns false (after warning) if no channel is free
+[[nodiscard]] auto play_pitch(Player& player, const Program& program,
+                              const MidiPitch& pitch, short velocity,
+                              double end_time) -> bool;
 
-  const std::optional<MidiPitch> maybe_pitch = get_pitch();
-  if (!maybe_pitch.has_value()) {
-    return false;
-  }
-  const auto& pitch = *maybe_pitch;
-
-  const auto rounded_velocity = static_cast<short>(std::round(velocity));
-  if (rounded_velocity > MAX_VELOCITY) {
-    QString message;
-    QTextStream stream(&message);
-    stream << QObject::tr("Velocity ") << rounded_velocity
-           << QObject::tr(" exceeds ") << MAX_VELOCITY;
-    add_location(stream);
-    QMessageBox::warning(&parent, QObject::tr("Velocity error"), message);
-    return false;
-  }
-
-  // claiming a channel sends events, so only once the note is known to play
-  const auto maybe_channel_number =
-      get_channel_number(player, program, pitch, current_time);
-  if (!maybe_channel_number.has_value()) {
-    return false;
-  }
-
-  play_note(player, *maybe_channel_number, program, pitch.midi_number,
-            rounded_velocity, current_time, end_time);
-  return true;
+[[nodiscard]] inline auto round_velocity(const double velocity) -> short {
+  return static_cast<short>(std::round(velocity));
 }
 
 template <VoiceInterface SubVoice>
@@ -90,20 +60,23 @@ template <VoiceInterface SubVoice>
   for (auto voice_number = first_voice_number;
        voice_number < first_voice_number + number_of_voices; ++voice_number) {
     const auto& voice = voices.at(voice_number);
-    const auto velocity =
-        play_state.current_velocity * rational_to_double(voice.velocity_ratio);
-    if (!play_checked_note(
-            player, get_voice_program(programs, voice),
-            [&voice]() -> std::optional<MidiPitch> {
-              return MidiPitch{voice.get_preview_midi_number()};
-            },
-            velocity, play_state.current_time + VOICE_PREVIEW_MILLISECONDS,
-            [&voice](QTextStream& stream) -> void {
-              stream << QObject::tr(" for ")
-                     << QObject::tr(get_pitched(SubVoice::is_pitched()))
-                     << QObject::tr(" voice \"") << voice.name
-                     << QObject::tr("\"");
-            })) {
+    const auto velocity = round_velocity(
+        play_state.current_velocity * rational_to_double(voice.velocity_ratio));
+    if (velocity > MAX_VELOCITY) {
+      QMessageBox::warning(
+          &player.parent, QObject::tr("Velocity error"),
+          (SubVoice::is_pitched()
+               ? QObject::tr("Velocity %1 exceeds %2 for pitched voice \"%3\"")
+               : QObject::tr(
+                     "Velocity %1 exceeds %2 for unpitched voice \"%3\""))
+              .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
+                   voice.name));
+      return false;
+    }
+    if (!play_pitch(player, get_voice_program(programs, voice),
+                    MidiPitch{.midi_number = voice.get_preview_midi_number()},
+                    velocity,
+                    play_state.current_time + VOICE_PREVIEW_MILLISECONDS)) {
       return false;
     }
   }
@@ -121,24 +94,41 @@ template <NoteInterface SubNote>
   for (auto note_number = first_note_number;
        note_number < first_note_number + number_of_notes; ++note_number) {
     const auto& sub_note = sub_notes.at(note_number);
-    if (!play_checked_note(
-            player, get_note_program(song, sub_note),
-            [&]() -> std::optional<MidiPitch> {
-              if constexpr (std::same_as<SubNote, PitchedNote>) {
-                return get_closest_midi(player, sub_note, chord_number,
-                                        note_number);
-              } else {
-                return MidiPitch{static_cast<short>(
-                    get_note_voice(song, sub_note).midi_number)};
-              }
-            },
-            get_note_velocity(song, sub_note, play_state.current_velocity),
-            play_state.current_time + get_duration_in_milliseconds(
-                                          play_state.current_tempo,
-                                          rational_to_double(sub_note.beats)),
-            [chord_number, note_number](QTextStream& stream) -> void {
-              add_note_location<SubNote>(stream, chord_number, note_number);
-            })) {
+
+    std::optional<MidiPitch> maybe_pitch;
+    if constexpr (SubNote::is_pitched()) {
+      maybe_pitch =
+          get_closest_midi(player, sub_note, chord_number, note_number);
+    } else {
+      maybe_pitch = MidiPitch{.midi_number = static_cast<short>(
+                                  get_note_voice(song, sub_note).midi_number)};
+    }
+    if (!maybe_pitch.has_value()) {
+      return false;
+    }
+
+    const auto velocity = round_velocity(
+        get_note_velocity(song, sub_note, play_state.current_velocity));
+    if (velocity > MAX_VELOCITY) {
+      QMessageBox::warning(
+          &player.parent, QObject::tr("Velocity error"),
+          (SubNote::is_pitched()
+               ? QObject::tr(
+                     "Velocity %1 exceeds %2 for chord %3, pitched note %4")
+               : QObject::tr(
+                     "Velocity %1 exceeds %2 for chord %3, unpitched note %4"))
+              .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
+                   QString::number(chord_number + 1),
+                   QString::number(note_number + 1)));
+      return false;
+    }
+
+    if (!play_pitch(player, get_note_program(song, sub_note), *maybe_pitch,
+                    velocity,
+                    play_state.current_time +
+                        get_duration_in_milliseconds(
+                            play_state.current_tempo,
+                            rational_to_double(sub_note.beats)))) {
       return false;
     }
   }

@@ -63,18 +63,33 @@ auto get_channel_number(Player& player, const Program& program,
 
 namespace {
 
-void warn_frequency(QWidget& parent, const double frequency,
-                    const int chord_number, const int note_number,
-                    const QString& comparison, const double limit) {
-  QString message;
-  QTextStream stream(&message);
-  stream << QObject::tr("Frequency ") << QString::number(frequency, 'g', 3);
-  add_note_location<PitchedNote>(stream, chord_number, note_number);
-  stream << comparison << QString::number(limit, 'g', 3);
-  QMessageBox::warning(&parent, QObject::tr("Frequency error"), message);
+// message has %1 for the frequency, %2 for the chord number, %3 for the note
+// number, and %4 for the limit
+void warn_frequency(QWidget& parent, const QString& message,
+                    const double frequency, const int chord_number,
+                    const int note_number, const double limit) {
+  QMessageBox::warning(&parent, QObject::tr("Frequency error"),
+                       message.arg(QString::number(frequency, 'g', 3),
+                                   QString::number(chord_number + 1),
+                                   QString::number(note_number + 1),
+                                   QString::number(limit, 'g', 3)));
 }
 
 }  // namespace
+
+auto play_pitch(Player& player, const Program& program, const MidiPitch& pitch,
+                const short velocity, const double end_time) -> bool {
+  const auto current_time = player.play_state.current_time;
+  // claiming a channel sends events, so only once the note is known to play
+  const auto maybe_channel_number =
+      get_channel_number(player, program, pitch, current_time);
+  if (!maybe_channel_number.has_value()) {
+    return false;
+  }
+  play_note(player, *maybe_channel_number, program, pitch.midi_number,
+            velocity, current_time, end_time);
+  return true;
+}
 
 auto get_closest_midi(Player& player, const PitchedNote& note,
                       const int chord_number, const int note_number)
@@ -90,16 +105,18 @@ auto get_closest_midi(Player& player, const PitchedNote& note,
   static const auto minimum_frequency =
       midi_number_to_frequency(0 - QUARTER_STEP);
   if (frequency < minimum_frequency) {
-    warn_frequency(parent, frequency, chord_number, note_number,
-                   QObject::tr(" less than minimum frequency "),
-                   minimum_frequency);
+    warn_frequency(parent,
+                   QObject::tr("Frequency %1 for chord %2, pitched note %3 "
+                               "less than minimum frequency %4"),
+                   frequency, chord_number, note_number, minimum_frequency);
     return {};
   }
 
   if (frequency >= MAX_FREQUENCY) {
-    warn_frequency(parent, frequency, chord_number, note_number,
-                   QObject::tr(" greater than or equal to maximum frequency "),
-                   MAX_FREQUENCY);
+    warn_frequency(parent,
+                   QObject::tr("Frequency %1 for chord %2, pitched note %3 "
+                               "greater than or equal to maximum frequency %4"),
+                   frequency, chord_number, note_number, MAX_FREQUENCY);
     return {};
   }
 

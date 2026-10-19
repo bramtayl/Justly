@@ -4,7 +4,7 @@
 
 template <NoteInterface SubNote>
 [[nodiscard]] auto get_notes(Chord& chord) -> QList<SubNote>& {
-  if constexpr (std::same_as<SubNote, PitchedNote>) {
+  if constexpr (SubNote::is_pitched()) {
     return chord.pitched_notes;
   } else {
     return chord.unpitched_notes;

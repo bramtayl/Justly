@@ -8,11 +8,6 @@ auto to_int(const double value) -> int {
   return static_cast<int>(std::round(value));
 }
 
-auto get_pitched(const bool is_pitched) -> const char* {
-  return is_pitched ? QT_TRANSLATE_NOOP("QObject", "pitched")
-                    : QT_TRANSLATE_NOOP("QObject", "unpitched");
-}
-
 auto get_clipboard() -> QClipboard& {
   return get_reference(QGuiApplication::clipboard());
 }
@@ -50,7 +45,6 @@ auto get_share_folder() -> QDir {
 auto get_share_file(const char* file_name) -> std::string {
   static const auto share_folder = get_share_folder();
   const auto result_file = share_folder.filePath(file_name);
-  // main checks the bundled files exist before anything uses them
   Q_ASSERT(QFile::exists(result_file));
   return result_file.toStdString();
 }

@@ -56,26 +56,31 @@ auto get_note_name(const int closest_midi) -> QString {
   return degrees_to_name[degree] + QString::number(octave);
 }
 
-void add_frequency_to_stream(QTextStream& stream, const double frequency) {
+auto get_pitched_status(const double frequency, const PlayState& play_state,
+                        const double velocity, const double beats_double)
+    -> QString {
   static const auto CENTS_PER_HALFSTEP = 100;
   const auto midi_float = frequency_to_midi_number(frequency);
   const auto closest_midi = to_int(midi_float);
   const auto cents = to_int((midi_float - closest_midi) * CENTS_PER_HALFSTEP);
 
-  stream << frequency << QObject::tr(" Hz ≈ ") << get_note_name(closest_midi);
-  if (cents != 0) {
-    stream << QObject::tr(cents >= 0 ? " + " : " − ") << abs(cents)
-           << QObject::tr(" cents");
+  const auto frequency_string = QString::number(frequency);
+  const auto note_name = get_note_name(closest_midi);
+  const auto velocity_string = QString::number(to_int(velocity));
+  const auto tempo_string = QString::number(to_int(play_state.current_tempo));
+  const auto start_string = QString::number(to_int(play_state.current_time));
+  const auto duration_string = QString::number(to_int(
+      get_duration_in_milliseconds(play_state.current_tempo, beats_double)));
+  if (cents == 0) {
+    return QObject::tr("%1 Hz ≈ %2; Velocity %3; %4 bpm; Start at %5 ms; "
+                       "Duration %6 ms")
+        .arg(frequency_string, note_name, velocity_string, tempo_string,
+             start_string, duration_string);
   }
-  stream << QObject::tr("; ");
-}
-
-void add_timing_to_stream(QTextStream& stream, const PlayState& play_state,
-                          const double velocity, const double beats_double) {
-  stream << QObject::tr("Velocity ") << to_int(velocity) << QObject::tr("; ")
-         << to_int(play_state.current_tempo) << QObject::tr(" bpm; Start at ")
-         << to_int(play_state.current_time) << QObject::tr(" ms; Duration ")
-         << to_int(get_duration_in_milliseconds(play_state.current_tempo,
-                                                beats_double))
-         << QObject::tr(" ms");
+  return (cents > 0 ? QObject::tr("%1 Hz ≈ %2 + %3 cents; Velocity %4; %5 "
+                                  "bpm; Start at %6 ms; Duration %7 ms")
+                    : QObject::tr("%1 Hz ≈ %2 − %3 cents; Velocity %4; %5 "
+                                  "bpm; Start at %6 ms; Duration %7 ms"))
+      .arg(frequency_string, note_name, QString::number(abs(cents)),
+           velocity_string, tempo_string, start_string, duration_string);
 }

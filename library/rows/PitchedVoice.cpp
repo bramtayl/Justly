@@ -4,8 +4,6 @@
 
 PitchedVoice::PitchedVoice() : Voice() { program = "Grand Piano"; }
 
-auto PitchedVoice::is_pitched() -> bool { return true; }
-
 auto PitchedVoice::get_name_column() -> int {
   return static_cast<int>(PitchedVoiceColumn::name_column);
 }
