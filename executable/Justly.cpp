@@ -20,9 +20,11 @@ auto main(int number_of_arguments, char* arguments[]) -> int {
   const auto missing_files =
       get_missing_share_files(get_required_share_files());
   if (!missing_files.empty()) {
-    QMessageBox::critical(nullptr, QObject::tr("Missing resource files"),
-                          QObject::tr("Justly is missing bundled files:\n%1")
-                              .arg(missing_files.join('\n')));
+    QMessageBox::critical(
+        nullptr, QCoreApplication::translate("main", "Missing resource files"),
+        QCoreApplication::translate("main",
+                                    "Justly is missing bundled files:\n%1")
+            .arg(missing_files.join('\n')));
     return EXIT_FAILURE;
   }
 

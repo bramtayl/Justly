@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QWidget>
 
 class QDoubleSpinBox;
@@ -14,4 +15,6 @@ struct SpinBoxes : public QWidget {
   QDoubleSpinBox& starting_tempo_editor;
 
   explicit SpinBoxes(Song& song, FluidSynth& synth, QUndoStack& undo_stack);
+
+  Q_DECLARE_TR_FUNCTIONS(SpinBoxes)
 };

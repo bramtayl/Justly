@@ -43,7 +43,7 @@ CustomIntervalRow::CustomIntervalRow(QUndoStack& undo_stack_input,
 
   make_square(minus_button);
   make_square(plus_button);
-  presets_box.setPlaceholderText(QObject::tr("Custom"));
+  presets_box.setPlaceholderText(CustomIntervalRow::tr("Custom"));
 
   auto& row_layout =  // NOLINT(cppcoreguidelines-owning-memory)
       *(new QGridLayout(this));
@@ -62,9 +62,8 @@ CustomIntervalRow::CustomIntervalRow(QUndoStack& undo_stack_input,
     }
     const auto& named_ratio = just_scale[halfsteps];
     presets_box.addItem(
-        QString("%1 (%2)").arg(
-            named_ratio.name,
-            interval_to_qstring(Interval(named_ratio.ratio, 0))),
+        QString("%1 (%2)").arg(named_ratio.name, interval_to_qstring(Interval(
+                                                     named_ratio.ratio, 0))),
         halfsteps);
   }
 

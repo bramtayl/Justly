@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QItemSelectionModel>
 #include <QtWidgets/QWidget>
 
@@ -16,6 +17,8 @@ struct SwitchColumn : public QWidget {
   SwitchTable& switch_table;
 
   SwitchColumn(QUndoStack& undo_stack, Song& song);
+
+  Q_DECLARE_TR_FUNCTIONS(SwitchColumn)
 };
 
 [[nodiscard]] auto get_parent_chord_number(const SwitchTable& switch_table)

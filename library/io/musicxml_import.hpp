@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QList>
 #include <QtCore/QString>
 #include <optional>
@@ -33,6 +34,8 @@ struct ImportedScore {
   int starting_tempo = 0;
   // notes name their voices from voices
   QList<Chord> chords;
+
+  Q_DECLARE_TR_FUNCTIONS(ImportedScore)
 };
 
 // the python bundled with Justly, relative to the share folder, or nullptr

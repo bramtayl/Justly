@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QWidget>
 
 class QComboBox;
@@ -20,4 +21,6 @@ struct CustomIntervalRow : public QWidget {
 
   CustomIntervalRow(QUndoStack& undo_stack_input,
                     SwitchTable& switch_table_input);
+
+  Q_DECLARE_TR_FUNCTIONS(CustomIntervalRow)
 };

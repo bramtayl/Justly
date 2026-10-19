@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMenuBar>
 
 #include "menus/EditMenu.hpp"
@@ -14,4 +15,6 @@ struct SongMenuBar : public QMenuBar {
   PlayMenu play_menu;
 
   explicit SongMenuBar(WindowBody& window_body);
+
+  Q_DECLARE_TR_FUNCTIONS(SongMenuBar)
 };

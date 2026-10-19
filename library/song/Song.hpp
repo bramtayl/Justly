@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
+
 #include "rows/Note.hpp"
 #include "rows/PitchedVoice.hpp"
 #include "rows/UnpitchedVoice.hpp"
@@ -24,6 +26,8 @@ struct Song {
   QList<UnpitchedVoice> unpitched_voices;
 
   Song();
+
+  Q_DECLARE_TR_FUNCTIONS(Song)
 };
 
 // the voices that a SubNote's voice_name refers to

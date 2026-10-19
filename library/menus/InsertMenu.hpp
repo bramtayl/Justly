@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMenu>
 
 #include "actions/InsertRemoveRows.hpp"
@@ -60,4 +61,6 @@ struct InsertMenu : public QMenu {
   QAction insert_into_start_action;
 
   explicit InsertMenu(WindowBody& window_body);
+
+  Q_DECLARE_TR_FUNCTIONS(InsertMenu)
 };

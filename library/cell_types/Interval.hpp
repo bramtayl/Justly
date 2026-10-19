@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QList>
 
 #include "cell_types/Rational.hpp"
@@ -24,6 +25,8 @@ struct Interval {
 
   [[nodiscard]] auto operator/(const Interval& other_interval) const
       -> Interval;
+
+  Q_DECLARE_TR_FUNCTIONS(Interval)
 };
 
 Q_DECLARE_METATYPE(Interval);

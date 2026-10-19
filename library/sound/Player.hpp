@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <array>
 
 #include "sound/FluidDriver.hpp"
@@ -62,6 +63,8 @@ struct Player {
   ~Player();
 
   NO_MOVE_COPY(Player)
+
+  Q_DECLARE_TR_FUNCTIONS(Player)
 };
 
 void stop_playing(const Player& player);

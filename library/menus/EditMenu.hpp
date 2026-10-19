@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
+
 #include "actions/RemoveVoiceRows.hpp"
 #include "menus/InsertMenu.hpp"
 #include "menus/PasteMenu.hpp"
@@ -51,4 +53,6 @@ struct EditMenu : public QMenu {
   QAction remove_rows_action;
 
   explicit EditMenu(WindowBody& window_body);
+
+  Q_DECLARE_TR_FUNCTIONS(EditMenu)
 };

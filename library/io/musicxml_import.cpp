@@ -97,36 +97,39 @@ auto run_converter(QWidget& parent, const QString& filename)
         python_program,
         {QString::fromStdString(get_share_file("import_score.py")), filename});
     if (!process.waitForStarted()) {
-      QMessageBox::warning(&parent, QObject::tr("Python error"),
-                           QObject::tr("Couldn't run %1").arg(python_program));
+      QMessageBox::warning(
+          &parent, ImportedScore::tr("Python error"),
+          ImportedScore::tr("Couldn't run %1").arg(python_program));
       return std::nullopt;
     }
     if (!process.waitForFinished(CONVERTER_TIMEOUT_MILLISECONDS)) {
       process.kill();
       process.waitForFinished();
-      QMessageBox::warning(&parent, QObject::tr("Python error"),
-                           QObject::tr("Reading the score took too long"));
+      QMessageBox::warning(
+          &parent, ImportedScore::tr("Python error"),
+          ImportedScore::tr("Reading the score took too long"));
       return std::nullopt;
     }
   }
   if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
     // e.g. music21 isn't installed
     QMessageBox::warning(
-        &parent, QObject::tr("Python error"),
-        QObject::tr("Couldn't read the score with music21:\n%1")
+        &parent, ImportedScore::tr("Python error"),
+        ImportedScore::tr("Couldn't read the score with music21:\n%1")
             .arg(QString::fromUtf8(process.readAllStandardError()).trimmed()));
     return std::nullopt;
   }
   const auto document =
       QJsonDocument::fromJson(process.readAllStandardOutput());
   if (!document.isObject()) {
-    QMessageBox::warning(&parent, QObject::tr("Python error"),
-                         QObject::tr("Couldn't understand music21's output"));
+    QMessageBox::warning(
+        &parent, ImportedScore::tr("Python error"),
+        ImportedScore::tr("Couldn't understand music21's output"));
     return std::nullopt;
   }
   auto result = document.object();
   if (result.contains("error")) {
-    QMessageBox::warning(&parent, QObject::tr("Import error"),
+    QMessageBox::warning(&parent, ImportedScore::tr("Import error"),
                          result.value("error").toString());
     return std::nullopt;
   }
@@ -145,7 +148,7 @@ auto get_most_recent(const QMap<int, int>& changes, const int time)
 }
 
 void warn_import_error(QWidget& parent, const QString& message) {
-  QMessageBox::warning(&parent, QObject::tr("Import error"), message);
+  QMessageBox::warning(&parent, ImportedScore::tr("Import error"), message);
 }
 
 // of a [numerator, denominator] fraction of quarter notes
@@ -230,9 +233,9 @@ struct VoiceNumbers {
     const auto voice_number = static_cast<int>(voices.size());
     numbers.insert(key, voice_number);
 
-    auto words = QObject::tr("Part ") + part_name;
+    auto words = ImportedScore::tr("Part ") + part_name;
     if (!instrument_name.isEmpty()) {
-      words += QObject::tr(" instrument ") + instrument_name;
+      words += ImportedScore::tr(" instrument ") + instrument_name;
     }
     voice_words.push_back(words);
 
@@ -267,7 +270,7 @@ auto get_midi_keys(QWidget& parent, const QList<QMap<int, int>>& staff_keys,
       if (get_most_recent(keys, time) != midi_key) {
         warn_import_error(
             parent,
-            QObject::tr("The key signatures in measure %1 don't match")
+            ImportedScore::tr("The key signatures in measure %1 don't match")
                 .arg(get_most_recent(measure_numbers, time).value_or(1)));
         return std::nullopt;
       }
@@ -299,7 +302,7 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
     if (tempo > MAX_TEMPO) {
       warn_import_error(
           parent,
-          QObject::tr("The tempo in measure %1 is faster than %2 bpm")
+          ImportedScore::tr("The tempo in measure %1 is faster than %2 bpm")
               .arg(get_most_recent(score.measure_numbers, iterator.key())
                        .value_or(1))
               .arg(MAX_TEMPO));
@@ -334,7 +337,7 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
       if (midi_number < 0 || midi_number > MAX_MIDI_NUMBER) {
         warn_import_error(
             parent,
-            QObject::tr("A note in measure %1 is outside the midi range")
+            ImportedScore::tr("A note in measure %1 is outside the midi range")
                 .arg(get_most_recent(score.measure_numbers, time).value_or(1)));
         return std::nullopt;
       }
@@ -369,7 +372,8 @@ auto parse_result(QWidget& parent, const QJsonObject& result)
 
   if (to_divisions.overflowed) {
     warn_import_error(
-        parent, QObject::tr("The score is too long, or its rhythms too fine"));
+        parent,
+        ImportedScore::tr("The score is too long, or its rhythms too fine"));
     return std::nullopt;
   }
   score.song_divisions = static_cast<int>(to_divisions.divisions);
@@ -473,7 +477,7 @@ auto deduplicate_voice_names(QList<MusicXMLVoice> voices)
   for (auto& voice : voices) {
     auto& voice_name = voice.name;
     if (voice_name.isEmpty()) {
-      voice_name = QObject::tr("Unnamed instrument");
+      voice_name = ImportedScore::tr("Unnamed instrument");
     }
     auto candidate_name = voice_name;
     for (auto suffix_number = 2; used_names.contains(candidate_name);
@@ -507,8 +511,8 @@ auto import_score(QWidget& parent, const QString& filename)
   const auto& tempos = parsed_score.tempos;
 
   if (chords_dict.empty()) {
-    QMessageBox::warning(&parent, QObject::tr("Empty MusicXML error"),
-                         QObject::tr("No chords"));
+    QMessageBox::warning(&parent, ImportedScore::tr("Empty MusicXML error"),
+                         ImportedScore::tr("No chords"));
     return std::nullopt;
   }
 
@@ -517,8 +521,8 @@ auto import_score(QWidget& parent, const QString& filename)
   // afterward (which defaults to the first voice) would reference a voice
   // that doesn't exist, and song.xsd requires at least one of each
   for (auto [some_voices, default_name] :
-       {std::pair{&voices.pitched, QObject::tr("pitched voice 1")},
-        std::pair{&voices.unpitched, QObject::tr("unpitched voice 1")}}) {
+       {std::pair{&voices.pitched, ImportedScore::tr("pitched voice 1")},
+        std::pair{&voices.unpitched, ImportedScore::tr("unpitched voice 1")}}) {
     if (some_voices->empty()) {
       MusicXMLVoice default_voice;
       default_voice.name = default_name;
@@ -556,9 +560,10 @@ auto import_score(QWidget& parent, const QString& filename)
                        : next_iterator.key() - time);
     if (!chord_fits(new_chord)) {
       warn_import_error(
-          parent, QObject::tr("A rhythm in measure %1 is too long or too fine "
-                              "to write as a ratio")
-                      .arg(measure_number));
+          parent,
+          ImportedScore::tr("A rhythm in measure %1 is too long or too fine "
+                            "to write as a ratio")
+              .arg(measure_number));
       return std::nullopt;
     }
     score.chords.push_back(std::move(new_chord));

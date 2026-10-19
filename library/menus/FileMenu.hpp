@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QFileDialog>
 #include <QtWidgets/QMenu>
 
@@ -21,4 +22,6 @@ struct FileMenu : public QMenu {
   QAction export_action;
 
   explicit FileMenu(WindowBody& window_body);
+
+  Q_DECLARE_TR_FUNCTIONS(FileMenu)
 };

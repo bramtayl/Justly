@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QMimeData>
 #include <QtGui/QClipboard>
 #include <QtWidgets/QMenu>
@@ -12,6 +13,16 @@
 #include "io/XMLValidator.hpp"
 #include "models/Cells.hpp"
 #include "widgets/WindowBody.hpp"
+
+struct PasteMenu : public QMenu {
+  QAction paste_over_action;
+  QAction paste_into_start_action;
+  QAction paste_after_action;
+
+  explicit PasteMenu(WindowBody& window_body);
+
+  Q_DECLARE_TR_FUNCTIONS(PasteMenu)
+};
 
 [[nodiscard]] auto get_mime_description(const QString& mime_type) -> QString;
 
@@ -84,12 +95,12 @@ template <RowInterface SubRow>
   if (!mime_data.hasFormat(mime_type)) {
     const auto formats = mime_data.formats();
     if (formats.empty()) {
-      QMessageBox::warning(&parent, QObject::tr("Empty paste error"),
-                           QObject::tr("Nothing to paste!"));
+      QMessageBox::warning(&parent, PasteMenu::tr("Empty paste error"),
+                           PasteMenu::tr("Nothing to paste!"));
       return {};
     };
-    QMessageBox::warning(&parent, QObject::tr("MIME type error"),
-                         QObject::tr("Cannot paste %1 as %2")
+    QMessageBox::warning(&parent, PasteMenu::tr("MIME type error"),
+                         PasteMenu::tr("Cannot paste %1 as %2")
                              .arg(get_mime_description(formats[0]),
                                   get_mime_description(mime_type)));
     return {};
@@ -97,16 +108,16 @@ template <RowInterface SubRow>
 
   auto document = read_xml_document(mime_data.data(mime_type));
   if (document.internal_pointer == nullptr) {
-    QMessageBox::warning(&parent, QObject::tr("Paste error"),
-                         QObject::tr("Invalid XML"));
+    QMessageBox::warning(&parent, PasteMenu::tr("Paste error"),
+                         PasteMenu::tr("Invalid XML"));
     return {};
   }
 
   static XMLValidator clipboard_validator(SubRow::get_clipboard_schema());
 
   if (validate_against_schema(clipboard_validator, document) != 0) {
-    QMessageBox::warning(&parent, QObject::tr("Validation Error"),
-                         QObject::tr("Invalid clipboard"));
+    QMessageBox::warning(&parent, PasteMenu::tr("Validation Error"),
+                         PasteMenu::tr("Invalid clipboard"));
     return {};
   }
 
@@ -127,8 +138,8 @@ template <RowInterface SubRow>
   }
   // the schema bounds each column, but can't compare them
   if (left_column > right_column) {
-    QMessageBox::warning(&parent, QObject::tr("Validation Error"),
-                         QObject::tr("Invalid clipboard"));
+    QMessageBox::warning(&parent, PasteMenu::tr("Validation Error"),
+                         PasteMenu::tr("Invalid clipboard"));
     return {};
   }
   reassign_unknown_pasted_voices(parent, song, new_rows);
@@ -168,8 +179,8 @@ template <RowInterface SubRow>
   if constexpr (VoiceInterface<SubRow>) {
     const auto name_column = SubRow::get_name_column();
     if (cells.left_column <= name_column && name_column <= cells.right_column) {
-      QMessageBox::warning(&parent, QObject::tr("Paste error"),
-                           QObject::tr("Cannot paste voice names!"));
+      QMessageBox::warning(&parent, PasteMenu::tr("Paste error"),
+                           PasteMenu::tr("Cannot paste voice names!"));
       return nullptr;
     }
   }
@@ -178,11 +189,3 @@ template <RowInterface SubRow>
       rows_model, first_row_number, static_cast<int>(copy_rows.size()),
       cells.left_column, cells.right_column, std::move(copy_rows));
 }
-
-struct PasteMenu : public QMenu {
-  QAction paste_over_action;
-  QAction paste_into_start_action;
-  QAction paste_after_action;
-
-  explicit PasteMenu(WindowBody& window_body);
-};

@@ -29,7 +29,7 @@ struct NotesModel : public UndoRowsModel<SubNote> {
           play_state.current_key * interval_to_double(sub_note.interval),
           play_state, velocity, beats_double);
     } else {
-      return QObject::tr("Velocity %1; %2 bpm; Start at %3 ms; Duration %4 ms")
+      return Song::tr("Velocity %1; %2 bpm; Start at %3 ms; Duration %4 ms")
           .arg(to_int(velocity))
           .arg(to_int(play_state.current_tempo))
           .arg(to_int(play_state.current_time))

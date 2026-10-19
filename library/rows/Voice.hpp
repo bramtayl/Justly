@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMessageBox>
 
 #include "cell_types/Program.hpp"
@@ -12,6 +13,8 @@ struct Voice {
   QString name;
   QString program;
   Rational velocity_ratio;
+
+  Q_DECLARE_TR_FUNCTIONS(Voice)
 };
 
 template <typename SubVoice>  // type properties
@@ -56,7 +59,7 @@ template <VoiceInterface SubVoice>
 }
 
 inline void warn_voice_name(QWidget& parent, const QString& message) {
-  QMessageBox::warning(&parent, QObject::tr("Voice name error"), message);
+  QMessageBox::warning(&parent, Voice::tr("Voice name error"), message);
 }
 
 // warns and returns false if name is empty
@@ -64,7 +67,7 @@ inline void warn_voice_name(QWidget& parent, const QString& message) {
                                                      const QString& name)
     -> bool {
   if (name.isEmpty()) {
-    warn_voice_name(parent, QObject::tr("Voice name is empty!"));
+    warn_voice_name(parent, Voice::tr("Voice name is empty!"));
     return false;
   }
   return true;
@@ -83,8 +86,8 @@ template <VoiceInterface SubVoice>
     return false;
   }
   if (has_voice(voices, new_string)) {
-    warn_voice_name(
-        parent, QObject::tr("Voice \"%1\" already exists!").arg(new_string));
+    warn_voice_name(parent,
+                    Voice::tr("Voice \"%1\" already exists!").arg(new_string));
     return false;
   }
   return true;

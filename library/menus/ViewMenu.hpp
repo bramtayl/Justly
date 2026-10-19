@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMenu>
 
 struct ViewMenu : public QMenu {
@@ -13,4 +14,6 @@ struct ViewMenu : public QMenu {
   QAction zoom_out_action;
 
   explicit ViewMenu();
+
+  Q_DECLARE_TR_FUNCTIONS(ViewMenu)
 };

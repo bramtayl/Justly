@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMainWindow>
 
 struct PianoRollWidget;
@@ -16,6 +17,8 @@ struct MainWindow : public QMainWindow {
   explicit MainWindow();
 
   void closeEvent(QCloseEvent* close_event_pointer) override;
+
+  Q_DECLARE_TR_FUNCTIONS(MainWindow)
 };
 
 // the bundled files Justly can't run without, relative to the share folder

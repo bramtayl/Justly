@@ -33,14 +33,13 @@ auto get_channel_number(Player& player, const Program& program,
   }
 
   const auto least_busy = std::ranges::min_element(
-      channel_states, {}, [](const ChannelState& state) -> double {
-        return state.free_time;
-      });
+      channel_states, {},
+      [](const ChannelState& state) -> double { return state.free_time; });
   if (least_busy->free_time > current_time) {
     QMessageBox::warning(
-        &player.parent, QObject::tr("MIDI channel exhausted"),
-        QObject::tr("More notes are sounding at once than there are "
-                    "available MIDI channels"));
+        &player.parent, Player::tr("MIDI channel exhausted"),
+        Player::tr("More notes are sounding at once than there are "
+                   "available MIDI channels"));
     return std::nullopt;
   }
   const auto channel_number =
@@ -68,7 +67,7 @@ namespace {
 void warn_frequency(QWidget& parent, const QString& message,
                     const double frequency, const int chord_number,
                     const int note_number, const double limit) {
-  QMessageBox::warning(&parent, QObject::tr("Frequency error"),
+  QMessageBox::warning(&parent, Player::tr("Frequency error"),
                        message.arg(QString::number(frequency, 'g', 3),
                                    QString::number(chord_number + 1),
                                    QString::number(note_number + 1),
@@ -86,8 +85,8 @@ auto play_pitch(Player& player, const Program& program, const MidiPitch& pitch,
   if (!maybe_channel_number.has_value()) {
     return false;
   }
-  play_note(player, *maybe_channel_number, program, pitch.midi_number,
-            velocity, current_time, end_time);
+  play_note(player, *maybe_channel_number, program, pitch.midi_number, velocity,
+            current_time, end_time);
   return true;
 }
 
@@ -106,16 +105,16 @@ auto get_closest_midi(Player& player, const PitchedNote& note,
       midi_number_to_frequency(0 - QUARTER_STEP);
   if (frequency < minimum_frequency) {
     warn_frequency(parent,
-                   QObject::tr("Frequency %1 for chord %2, pitched note %3 "
-                               "less than minimum frequency %4"),
+                   Player::tr("Frequency %1 for chord %2, pitched note %3 "
+                              "less than minimum frequency %4"),
                    frequency, chord_number, note_number, minimum_frequency);
     return {};
   }
 
   if (frequency >= MAX_FREQUENCY) {
     warn_frequency(parent,
-                   QObject::tr("Frequency %1 for chord %2, pitched note %3 "
-                               "greater than or equal to maximum frequency %4"),
+                   Player::tr("Frequency %1 for chord %2, pitched note %3 "
+                              "greater than or equal to maximum frequency %4"),
                    frequency, chord_number, note_number, MAX_FREQUENCY);
     return {};
   }
@@ -125,8 +124,8 @@ auto get_closest_midi(Player& player, const PitchedNote& note,
   // the integer bend actually sent, so near-identical pitches (e.g. octaves)
   // compare equal when looking for a channel to share
   return MidiPitch{closest_midi,
-                   ZERO_PITCH_BEND + to_int((midi_float - closest_midi) *
-                                            BEND_PER_HALFSTEP)};
+                   ZERO_PITCH_BEND +
+                       to_int((midi_float - closest_midi) * BEND_PER_HALFSTEP)};
 }
 
 void play_note(Player& player, const int channel_number, const Program& program,
@@ -211,14 +210,14 @@ void export_to_file(Player& player, const Song& song,
   auto* const renderer_pointer =
       new_fluid_file_renderer(player.synth.internal_pointer);
   if (renderer_pointer == nullptr) {
-    QMessageBox::warning(&player.parent, QObject::tr("Export error"),
-                         QObject::tr("Cannot write to file"));
+    QMessageBox::warning(&player.parent, Player::tr("Export error"),
+                         Player::tr("Cannot write to file"));
   } else {
     auto& renderer = get_reference(renderer_pointer);
     while (!finished) {
       if (fluid_file_renderer_process_block(&renderer) != FLUID_OK) {
-        QMessageBox::warning(&player.parent, QObject::tr("Export error"),
-                             QObject::tr("Error writing file"));
+        QMessageBox::warning(&player.parent, Player::tr("Export error"),
+                             Player::tr("Error writing file"));
         break;
       }
     }

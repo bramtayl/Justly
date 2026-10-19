@@ -83,10 +83,10 @@ void maybe_add_interval_to_xml(xmlNode& node, const char* const column_name,
 namespace {
 
 auto check_interval_field(QWidget& parent_widget, const QString& name,
-                           const int value, const int maximum,
-                           const QString& comparison) -> bool {
+                          const int value, const int maximum,
+                          const QString& comparison) -> bool {
   if (std::abs(value) > maximum) {
-    QMessageBox::warning(&parent_widget, QObject::tr("%1 error").arg(name),
+    QMessageBox::warning(&parent_widget, Interval::tr("%1 error").arg(name),
                          name + " " + QString::number(value) + comparison +
                              QString::number(maximum));
     return false;
@@ -97,13 +97,13 @@ auto check_interval_field(QWidget& parent_widget, const QString& name,
 }  // namespace
 
 auto check_interval(QWidget& parent_widget, const Interval& interval) -> bool {
-  return check_interval_field(parent_widget, QObject::tr("Numerator"),
-                               interval.ratio.numerator, MAX_NUMERATOR,
-                               QObject::tr(" greater than maximum ")) &&
-         check_interval_field(parent_widget, QObject::tr("Denominator"),
-                               interval.ratio.denominator, MAX_DENOMINATOR,
-                               QObject::tr(" greater than maximum ")) &&
+  return check_interval_field(parent_widget, Interval::tr("Numerator"),
+                              interval.ratio.numerator, MAX_NUMERATOR,
+                              Interval::tr(" greater than maximum ")) &&
+         check_interval_field(parent_widget, Interval::tr("Denominator"),
+                              interval.ratio.denominator, MAX_DENOMINATOR,
+                              Interval::tr(" greater than maximum ")) &&
          check_interval_field(
-             parent_widget, QObject::tr("Octave"), interval.octave,
-             MAX_OCTAVE, QObject::tr(" (absolutely) greater than maximum "));
+             parent_widget, Interval::tr("Octave"), interval.octave, MAX_OCTAVE,
+             Interval::tr(" (absolutely) greater than maximum "));
 }

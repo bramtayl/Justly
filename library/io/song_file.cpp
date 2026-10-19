@@ -98,8 +98,8 @@ void save_as_file(WindowBody& window_body, const QString& filename) {
 
   if (xmlSaveFile(filename.toStdString().c_str(), document.internal_pointer) <
       0) {
-    QMessageBox::warning(&window_body, QObject::tr("Save error"),
-                         QObject::tr("Failed to save file"));
+    QMessageBox::warning(&window_body, WindowBody::tr("Save error"),
+                         WindowBody::tr("Failed to save file"));
     return;
   }
 
@@ -117,12 +117,12 @@ auto check_document(QWidget& parent, XMLDocument& document,
                     XMLValidator& validator, const QString& invalid_message)
     -> bool {
   if (document.internal_pointer == nullptr) {
-    QMessageBox::warning(&parent, QObject::tr("XML error"),
-                         QObject::tr("Invalid XML file"));
+    QMessageBox::warning(&parent, WindowBody::tr("XML error"),
+                         WindowBody::tr("Invalid XML file"));
     return false;
   }
   if (validate_against_schema(validator, document) != 0) {
-    QMessageBox::warning(&parent, QObject::tr("Validation Error"),
+    QMessageBox::warning(&parent, WindowBody::tr("Validation Error"),
                          invalid_message);
     return false;
   }
@@ -187,7 +187,8 @@ template <VoiceInterface SubVoice>
   for (const auto& voice : voices) {
     if (seen_names.contains(voice.name)) {
       warn_voice_name(
-          parent, QObject::tr("Duplicate voice name \"%1\"!").arg(voice.name));
+          parent,
+          WindowBody::tr("Duplicate voice name \"%1\"!").arg(voice.name));
       return false;
     }
     seen_names.insert(voice.name);
@@ -202,14 +203,14 @@ template <NoteInterface SubNote, VoiceInterface SubVoice>
                                      const int chord_number) -> bool {
   for (auto note_number = 0; note_number < notes.size(); ++note_number) {
     if (!has_voice(voices, notes.at(note_number).voice_name)) {
-      warn_voice_name(parent,
-                      (SubNote::is_pitched()
-                           ? QObject::tr("Voice for chord %1, pitched note %2 "
-                                         "has no corresponding voice")
-                           : QObject::tr("Voice for chord %1, unpitched note "
-                                         "%2 has no corresponding voice"))
-                          .arg(chord_number + 1)
-                          .arg(note_number + 1));
+      warn_voice_name(
+          parent, (SubNote::is_pitched()
+                       ? WindowBody::tr("Voice for chord %1, pitched note %2 "
+                                        "has no corresponding voice")
+                       : WindowBody::tr("Voice for chord %1, unpitched note "
+                                        "%2 has no corresponding voice"))
+                      .arg(chord_number + 1)
+                      .arg(note_number + 1));
       return false;
     }
   }
@@ -226,7 +227,7 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
   auto document = read_xml_file(filename);
   static XMLValidator song_validator("song.xsd");
   if (!check_document(window_body, document, song_validator,
-                      QObject::tr("Invalid song file"))) {
+                      WindowBody::tr("Invalid song file"))) {
     return false;
   }
 

@@ -64,10 +64,10 @@ template <VoiceInterface SubVoice>
         play_state.current_velocity * rational_to_double(voice.velocity_ratio));
     if (velocity > MAX_VELOCITY) {
       QMessageBox::warning(
-          &player.parent, QObject::tr("Velocity error"),
+          &player.parent, Player::tr("Velocity error"),
           (SubVoice::is_pitched()
-               ? QObject::tr("Velocity %1 exceeds %2 for pitched voice \"%3\"")
-               : QObject::tr(
+               ? Player::tr("Velocity %1 exceeds %2 for pitched voice \"%3\"")
+               : Player::tr(
                      "Velocity %1 exceeds %2 for unpitched voice \"%3\""))
               .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
                    voice.name));
@@ -111,11 +111,11 @@ template <NoteInterface SubNote>
         get_note_velocity(song, sub_note, play_state.current_velocity));
     if (velocity > MAX_VELOCITY) {
       QMessageBox::warning(
-          &player.parent, QObject::tr("Velocity error"),
+          &player.parent, Player::tr("Velocity error"),
           (SubNote::is_pitched()
-               ? QObject::tr(
+               ? Player::tr(
                      "Velocity %1 exceeds %2 for chord %3, pitched note %4")
-               : QObject::tr(
+               : Player::tr(
                      "Velocity %1 exceeds %2 for chord %3, unpitched note %4"))
               .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
                    QString::number(chord_number + 1),

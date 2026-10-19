@@ -47,10 +47,10 @@ auto get_chord_start_times(const Song& song) -> QList<double> {
 
 auto get_note_name(const int closest_midi) -> QString {
   static const QMap<int, QString> degrees_to_name{
-      {0, QObject::tr("C")},  {1, QObject::tr("C♯")},  {2, QObject::tr("D")},
-      {3, QObject::tr("E♭")}, {4, QObject::tr("E")},   {5, QObject::tr("F")},
-      {6, QObject::tr("F♯")}, {7, QObject::tr("G")},   {8, QObject::tr("A♭")},
-      {9, QObject::tr("A")},  {10, QObject::tr("B♭")}, {11, QObject::tr("B")},
+      {0, Song::tr("C")},  {1, Song::tr("C♯")},  {2, Song::tr("D")},
+      {3, Song::tr("E♭")}, {4, Song::tr("E")},   {5, Song::tr("F")},
+      {6, Song::tr("F♯")}, {7, Song::tr("G")},   {8, Song::tr("A♭")},
+      {9, Song::tr("A")},  {10, Song::tr("B♭")}, {11, Song::tr("B")},
   };
   const auto [octave, degree] = get_octave_degree(closest_midi - C_0_MIDI);
   return degrees_to_name[degree] + QString::number(octave);
@@ -72,15 +72,16 @@ auto get_pitched_status(const double frequency, const PlayState& play_state,
   const auto duration_string = QString::number(to_int(
       get_duration_in_milliseconds(play_state.current_tempo, beats_double)));
   if (cents == 0) {
-    return QObject::tr("%1 Hz ≈ %2; Velocity %3; %4 bpm; Start at %5 ms; "
-                       "Duration %6 ms")
+    return Song::tr(
+               "%1 Hz ≈ %2; Velocity %3; %4 bpm; Start at %5 ms; "
+               "Duration %6 ms")
         .arg(frequency_string, note_name, velocity_string, tempo_string,
              start_string, duration_string);
   }
-  return (cents > 0 ? QObject::tr("%1 Hz ≈ %2 + %3 cents; Velocity %4; %5 "
-                                  "bpm; Start at %6 ms; Duration %7 ms")
-                    : QObject::tr("%1 Hz ≈ %2 − %3 cents; Velocity %4; %5 "
-                                  "bpm; Start at %6 ms; Duration %7 ms"))
+  return (cents > 0 ? Song::tr("%1 Hz ≈ %2 + %3 cents; Velocity %4; %5 "
+                               "bpm; Start at %6 ms; Duration %7 ms")
+                    : Song::tr("%1 Hz ≈ %2 − %3 cents; Velocity %4; %5 "
+                               "bpm; Start at %6 ms; Duration %7 ms"))
       .arg(frequency_string, note_name, QString::number(abs(cents)),
            velocity_string, tempo_string, start_string, duration_string);
 }

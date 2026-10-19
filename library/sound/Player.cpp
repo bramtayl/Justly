@@ -11,8 +11,8 @@ auto make_audio_driver(QWidget& parent, FluidSettings& settings,
   auto* const audio_driver_pointer =
       new_fluid_audio_driver(settings.internal_pointer, synth.internal_pointer);
   if (audio_driver_pointer == nullptr) {
-    QMessageBox::warning(&parent, QObject::tr("Audio driver error"),
-                         QObject::tr("Cannot start audio driver"));
+    QMessageBox::warning(&parent, Player::tr("Audio driver error"),
+                         Player::tr("Cannot start audio driver"));
   }
   return FluidDriver(audio_driver_pointer);
 #else

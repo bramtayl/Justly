@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtWidgets/QMenu>
 
 #include "models/TableSelection.hpp"
@@ -15,4 +16,6 @@ struct PlayMenu : public QMenu {
   QAction stop_playing_action;
 
   explicit PlayMenu(WindowBody& window_body);
+
+  Q_DECLARE_TR_FUNCTIONS(PlayMenu)
 };

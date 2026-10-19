@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QtCore/QCoreApplication>
 #include <QtGui/QUndoStack>
 
 #include "song/Song.hpp"
@@ -27,6 +28,8 @@ struct WindowBody : public QWidget {
   ~WindowBody() override;
 
   NO_MOVE_COPY(WindowBody)
+
+  Q_DECLARE_TR_FUNCTIONS(WindowBody)
 };
 
 [[nodiscard]] auto get_next_row(const WindowBody& window_body) -> int;
