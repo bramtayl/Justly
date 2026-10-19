@@ -50,9 +50,7 @@ auto PitchedVoice::get_column_name(int column_number) -> const char* {
   Q_UNREACHABLE();
 }
 
-auto PitchedVoice::get_cells_mime() -> const char* {
-  return "application/prs.pitched_voices_cells+xml";
-}
+auto PitchedVoice::get_cells_name() -> const char* { return "pitched_voices"; }
 
 auto PitchedVoice::get_data(const int column_number) const -> QVariant {
   switch (static_cast<PitchedVoiceColumn>(column_number)) {

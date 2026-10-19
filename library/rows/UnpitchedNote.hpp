@@ -13,7 +13,7 @@ struct UnpitchedNote : Note {
 
   [[nodiscard]] static auto get_column_name(int column_number) -> const char*;
 
-  [[nodiscard]] static auto get_cells_mime() -> const char*;
+  [[nodiscard]] static auto get_cells_name() -> const char*;
 
   [[nodiscard]] static constexpr auto is_pitched() -> bool { return false; }
 

@@ -91,7 +91,7 @@ template <RowInterface SubRow>
     const int max_rows = std::numeric_limits<int>::max())
     -> std::optional<Cells<SubRow>> {
   const auto& mime_data = get_reference(get_clipboard().mimeData());
-  const auto* mime_type = SubRow::get_cells_mime();
+  const auto mime_type = get_cells_mime<SubRow>();
   if (!mime_data.hasFormat(mime_type)) {
     const auto formats = mime_data.formats();
     if (formats.empty()) {

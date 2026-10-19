@@ -7,11 +7,11 @@
 auto get_mime_description(const QString& mime_type) -> QString {
   Q_ASSERT(mime_type.isValidUtf16());
   static const QMap<QString, QString> descriptions{
-      {Chord::get_cells_mime(), PasteMenu::tr("chords cells")},
-      {PitchedNote::get_cells_mime(), PasteMenu::tr("pitched notes cells")},
-      {UnpitchedNote::get_cells_mime(), PasteMenu::tr("unpitched notes cells")},
-      {PitchedVoice::get_cells_mime(), PasteMenu::tr("pitched voices cells")},
-      {UnpitchedVoice::get_cells_mime(),
+      {get_cells_mime<Chord>(), PasteMenu::tr("chords cells")},
+      {get_cells_mime<PitchedNote>(), PasteMenu::tr("pitched notes cells")},
+      {get_cells_mime<UnpitchedNote>(), PasteMenu::tr("unpitched notes cells")},
+      {get_cells_mime<PitchedVoice>(), PasteMenu::tr("pitched voices cells")},
+      {get_cells_mime<UnpitchedVoice>(),
        PasteMenu::tr("unpitched voices cells")},
   };
   // a type from another program is shown as is

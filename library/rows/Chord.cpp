@@ -57,15 +57,11 @@ auto Chord::get_column_name(int column_number) -> const char* {
   Q_UNREACHABLE();
 }
 
-auto Chord::get_cells_mime() -> const char* {
-  return "application/prs.chords_cells+xml";
-}
+auto Chord::get_cells_name() -> const char* { return "chords"; }
 
 auto Chord::is_column_editable(int column_number) -> bool {
-  return column_number !=
-             static_cast<int>(ChordColumn::pitched_notes_column) &&
-         column_number !=
-             static_cast<int>(ChordColumn::unpitched_notes_column);
+  return column_number != static_cast<int>(ChordColumn::pitched_notes_column) &&
+         column_number != static_cast<int>(ChordColumn::unpitched_notes_column);
 }
 
 auto Chord::get_data(const int column_number) const -> QVariant {

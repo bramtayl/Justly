@@ -14,8 +14,13 @@ concept RowInterface =
       { SubRow::get_column_name(column_number) } -> std::same_as<const char*>;
       { SubRow::get_clipboard_schema() } -> std::same_as<const char*>;
       { SubRow::get_xml_field_name() } -> std::same_as<const char*>;
-      { SubRow::get_cells_mime() } -> std::same_as<const char*>;
+      { SubRow::get_cells_name() } -> std::same_as<const char*>;
     };
+
+template <RowInterface SubRow>
+[[nodiscard]] auto get_cells_mime() -> QString {
+  return QString("application/prs.%1_cells+xml").arg(SubRow::get_cells_name());
+}
 
 // every column is editable, unless the row has its own is_column_editable,
 // e.g. a chord's notes, which are edited in their own table

@@ -25,7 +25,7 @@ struct UnpitchedVoice : Voice {
 
   [[nodiscard]] static auto get_column_name(int column_number) -> const char*;
 
-  [[nodiscard]] static auto get_cells_mime() -> const char*;
+  [[nodiscard]] static auto get_cells_name() -> const char*;
 
   [[nodiscard]] auto get_data(int column_number) const -> QVariant;
 

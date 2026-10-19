@@ -46,8 +46,8 @@ auto UnpitchedNote::get_column_name(const int column_number) -> const char* {
   return get_field_name(to_note_field(column_number));
 }
 
-auto UnpitchedNote::get_cells_mime() -> const char* {
-  return "application/prs.unpitched_notes_cells+xml";
+auto UnpitchedNote::get_cells_name() -> const char* {
+  return "unpitched_notes";
 }
 
 auto UnpitchedNote::get_data(const int column_number) const -> QVariant {

@@ -37,8 +37,7 @@ auto UnpitchedVoice::get_xml_field_name() -> const char* {
 }
 
 auto UnpitchedVoice::get_number_of_columns() -> int {
-  return static_cast<int>(
-      UnpitchedVoiceColumn::number_of_columns);
+  return static_cast<int>(UnpitchedVoiceColumn::number_of_columns);
 }
 
 auto UnpitchedVoice::get_column_name(int column_number) -> const char* {
@@ -57,8 +56,8 @@ auto UnpitchedVoice::get_column_name(int column_number) -> const char* {
   Q_UNREACHABLE();
 }
 
-auto UnpitchedVoice::get_cells_mime() -> const char* {
-  return "application/prs.unpitched_voices_cells+xml";
+auto UnpitchedVoice::get_cells_name() -> const char* {
+  return "unpitched_voices";
 }
 
 auto UnpitchedVoice::get_data(const int column_number) const -> QVariant {

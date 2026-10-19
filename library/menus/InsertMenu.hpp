@@ -6,7 +6,6 @@
 #include "actions/InsertRemoveRows.hpp"
 #include "models/NotesModel.hpp"
 #include "models/VoicesModel.hpp"
-#include "rows/Chord.hpp"
 
 struct WindowBody;
 

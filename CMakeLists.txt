@@ -52,14 +52,14 @@ if (LINUX)
         RESULT_VARIABLE music21_missing
     )
     if (music21_missing OR NOT system_music21_version STREQUAL music21_version)
-        message(FATAL_ERROR "${Python3_EXECUTABLE} needs music21 ${music21_version}. See Building from source in README.md")
+        message(FATAL_ERROR "${Python3_EXECUTABLE} needs music21 ${music21_version}. See BUILDING.md")
     endif()
 else()
     # a python bundled with Justly. It has to be a python-build-standalone
     # build, which works from wherever it's copied. Users install one with uv
     # into the python folder, apart from any other python, and music21 into it
     set(python_install_folder "${Justly_SOURCE_DIR}/python")
-    set(python_instructions "See Building from source in README.md for how to install it")
+    set(python_instructions "See BUILDING.md for how to install it")
     # uv also adds a cpython-3.13-<platform> link to the newest 3.13, which this
     # leaves out
     file(GLOB python_source_folders LIST_DIRECTORIES true

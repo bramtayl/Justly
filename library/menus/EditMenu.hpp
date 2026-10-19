@@ -41,7 +41,7 @@ void copy_from_model(QMimeData& mime_data, const RowsModel<SubRow>& rows_model,
       copy_items(rows_model.get_rows(), range.top(), get_number_of_rows(range)),
       left_column, right_column);
 
-  mime_data.setData(SubRow::get_cells_mime(), document_to_byte_array(document));
+  mime_data.setData(get_cells_mime<SubRow>(), document_to_byte_array(document));
 }
 
 struct EditMenu : public QMenu {

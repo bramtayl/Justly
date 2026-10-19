@@ -315,10 +315,9 @@ void Tester::test_paste_stale_voice() {
   const auto voice_row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
   const auto voice_column =
-      is_pitched
-          ? static_cast<int>(PitchedNoteColumn::voice_name_column)
-          : static_cast<int>(
-                UnpitchedNoteColumn::unpitched_note_voice_name_column);
+      is_pitched ? static_cast<int>(PitchedNoteColumn::voice_name_column)
+                 : static_cast<int>(
+                       UnpitchedNoteColumn::unpitched_note_voice_name_column);
   const auto* const remove_warning =
       is_pitched ? "Reassigning 1 pitched note voice to the first remaining "
                    "voice \"A\""
@@ -394,10 +393,9 @@ void Tester::test_paste_voice_after_insert() {
   const auto voice_row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
   const auto voice_column =
-      is_pitched
-          ? static_cast<int>(PitchedNoteColumn::voice_name_column)
-          : static_cast<int>(
-                UnpitchedNoteColumn::unpitched_note_voice_name_column);
+      is_pitched ? static_cast<int>(PitchedNoteColumn::voice_name_column)
+                 : static_cast<int>(
+                       UnpitchedNoteColumn::unpitched_note_voice_name_column);
 
   open_text(main_window, text);
 
@@ -649,9 +647,8 @@ void Tester::test_rename_voice_renames_notes() {
   const auto voice_row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
   const auto name_column =
-      is_pitched
-          ? static_cast<int>(PitchedVoiceColumn::name_column)
-          : static_cast<int>(UnpitchedVoiceColumn::name_column);
+      is_pitched ? static_cast<int>(PitchedVoiceColumn::name_column)
+                 : static_cast<int>(UnpitchedVoiceColumn::name_column);
 
   open_text(main_window,
             make_voice_song_xml({"A", "B"}, {"D", "E"}, {{{0, 1}, {0, 1}}}));
@@ -702,8 +699,7 @@ void Tester::test_voice_paste_insert_disabled_data() {
       << static_cast<int>(PitchedVoiceColumn::instrument_column);
   QTest::newRow("unpitched voice percussion set")
       << RowType::unpitched_voice_type
-      << static_cast<int>(
-             UnpitchedVoiceColumn::percussion_set_column);
+      << static_cast<int>(UnpitchedVoiceColumn::percussion_set_column);
 }
 
 void Tester::test_voice_paste_insert_disabled() {
@@ -732,12 +728,10 @@ void Tester::test_voice_velocity_ratio_cells_data() {
 
   QTest::newRow("pitched voice")
       << RowType::pitched_voice_type << -1
-      << static_cast<int>(
-             PitchedVoiceColumn::velocity_ratio_column);
+      << static_cast<int>(PitchedVoiceColumn::velocity_ratio_column);
   QTest::newRow("unpitched voice")
       << RowType::unpitched_voice_type << -1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::velocity_ratio_column);
+      << static_cast<int>(UnpitchedVoiceColumn::velocity_ratio_column);
 }
 
 void Tester::test_voice_velocity_ratio_cells() {
@@ -812,10 +806,9 @@ void Tester::test_paste_voice_after_remove() {
   const auto voice_row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
   const auto voice_column =
-      is_pitched
-          ? static_cast<int>(PitchedNoteColumn::voice_name_column)
-          : static_cast<int>(
-                UnpitchedNoteColumn::unpitched_note_voice_name_column);
+      is_pitched ? static_cast<int>(PitchedNoteColumn::voice_name_column)
+                 : static_cast<int>(
+                       UnpitchedNoteColumn::unpitched_note_voice_name_column);
 
   open_text(main_window, text);
 
@@ -857,7 +850,7 @@ void Tester::test_paste_unknown_voice_data() {
       << "<clipboard><left_column>0</left_column><right_column>0</"
          "right_column><rows><pitched_note><voice_name>Z</voice_name></"
          "pitched_note></rows></clipboard>"
-      << PitchedNote::get_cells_mime()
+      << get_cells_mime<PitchedNote>()
       << QList<QString>{
              "Reassigning 1 clipboard pitched note voice to the first "
              "remaining voice \"A\""};
@@ -866,7 +859,7 @@ void Tester::test_paste_unknown_voice_data() {
       << "<clipboard><left_column>0</left_column><right_column>0</"
          "right_column><rows><unpitched_note><voice_name>Z</voice_name></"
          "unpitched_note></rows></clipboard>"
-      << UnpitchedNote::get_cells_mime()
+      << get_cells_mime<UnpitchedNote>()
       << QList<QString>{
              "Reassigning 1 clipboard unpitched note voice to the first "
              "remaining voice \"D\""};
@@ -877,7 +870,7 @@ void Tester::test_paste_unknown_voice_data() {
          "Z</voice_name></pitched_note></pitched_notes><unpitched_notes>"
          "<unpitched_note><voice_name>Z</voice_name></unpitched_note>"
          "</unpitched_notes></chord></rows></clipboard>"
-      << Chord::get_cells_mime()
+      << get_cells_mime<Chord>()
       << QList<QString>{
              "Reassigning 1 clipboard pitched note voice to the first "
              "remaining voice \"A\"",
@@ -983,11 +976,10 @@ void Tester::test_insert_voice_unique_name() {
   select_cell(switch_table, 0, 0);
   main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();
 
-  QCOMPARE(
-      is_pitched ? song.pitched_voices.at(1).name
-                 : song.unpitched_voices.at(1).name,
-      is_pitched ? QString("pitched voice (2)")
-                 : QString("unpitched voice (2)"));
+  QCOMPARE(is_pitched ? song.pitched_voices.at(1).name
+                      : song.unpitched_voices.at(1).name,
+           is_pitched ? QString("pitched voice (2)")
+                      : QString("unpitched voice (2)"));
   main_window.song_menu_bar.view_menu.back_to_chords_action.trigger();
 
   // restore the shared fixture
@@ -1005,13 +997,13 @@ void Tester::test_paste_voice_name_rejected_data() {
       << "<clipboard><left_column>0</left_column><right_column>2</"
          "right_column><rows><pitched_voice><name>Z</name></pitched_voice>"
          "</rows></clipboard>"
-      << PitchedVoice::get_cells_mime();
+      << get_cells_mime<PitchedVoice>();
   QTest::newRow("unpitched voice")
       << RowType::unpitched_voice_type
       << "<clipboard><left_column>0</left_column><right_column>3</"
          "right_column><rows><unpitched_voice><name>Z</name>"
          "<midi_number>36</midi_number></unpitched_voice></rows></clipboard>"
-      << UnpitchedVoice::get_cells_mime();
+      << get_cells_mime<UnpitchedVoice>();
 }
 
 // pasting voice names could leave them empty or duplicated

@@ -22,8 +22,7 @@ auto midi_number_to_frequency(const double midi_number) -> double {
 namespace {
 
 auto is_interval_column(const int column_number) -> bool {
-  return column_number ==
-         static_cast<int>(PitchedNoteColumn::interval_column);
+  return column_number == static_cast<int>(PitchedNoteColumn::interval_column);
 }
 
 // for every column but the interval column
@@ -74,9 +73,7 @@ auto PitchedNote::get_column_name(const int column_number) -> const char* {
   return get_field_name(to_note_field(column_number));
 }
 
-auto PitchedNote::get_cells_mime() -> const char* {
-  return "application/prs.pitched_notes_cells+xml";
-}
+auto PitchedNote::get_cells_name() -> const char* { return "pitched_notes"; }
 
 auto PitchedNote::get_data(const int column_number) const -> QVariant {
   if (is_interval_column(column_number)) {

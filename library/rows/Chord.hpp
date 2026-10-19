@@ -25,7 +25,7 @@ struct Chord {
 
   [[nodiscard]] static auto get_column_name(int column_number) -> const char*;
 
-  [[nodiscard]] static auto get_cells_mime() -> const char*;
+  [[nodiscard]] static auto get_cells_name() -> const char*;
 
   [[nodiscard]] static auto is_column_editable(int column_number) -> bool;
 
