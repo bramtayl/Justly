@@ -1,6 +1,5 @@
 #include "io/song_file.hpp"
 
-#include <QtCore/QSettings>
 #include <QtCore/QStandardPaths>
 #include <QtCore/QTimer>
 #include <QtWidgets/QDoubleSpinBox>
@@ -28,12 +27,7 @@ auto can_discard_changes(WindowBody& window_body) -> bool {
 namespace {
 
 void set_xml_double(xmlNode& node, const char* const field_name, double value) {
-  // std::to_string uses the current C locale, which can use a comma for the
-  // decimal separator; QString::number is always locale-independent,
-  // matching the xs:decimal lexical form required by song.xsd. (std::to_chars
-  // would also work, but Apple's libc++ only supports the floating-point
-  // overloads when targeting very recent macOS versions, and this project
-  // deliberately supports macOS back to 12.0.)
+  // use QString::number which is locale independent
   static const auto double_digits = std::numeric_limits<double>::max_digits10;
   set_xml_string(node, field_name,
                  QString::number(value, 'g', double_digits).toStdString());
@@ -60,34 +54,16 @@ auto get_recovery_file_path() -> QString {
   const auto directory =
       QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
   QDir().mkpath(directory);
-  return directory + "/recovery.xml";
+  return QDir(directory).filePath("recovery.justly");
 }
 
-auto get_unrestored_file_path() -> QString {
-  return QFileInfo(get_recovery_file_path())
-      .dir()
-      .filePath("unrestored.justly");
-}
-
-void remove_recovery_file() {
-  QFile::remove(get_recovery_file_path());
-  QSettings().remove("recovery/original_file");
-}
+void remove_recovery_file() { QFile::remove(get_recovery_file_path()); }
 
 void write_recovery_file(WindowBody& window_body) {
   XMLDocument document;
   populate_song_document(window_body, document);
-  if (xmlSaveFile(get_recovery_file_path().toStdString().c_str(),
-                  document.internal_pointer) < 0) {
-    // leave any pre-existing recovery.xml and its original_file setting
-    // alone rather than pointing them at content that was never written
-    return;
-  }
-
-  // remembers where the recovered content should be saved back to, since
-  // open_file (used to reload recovery.xml) always overwrites current_file
-  // with whatever path it's given
-  QSettings().setValue("recovery/original_file", window_body.current_file);
+  xmlSaveFile(get_recovery_file_path().toStdString().c_str(),
+              document.internal_pointer);
 }
 
 void save_as_file(WindowBody& window_body, const QString& filename) {
@@ -111,8 +87,6 @@ void save_as_file(WindowBody& window_body, const QString& filename) {
 
 namespace {
 
-// warns and returns false unless document was read and matches validator's
-// schema
 auto check_document(QWidget& parent, XMLDocument& document,
                     XMLValidator& validator, const QString& invalid_message)
     -> bool {
@@ -129,37 +103,39 @@ auto check_document(QWidget& parent, XMLDocument& document,
   return true;
 }
 
-// swaps in a whole new song, e.g. from a file, bypassing the undo stack;
-// call finish_loading afterward to reset the view
-void replace_song(WindowBody& window_body, QList<Chord> chords,
+void maybe_set_value(QDoubleSpinBox& spin_box,
+                     const std::optional<double> maybe_value) {
+  if (maybe_value.has_value()) {
+    spin_box.setValue(maybe_value.value());
+  }
+}
+
+void replace_song(MainWindow& main_window, QList<Chord> chords,
                   QList<PitchedVoice> pitched_voices,
-                  QList<UnpitchedVoice> unpitched_voices) {
+                  QList<UnpitchedVoice> unpitched_voices,
+                  const std::optional<double> gain = {},
+                  const std::optional<double> starting_key = {},
+                  const std::optional<double> starting_velocity = {},
+                  const std::optional<double> starting_tempo = {}) {
+  auto& window_body = main_window.window_body;
   auto& switch_table = window_body.switch_column.switch_table;
-  // model resets drop the selection without emitting selectionChanged, so
-  // clear it first, while the old rows still exist -- otherwise the piano
-  // roll's mirrored selection would outlive them, and its next rebuild (e.g.
-  // from loading the file's gain) would look up rows the new song lacks
   get_selection_model(switch_table).clear();
-  // replacing song.chords would leave the notes models pointing at
-  // destroyed Chord members; either may still hold one, e.g. after going
-  // from a chord's notes straight to voices
   switch_table.pitched_notes_model.set_rows_pointer();
   switch_table.unpitched_notes_model.set_rows_pointer();
   switch_table.chords_model.replace_all_rows(std::move(chords));
   switch_table.pitched_voices_model.replace_all_rows(std::move(pitched_voices));
   switch_table.unpitched_voices_model.replace_all_rows(
       std::move(unpitched_voices));
-}
 
-// the song was replaced wholesale, so there's nothing to undo back to, and
-// nothing unsaved to recover. Bypassing the undo stack also skips the usual
-// indexChanged-driven refresh, so go back to chords the same way switching
-// there manually does, and rebuild the piano roll, which replace_table
-// doesn't do since it doesn't know the song changed
-void finish_loading(MainWindow& main_window) {
-  auto& window_body = main_window.window_body;
+  auto& spin_boxes = window_body.controls_column.spin_boxes;
+  maybe_set_value(spin_boxes.gain_editor, gain);
+  maybe_set_value(spin_boxes.starting_key_editor, starting_key);
+  maybe_set_value(spin_boxes.starting_velocity_editor, starting_velocity);
+  maybe_set_value(spin_boxes.starting_tempo_editor, starting_tempo);
+
   clear_and_clean(window_body.undo_stack);
   remove_recovery_file();
+  // go back to chords view if not already
   replace_table(main_window.song_menu_bar, window_body, RowType::chord_type, -1,
                 main_window.piano_roll_widget);
   rebuild_piano_roll_scene(main_window.piano_roll_widget);
@@ -222,7 +198,6 @@ template <NoteInterface SubNote, VoiceInterface SubVoice>
 auto open_file(MainWindow& main_window, const QString& filename) -> bool {
   Q_ASSERT(filename.isValidUtf16());
   auto& window_body = main_window.window_body;
-  auto& spin_boxes = window_body.controls_column.spin_boxes;
 
   auto document = read_xml_file(filename);
   static XMLValidator song_validator("song.xsd");
@@ -240,9 +215,21 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
   QList<Chord> new_chords;
   QList<PitchedVoice> new_pitched_voices;
   QList<UnpitchedVoice> new_unpitched_voices;
+  std::optional<double> gain;
+  std::optional<double> starting_key;
+  std::optional<double> starting_velocity;
+  std::optional<double> starting_tempo;
   for (auto& field_node : get_xml_children(song_node)) {
     const auto name = get_xml_name(field_node);
-    if (name == "chords") {
+    if (name == "gain") {
+      gain = xml_to_double(field_node);
+    } else if (name == "starting_key") {
+      starting_key = xml_to_double(field_node);
+    } else if (name == "starting_velocity") {
+      starting_velocity = xml_to_double(field_node);
+    } else if (name == "starting_tempo") {
+      starting_tempo = xml_to_double(field_node);
+    } else if (name == "chords") {
       xml_to_rows(new_chords, field_node);
     } else if (name == "pitched_voices") {
       xml_to_rows(new_pitched_voices, field_node);
@@ -272,32 +259,16 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
     return false;
   }
 
-  replace_song(window_body, std::move(new_chords),
-               std::move(new_pitched_voices), std::move(new_unpitched_voices));
-
-  for (auto& field_node : get_xml_children(song_node)) {
-    const auto name = get_xml_name(field_node);
-    if (name == "gain") {
-      spin_boxes.gain_editor.setValue(xml_to_double(field_node));
-    } else if (name == "starting_key") {
-      spin_boxes.starting_key_editor.setValue(xml_to_double(field_node));
-    } else if (name == "starting_velocity") {
-      spin_boxes.starting_velocity_editor.setValue(xml_to_double(field_node));
-    } else if (name == "starting_tempo") {
-      spin_boxes.starting_tempo_editor.setValue(xml_to_double(field_node));
-    }
-  }
-
+  // before replace_song, which updates the save action from it
   window_body.current_file = filename;
 
-  finish_loading(main_window);
+  replace_song(main_window, std::move(new_chords),
+               std::move(new_pitched_voices), std::move(new_unpitched_voices),
+               gain, starting_key, starting_velocity, starting_tempo);
   return true;
 }
 
-auto open_or_import(MainWindow& main_window, const QString& filename) -> bool {
-  if (!can_discard_changes(main_window.window_body)) {
-    return false;
-  }
+auto load_file(MainWindow& main_window, const QString& filename) -> bool {
   // relative to the working directory now, which might change
   const QFileInfo file_info(filename);
   const auto absolute_path = file_info.absoluteFilePath();
@@ -306,6 +277,11 @@ auto open_or_import(MainWindow& main_window, const QString& filename) -> bool {
     return import_musicxml(main_window, absolute_path);
   }
   return open_file(main_window, absolute_path);
+}
+
+auto open_or_import(MainWindow& main_window, const QString& filename) -> bool {
+  return can_discard_changes(main_window.window_body) &&
+         load_file(main_window, filename);
 }
 
 auto maybe_restore_recovery(MainWindow& main_window) -> bool {
@@ -324,26 +300,16 @@ auto maybe_restore_recovery(MainWindow& main_window) -> bool {
     return false;
   }
 
-  const auto original_file =
-      QSettings().value("recovery/original_file").toString();
-
-  // open_file always points current_file at whatever filename it's given,
-  // and removes recovery.xml as a side effect once loaded
+  // open_file removes recovery.justly as a side effect once loaded
   if (!open_file(main_window, recovery_file)) {
-    // e.g. written by an older version of Justly. Move it aside, so the
-    // prompt doesn't come back every launch, without losing the work in it
-    const auto unrestored_file = get_unrestored_file_path();
-    QFile::remove(unrestored_file);
-    QFile::rename(recovery_file, unrestored_file);
+    // e.g. written by an older version of Justly. open_file has already
+    // warned; delete it so the prompt doesn't come back every launch
     remove_recovery_file();
-    QMessageBox::warning(
-        &window_body, WindowBody::tr("Recovery error"),
-        WindowBody::tr("Couldn't restore the unsaved work. It's been kept in "
-                       "%1")
-            .arg(QDir::toNativeSeparators(unrestored_file)));
     return false;
   }
-  window_body.current_file = original_file;
+  // open_file points current_file at recovery.justly, which is gone now, so
+  // the recovered work is untitled until the user saves it somewhere
+  window_body.current_file.clear();
 
   // the recovered content was never saved, so mark it dirty even though
   // open_file's normal load path leaves the undo stack clean
@@ -375,45 +341,48 @@ void connect_recovery_timer(WindowBody& window_body) {
 
 namespace {
 
-// the general midi program a voice's midi-program points to, or failing
-// that, the one with the voice's name
-template <VoiceInterface SubVoice>
-auto find_imported_program(const QList<Program>& programs,
-                           const MusicXMLVoice& imported_voice) {
-  // general midi's melodic and percussion banks
+// the program with this preset number in general midi's melodic or
+// percussion bank
+auto find_midi_program(const QList<Program>& programs, const bool is_pitched,
+                       const short preset_number) {
   static const short PITCHED_BANK_NUMBER = 0;
   static const short UNPITCHED_BANK_NUMBER = 128;
 
-  if (imported_voice.midi_program.has_value()) {
-    const auto bank_number =
-        SubVoice::is_pitched() ? PITCHED_BANK_NUMBER : UNPITCHED_BANK_NUMBER;
-    const auto preset_number = imported_voice.midi_program.value();
-    const auto matching_program = std::ranges::find_if(
-        programs, [preset_number](const Program& program) -> auto {
-          return program.bank_number == bank_number &&
-                 program.preset_number == preset_number;
-        });
-    if (matching_program != programs.cend()) {
-      return matching_program;
-    }
-  }
-  return get_named_index(programs, imported_voice.program_name);
+  const auto bank_number =
+      is_pitched ? PITCHED_BANK_NUMBER : UNPITCHED_BANK_NUMBER;
+  return std::ranges::find_if(
+      programs, [bank_number, preset_number](const Program& program) -> auto {
+        return program.bank_number == bank_number &&
+               program.preset_number == preset_number;
+      });
 }
 
-// a voice per imported voice, playing the program it matches if there is one
+// a voice per imported voice, playing the general midi program its
+// midi-program points to, or failing that, the one with its name, or failing
+// that, general midi's first program
 template <VoiceInterface SubVoice>
 auto make_imported_voices(const QList<MusicXMLVoice>& imported_voices)
     -> QList<SubVoice> {
-  const auto& programs = get_some_programs(SubVoice::is_pitched());
+  const auto is_pitched = SubVoice::is_pitched();
+  const auto& programs = get_some_programs(is_pitched);
   QList<SubVoice> voices;
   for (const auto& imported_voice : imported_voices) {
+    auto matching_program = programs.cend();
+    if (imported_voice.midi_program.has_value()) {
+      matching_program = find_midi_program(
+          programs, is_pitched, imported_voice.midi_program.value());
+    }
+    if (matching_program == programs.cend()) {
+      matching_program = get_named_index(programs, imported_voice.program_name);
+    }
+    if (matching_program == programs.cend()) {
+      matching_program = find_midi_program(programs, is_pitched, 0);
+    }
+    Q_ASSERT(matching_program != programs.cend());
+
     SubVoice new_voice;
     new_voice.name = imported_voice.name;
-    const auto matching_program =
-        find_imported_program<SubVoice>(programs, imported_voice);
-    if (matching_program != programs.cend()) {
-      new_voice.program = matching_program->name;
-    }
+    new_voice.program = matching_program->name;
     voices.push_back(std::move(new_voice));
   }
   return voices;
@@ -429,15 +398,10 @@ auto import_musicxml(MainWindow& main_window, const QString& filename) -> bool {
   }
   auto& score = maybe_score.value();
 
-  replace_song(window_body, std::move(score.chords),
+  replace_song(main_window, std::move(score.chords),
                make_imported_voices<PitchedVoice>(score.voices.pitched),
-               make_imported_voices<UnpitchedVoice>(score.voices.unpitched));
-
-  window_body.controls_column.spin_boxes.starting_key_editor.setValue(
-      midi_number_to_frequency(score.starting_midi_key));
-  window_body.controls_column.spin_boxes.starting_tempo_editor.setValue(
-      score.starting_tempo);
-
-  finish_loading(main_window);
+               make_imported_voices<UnpitchedVoice>(score.voices.unpitched),
+               {}, midi_number_to_frequency(score.starting_midi_key), {},
+               score.starting_tempo);
   return true;
 }

@@ -18,7 +18,6 @@ struct FileMenu : public QMenu {
   QAction save_action;
   QAction open_action;
   QAction save_as_action;
-  QAction import_action;
   QAction export_action;
 
   explicit FileMenu(WindowBody& window_body);

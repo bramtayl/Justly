@@ -1,5 +1,4 @@
 #include <QDoubleSpinBox>
-#include <QtCore/QSettings>
 #include <QtGui/QCloseEvent>
 #include <QtTest/QSignalSpy>
 
@@ -147,10 +146,10 @@ void Tester::test_recovery_restore_accepted() {
   QVERIFY(maybe_restore_recovery(main_window));
 
   QCOMPARE(get_gain(window_body.player), NEW_GAIN_1);
-  QCOMPARE(window_body.current_file, fixture_file);
+  QVERIFY(window_body.current_file.isEmpty());
+  QVERIFY(!main_window.song_menu_bar.file_menu.save_action.isEnabled());
   QVERIFY(!window_body.undo_stack.isClean());
   QVERIFY(!QFile::exists(get_recovery_file_path()));
-  QVERIFY(!QSettings().contains("recovery/original_file"));
 
   open_file(main_window, fixture_file);
 }
@@ -175,7 +174,6 @@ void Tester::test_recovery_restore_declined() {
   QCOMPARE(window_body.current_file, fixture_file);
   QVERIFY(window_body.undo_stack.isClean());
   QVERIFY(!QFile::exists(get_recovery_file_path()));
-  QVERIFY(!QSettings().contains("recovery/original_file"));
 }
 
 void Tester::test_recovery_no_prompt_when_missing() {
@@ -225,25 +223,8 @@ void Tester::test_close_event_removes_recovery_file() {
   QVERIFY(!QFile::exists(get_recovery_file_path()));
 }
 
-// a recovery write that fails leaves the previous recovery state alone,
-// rather than recording an original file for content that was never written
-void Tester::test_recovery_write_failure() {
-  auto& window_body = main_window.window_body;
-
-  remove_recovery_file();
-  QVERIFY(!QSettings().contains("recovery/original_file"));
-
-  // a directory where recovery.xml should go makes writing it fail
-  const auto recovery_path = get_recovery_file_path();
-  QVERIFY(QDir().mkpath(recovery_path));
-  write_recovery_file(window_body);
-  QVERIFY(!QSettings().contains("recovery/original_file"));
-
-  QVERIFY(QDir(recovery_path).removeRecursively());
-}
-
-// accepting a recovery file that can't be opened reports the error and
-// leaves the current song as it was
+// accepting a recovery file that can't be opened reports the error, deletes
+// the file, and leaves the current song as it was
 void Tester::test_recovery_restore_invalid_file() {
   auto& window_body = main_window.window_body;
   const auto old_current_file = window_body.current_file;
@@ -254,21 +235,13 @@ void Tester::test_recovery_restore_invalid_file() {
   recovery_file.close();
 
   // Enter picks the prompt's default Yes button
-  close_messages_later(
-      main_window, waiting_for_message,
-      {RECOVERY_PROMPT_TEXT, "Invalid XML file",
-       "Couldn't restore the unsaved work. It's been kept in " +
-           QDir::toNativeSeparators(get_unrestored_file_path())});
+  close_messages_later(main_window, waiting_for_message,
+                       {RECOVERY_PROMPT_TEXT, "Invalid XML file"});
   QVERIFY(!maybe_restore_recovery(main_window));
   QVERIFY(!waiting_for_message);
 
   QCOMPARE(window_body.current_file, old_current_file);
   QVERIFY(window_body.undo_stack.isClean());
-  // moved aside, so the next launch doesn't prompt again
+  // deleted, so the next launch doesn't prompt again
   QVERIFY(!QFile::exists(get_recovery_file_path()));
-  QFile unrestored_file(get_unrestored_file_path());
-  QVERIFY(unrestored_file.open(QIODevice::ReadOnly));
-  QCOMPARE(unrestored_file.readAll(), QByteArray("<"));
-  unrestored_file.close();
-  QVERIFY(unrestored_file.remove());
 }

@@ -106,7 +106,6 @@ void Tester::test_file_dialog_reject_data() {
   QTest::addColumn<QString>("action_text");
 
   QTest::newRow("open") << "&Open";
-  QTest::newRow("import") << "&Import MusicXML";
   QTest::newRow("export") << "&Export recording";
 }
 
@@ -187,7 +186,7 @@ void Tester::test_import_via_dialog() {
 
   accept_file_dialog_later(main_window,
                            test_dir.filePath("percussion.musicxml"));
-  main_window.song_menu_bar.file_menu.import_action.trigger();
+  main_window.song_menu_bar.file_menu.open_action.trigger();
 
   QCOMPARE(get_model(switch_table).rowCount(QModelIndex()), PERCUSSION_ROWS);
 
@@ -201,8 +200,6 @@ void Tester::test_open_asks_to_discard_changes_data() {
 
   QTest::newRow("open, keep changes") << "&Open" << false;
   QTest::newRow("open, discard changes") << "&Open" << true;
-  QTest::newRow("import, keep changes") << "&Import MusicXML" << false;
-  QTest::newRow("import, discard changes") << "&Import MusicXML" << true;
 }
 
 // opening or importing over unsaved changes asks first, and only goes on to

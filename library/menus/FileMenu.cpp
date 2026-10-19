@@ -36,10 +36,8 @@ FileMenu::FileMenu(WindowBody& window_body)
       save_action(FileMenu::tr("&Save")),
       open_action(FileMenu::tr("&Open")),
       save_as_action(FileMenu::tr("&Save As...")),
-      import_action(FileMenu::tr("&Import MusicXML")),
       export_action(FileMenu::tr("&Export recording")) {
   add_menu_action(*this, open_action, QKeySequence::Open);
-  add_menu_action(*this, import_action);
   addSeparator();
   add_menu_action(*this, save_action, QKeySequence::Save, false);
   add_menu_action(*this, save_as_action, QKeySequence::SaveAs);
@@ -52,7 +50,7 @@ FileMenu::FileMenu(WindowBody& window_body)
                                !window_body.current_file.isEmpty());
       });
 
-  // open_action/import_action are wired in MainWindow's constructor instead,
+  // open_action is wired in MainWindow's constructor instead,
   // since refreshing the view menu and piano roll after replacing the song
   // wholesale needs SongMenuBar and PianoRollWidget, which this menu can't
   // reach

@@ -17,10 +17,9 @@ struct Tester : public QObject {
   QTimer unexpected_message_timer;
 
   Tester() {
-    // redirects QStandardPaths::AppDataLocation and QSettings's default
-    // storage (used by the crash-recovery feature) away from the real
-    // per-user Justly config/data dirs, so running tests can't clobber a
-    // recovery file left behind by a real crashed session
+    // redirects QStandardPaths::AppDataLocation (used by the crash-recovery
+    // feature) away from the real per-user Justly data dir, so running tests
+    // can't clobber a recovery file left behind by a real crashed session
     QStandardPaths::setTestModeEnabled(true);
     set_up();
     const auto fixture_file = test_dir.filePath("test_song.justly");
@@ -199,7 +198,6 @@ struct Tester : public QObject {
   void test_recovery_restore_accepted();
   void test_recovery_restore_declined();
   void test_recovery_no_prompt_when_missing();
-  void test_recovery_write_failure();
   void test_recovery_restore_invalid_file();
   void test_open_or_import();
   void test_file_opener();

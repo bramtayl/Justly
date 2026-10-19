@@ -294,8 +294,7 @@ Select "Zoom in" or "Zoom out" from the "View" menu, or hold Ctrl and scroll the
 
 In the "File" menu, you can choose among the following options:
 
-- "Open" to open a previously saved song (a .justly file). On Linux and MacOS, you can also open a song, or import a MusicXML file, from your file manager.
-- "Import MusicXML" to import a MusicXML file, compressed (.mxl) or uncompressed (see [Import](#import) below). 
+- "Open" to open a previously saved song (a .justly file), or to import a MusicXML file, compressed (.mxl) or uncompressed (see [Import](#import) below). On Linux and MacOS, you can also open a song, or import a MusicXML file, from your file manager.
 - "Save" to save the song in the previous location.
 - "Save As" to save the song in a new location.
 - "Export recording" to export a recording of the song as a wav file.
@@ -365,7 +364,7 @@ In the play menu, you can choose among the following options:
 | Play to end | Shift+Space | Play |
 | Stop playing | Escape | Play |
 
-"Import MusicXML", "Export recording", Paste "Into start", "Pitched voices", "Unpitched voices", and "Piano roll" have no keyboard shortcut; use the menus above instead.
+"Export recording", Paste "Into start", "Pitched voices", "Unpitched voices", and "Piano roll" have no keyboard shortcut; use the menus above instead.
 
 On macOS, Ctrl in the table above is usually Cmd; a few navigation shortcuts (Back to chords, Previous chord, Next chord) use different key combinations on macOS, shown in the menu itself.
 
