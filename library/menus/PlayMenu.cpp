@@ -16,15 +16,16 @@ void skip_to_chord(const Song& song, PlayState& play_state,
 }
 
 template <NoteInterface SubNote>
-[[nodiscard]] auto play_selected_notes(Player& player, const Song& song,
-                                       const TableSelection& selection,
-                                       const QList<SubNote>& notes,
-                                       const bool to_end) -> bool {
+void append_selected_note_events(QList<NoteEvent>& events, const Song& song,
+                                 const PlayState& play_state,
+                                 const TableSelection& selection,
+                                 const QList<SubNote>& notes,
+                                 const bool to_end) {
   const auto first_row_number = selection.first_row_number;
-  return play_notes(player, song, selection.chord_number, notes,
-                    first_row_number,
-                    to_end ? static_cast<int>(notes.size()) - first_row_number
-                           : selection.number_of_rows);
+  append_note_events(events, song, play_state, selection.chord_number, notes,
+                     first_row_number,
+                     to_end ? static_cast<int>(notes.size()) - first_row_number
+                            : selection.number_of_rows);
 }
 
 void play_selection(WindowBody& window_body, const bool to_end) {
@@ -44,9 +45,9 @@ void play_selection(WindowBody& window_body, const bool to_end) {
   switch (row_type) {
     case RowType::chord_type:
       skip_to_chord(song, play_state, first_row_number);
-      play_chords(
+      static_cast<void>(play_chords(
           player, song, first_row_number,
-          to_end ? number_of_chords - first_row_number : number_of_rows);
+          to_end ? number_of_chords - first_row_number : number_of_rows));
       break;
     case RowType::pitched_note_type:
     case RowType::unpitched_note_type: {
@@ -54,17 +55,21 @@ void play_selection(WindowBody& window_body, const bool to_end) {
       skip_to_chord(song, play_state, chord_number);
       const auto& chord = song.chords.at(chord_number);
       modulate(play_state, chord);
-      const auto played =
-          row_type == RowType::pitched_note_type
-              ? play_selected_notes(player, song, selection,
-                                    chord.pitched_notes, to_end)
-              : play_selected_notes(player, song, selection,
+      QList<NoteEvent> events;
+      if (row_type == RowType::pitched_note_type) {
+        append_selected_note_events(events, song, play_state, selection,
+                                    chord.pitched_notes, to_end);
+      } else {
+        append_selected_note_events(events, song, play_state, selection,
                                     chord.unpitched_notes, to_end);
-      if (played && to_end) {
+      }
+      if (to_end) {
         move_time(play_state, chord);
+        append_chord_events(events, song, play_state, chord_number + 1,
+                            number_of_chords);
+      }
+      if (play_note_events(player, song, events) && to_end) {
         update_final_time(player, play_state.current_time);
-        play_chords(player, song, chord_number + 1,
-                    number_of_chords - chord_number - 1);
       }
       break;
     }

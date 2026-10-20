@@ -185,7 +185,7 @@ void select_chord_at_playhead(PianoRollWidget& widget, const double time_ms) {
 // select); in notes mode the piano roll only draws that chord's notes, so
 // the bar is always from the table's own chord.
 void select_note_at_bar(SwitchTable& switch_table,
-                        const PianoRollNoteEvent& event) {
+                        const NoteEvent& event) {
   const auto current_row_type = switch_table.delegate.current_row_type;
   const auto is_pitched = event.is_pitched;
   if (current_row_type != (is_pitched ? RowType::pitched_note_type
@@ -251,7 +251,7 @@ void apply_selection_highlight(PianoRollWidget& widget) {
   // numbers within their one parent chord. Voice-row selections (and no
   // selection at all, encoded as number_of_rows == 0) have no timeline
   // position and always highlight nothing.
-  const auto is_selected = [&](const PianoRollNoteEvent& event) -> bool {
+  const auto is_selected = [&](const NoteEvent& event) -> bool {
     if (is_chord_selection) {
       return in_selected_rows(event.chord_number);
     }
@@ -330,11 +330,11 @@ void apply_selection_highlight(PianoRollWidget& widget) {
 // the piano roll mirrors that rather than keep drawing every other chord's
 // notes alongside them
 auto get_shown_events(const Song& song, const int notes_mode_chord_number)
-    -> QList<PianoRollNoteEvent> {
-  auto events = get_piano_roll_events(song);
+    -> QList<NoteEvent> {
+  auto events = get_note_events(song);
   if (notes_mode_chord_number != -1) {
     events.removeIf(
-        [notes_mode_chord_number](const PianoRollNoteEvent& event) -> bool {
+        [notes_mode_chord_number](const NoteEvent& event) -> bool {
           return event.chord_number != notes_mode_chord_number;
         });
   }
@@ -345,7 +345,7 @@ auto get_shown_events(const Song& song, const int notes_mode_chord_number)
 // rather than giving every unpitched voice its own fixed lane -- voice
 // identity is carried by bar color (+ the legend) instead. Parallel to
 // events, with -1 for pitched events
-auto get_unpitched_lanes(const QList<PianoRollNoteEvent>& events)
+auto get_unpitched_lanes(const QList<NoteEvent>& events)
     -> QList<int> {
   QList<int> lanes;
   QList<double> lane_end_times;
@@ -377,7 +377,7 @@ auto get_unpitched_lanes(const QList<PianoRollNoteEvent>& events)
 // note (not snapped to any tick), so the lowest note's bar never reads as
 // glued to the axis line
 auto draw_pitch_axis(PianoRollColumnScene& axis_scene,
-                     const QList<PianoRollNoteEvent>& events) -> double {
+                     const QList<NoteEvent>& events) -> double {
   // how far below the lowest note the horizontal axis sits -- enough that
   // the lowest note's bar never reads as glued to (or nearly touching) the
   // axis line, without wasting a full octave of empty space underneath it
@@ -470,7 +470,7 @@ void draw_note_bars(PianoRollNotesScene& notes_scene,
         bar_x, bar_y, width, PIANO_ROLL_NOTE_BAR_THICKNESS, QPen(Qt::NoPen),
         QBrush(get_voice_color(global_voice_index))));
     // lets the double-click event filter trace a clicked rect back to the
-    // PianoRollNoteEvent (and thus chord/note) it represents
+    // NoteEvent (and thus chord/note) it represents
     note_item.setData(0, event_index);
     note_items.push_back(&note_item);
   }
@@ -648,7 +648,7 @@ auto get_chords_time_bounds(const Song& song, const int first_chord_number,
                             const int number_of_chords)
     -> std::pair<double, double> {
   // walks the chords directly rather than building every note's
-  // PianoRollNoteEvent, since only the selected chords' note end times matter
+  // NoteEvent, since only the selected chords' note end times matter
   const auto& chords = song.chords;
   auto play_state = get_play_state_before_chord(song, first_chord_number);
   const auto baseline_ms = play_state.current_time;

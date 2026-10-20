@@ -1,7 +1,5 @@
 #include "sound/playback.hpp"
 
-#include "rows/Chord.hpp"
-
 void initialize_play(Player& player, const Song& song) {
   player.play_state = initialize_playstate(
       song, fluid_sequencer_get_tick(player.sequencer.internal_pointer));
@@ -13,51 +11,39 @@ void initialize_play(Player& player, const Song& song) {
   std::ranges::fill(channel_states, ChannelState());
 }
 
-auto get_channel_number(Player& player, const Program& program,
-                        const MidiPitch& pitch, const double current_time)
-    -> std::optional<int> {
-  auto& channel_states = player.channel_states;
+auto claim_channel(QList<ChannelState>& channel_states, const Program& program,
+                   const MidiPitch& pitch, const double start_time,
+                   const double end_time) -> std::optional<ChannelClaim> {
   const auto key_is_free = [&pitch,
-                            current_time](const ChannelState& state) -> bool {
-    return state.key_free_times.at(pitch.midi_number) <= current_time;
+                            start_time](const ChannelState& state) -> bool {
+    return state.key_free_times.at(pitch.midi_number) <= start_time;
   };
 
-  const auto matching = std::ranges::find_if(
+  auto claimed = std::ranges::find_if(
       channel_states,
       [&program, &pitch, &key_is_free](const ChannelState& state) -> bool {
         return state.program_pointer == &program &&
                state.pitch_bend == pitch.pitch_bend && key_is_free(state);
       });
-  if (matching != channel_states.end()) {
-    return static_cast<int>(std::distance(channel_states.begin(), matching));
+  const auto is_new = claimed == channel_states.end();
+  if (is_new) {
+    claimed = std::ranges::min_element(
+        channel_states, {},
+        [](const ChannelState& state) -> double { return state.free_time; });
+    if (claimed->free_time > start_time) {
+      return std::nullopt;
+    }
+    claimed->program_pointer = &program;
+    claimed->pitch_bend = pitch.pitch_bend;
   }
 
-  const auto least_busy = std::ranges::min_element(
-      channel_states, {},
-      [](const ChannelState& state) -> double { return state.free_time; });
-  if (least_busy->free_time > current_time) {
-    QMessageBox::warning(
-        &player.parent, Player::tr("MIDI channel exhausted"),
-        Player::tr("More notes are sounding at once than there are "
-                   "available MIDI channels"));
-    return std::nullopt;
-  }
-  const auto channel_number =
-      static_cast<int>(std::distance(channel_states.begin(), least_busy));
-
-  auto& sequencer = player.sequencer;
-  auto& event = player.event;
-  fluid_event_program_select(event.get(), channel_number,
-                             player.soundfont_id, program.bank_number,
-                             program.preset_number);
-  send_event_at(sequencer, event, current_time);
-  fluid_event_pitch_bend(event.get(), channel_number,
-                         pitch.pitch_bend);
-  send_event_at(sequencer, event, current_time);
-
-  least_busy->program_pointer = &program;
-  least_busy->pitch_bend = pitch.pitch_bend;
-  return channel_number;
+  claimed->key_free_times.at(pitch.midi_number) = end_time;
+  claimed->free_time =
+      std::max(claimed->free_time, end_time + program.release_milliseconds);
+  return ChannelClaim{
+      .channel_number =
+          static_cast<int>(std::distance(channel_states.begin(), claimed)),
+      .is_new = is_new};
 }
 
 namespace {
@@ -78,28 +64,147 @@ void warn_frequency(QWidget& parent, const QString& message,
   return static_cast<short>(std::round(velocity));
 }
 
-// plays program from the current time until end_time on a free channel,
-// shared by notes and voice previews once they've checked pitch and velocity;
-// returns false (after warning) if no channel is free
-[[nodiscard]] auto play_pitch(Player& player, const Program& program,
-                              const MidiPitch& pitch, const short velocity,
-                              const double end_time) -> bool {
-  const auto current_time = player.play_state.current_time;
-  // claiming a channel sends events, so only once the note is known to play
-  const auto maybe_channel_number =
-      get_channel_number(player, program, pitch, current_time);
-  if (!maybe_channel_number.has_value()) {
-    return false;
+// the nearest MIDI key to the event's exact pitch, and the bend to reach it;
+// nullopt (after warning) if the frequency is out of MIDI range
+[[nodiscard]] auto get_closest_midi(Player& player, const NoteEvent& event)
+    -> std::optional<MidiPitch> {
+  static const auto BEND_PER_HALFSTEP = 4096;
+  static const auto MAX_FREQUENCY = 12911.41;  // MIDI 127 plus half step
+  static const auto QUARTER_STEP = 0.5;
+
+  auto& parent = player.parent;
+  const auto frequency = event.frequency;
+  static const auto minimum_frequency =
+      midi_number_to_frequency(0 - QUARTER_STEP);
+  if (frequency < minimum_frequency) {
+    warn_frequency(parent,
+                   Player::tr("Frequency %1 for chord %2, pitched note %3 "
+                              "less than minimum frequency %4"),
+                   frequency, event.chord_number, event.note_number,
+                   minimum_frequency);
+    return {};
   }
-  play_note(player, *maybe_channel_number, program, pitch.midi_number, velocity,
-            current_time, end_time);
-  return true;
+
+  if (frequency >= MAX_FREQUENCY) {
+    warn_frequency(parent,
+                   Player::tr("Frequency %1 for chord %2, pitched note %3 "
+                              "greater than or equal to maximum frequency %4"),
+                   frequency, event.chord_number, event.note_number,
+                   MAX_FREQUENCY);
+    return {};
+  }
+
+  const auto midi_float = frequency_to_midi_number(frequency);
+  const auto closest_midi = static_cast<short>(round(midi_float));
+  // the integer bend actually sent, so near-identical pitches (e.g. octaves)
+  // compare equal when looking for a channel to share
+  return MidiPitch{closest_midi,
+                   ZERO_PITCH_BEND +
+                       to_int((midi_float - closest_midi) * BEND_PER_HALFSTEP)};
+}
+
+// the event checked for pitch and velocity; nullopt (after warning) if it
+// can't play
+[[nodiscard]] auto plan_event(Player& player, const Song& song,
+                              const NoteEvent& event)
+    -> std::optional<PlannedNote> {
+  const auto is_pitched = event.is_pitched;
+  const auto voice_number = event.voice_number;
+
+  const auto velocity = round_velocity(event.velocity);
+  if (velocity > MAX_VELOCITY) {
+    QMessageBox::warning(
+        &player.parent, Player::tr("Velocity error"),
+        (is_pitched
+             ? Player::tr(
+                   "Velocity %1 exceeds %2 for chord %3, pitched note %4")
+             : Player::tr(
+                   "Velocity %1 exceeds %2 for chord %3, unpitched note %4"))
+            .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
+                 QString::number(event.chord_number + 1),
+                 QString::number(event.note_number + 1)));
+    return std::nullopt;
+  }
+
+  std::optional<MidiPitch> maybe_pitch;
+  if (is_pitched) {
+    maybe_pitch = get_closest_midi(player, event);
+  } else {
+    maybe_pitch = MidiPitch{.midi_number = static_cast<short>(
+                                song.unpitched_voices.at(voice_number)
+                                    .midi_number)};
+  }
+  if (!maybe_pitch.has_value()) {
+    return std::nullopt;
+  }
+
+  const auto& voice =
+      is_pitched ? static_cast<const Voice&>(
+                       song.pitched_voices.at(voice_number))
+                 : song.unpitched_voices.at(voice_number);
+  return PlannedNote{
+      .program_pointer =
+          &get_voice_program(get_some_programs(is_pitched), voice),
+      .pitch = *maybe_pitch,
+      .velocity = velocity,
+      .start_time = event.start_time_ms,
+      .end_time = event.start_time_ms + event.duration_ms};
 }
 
 }  // namespace
 
-auto play_voice(Player& player, const Voice& voice, const short midi_number,
-                const bool is_pitched) -> bool {
+auto play_planned_notes(Player& player, const QList<PlannedNote>& notes)
+    -> bool {
+  // claims channels on a copy, so nothing changes unless every note fits
+  auto channel_states = player.channel_states;
+  QList<ChannelClaim> claims;
+  for (const auto& note : notes) {
+    const auto maybe_claim =
+        claim_channel(channel_states, get_reference(note.program_pointer),
+                      note.pitch, note.start_time, note.end_time);
+    if (!maybe_claim.has_value()) {
+      QMessageBox::warning(
+          &player.parent, Player::tr("MIDI channel exhausted"),
+          Player::tr("More notes are sounding at once than there are "
+                     "available MIDI channels"));
+      return false;
+    }
+    claims.push_back(*maybe_claim);
+  }
+  player.channel_states = std::move(channel_states);
+
+  auto& sequencer = player.sequencer;
+  auto& event = player.event;
+  for (auto note_number = 0; note_number < notes.size(); ++note_number) {
+    const auto& note = notes.at(note_number);
+    const auto& program = get_reference(note.program_pointer);
+    const auto midi_number = note.pitch.midi_number;
+    const auto start_time = note.start_time;
+    const auto [channel_number, is_new] = claims.at(note_number);
+
+    if (is_new) {
+      fluid_event_program_select(event.get(), channel_number,
+                                 player.soundfont_id, program.bank_number,
+                                 program.preset_number);
+      send_event_at(sequencer, event, start_time);
+      fluid_event_pitch_bend(event.get(), channel_number,
+                             note.pitch.pitch_bend);
+      send_event_at(sequencer, event, start_time);
+    }
+
+    fluid_event_noteon(event.get(), channel_number, midi_number,
+                       note.velocity);
+    send_event_at(sequencer, event, start_time);
+
+    fluid_event_noteoff(event.get(), channel_number, midi_number);
+    send_event_at(sequencer, event, note.end_time);
+  }
+  return true;
+}
+
+auto plan_voice(const Player& player, const Voice& voice,
+                const short midi_number, const bool is_pitched)
+    -> std::optional<PlannedNote> {
   static const auto VOICE_PREVIEW_MILLISECONDS = 1000;
 
   const auto& play_state = player.play_state;
@@ -113,118 +218,48 @@ auto play_voice(Player& player, const Voice& voice, const short midi_number,
              : Player::tr("Velocity %1 exceeds %2 for unpitched voice \"%3\""))
             .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
                  voice.name));
-    return false;
+    return std::nullopt;
   }
-  return play_pitch(player,
-                    get_voice_program(get_some_programs(is_pitched), voice),
-                    MidiPitch{.midi_number = midi_number}, velocity,
-                    play_state.current_time + VOICE_PREVIEW_MILLISECONDS);
+  const auto current_time = play_state.current_time;
+  return PlannedNote{
+      .program_pointer =
+          &get_voice_program(get_some_programs(is_pitched), voice),
+      .pitch = MidiPitch{.midi_number = midi_number},
+      .velocity = velocity,
+      .start_time = current_time,
+      .end_time = current_time + VOICE_PREVIEW_MILLISECONDS};
 }
 
-auto play_one_note(Player& player, const Program& program,
-                   const MidiPitch& pitch, const double velocity,
-                   const double beats, const int chord_number,
-                   const int note_number, const bool is_pitched) -> bool {
-  const auto& play_state = player.play_state;
-  const auto rounded_velocity = round_velocity(velocity);
-  if (rounded_velocity > MAX_VELOCITY) {
-    QMessageBox::warning(
-        &player.parent, Player::tr("Velocity error"),
-        (is_pitched
-             ? Player::tr(
-                   "Velocity %1 exceeds %2 for chord %3, pitched note %4")
-             : Player::tr(
-                   "Velocity %1 exceeds %2 for chord %3, unpitched note %4"))
-            .arg(QString::number(rounded_velocity),
-                 QString::number(MAX_VELOCITY),
-                 QString::number(chord_number + 1),
-                 QString::number(note_number + 1)));
-    return false;
+auto play_note_events(Player& player, const Song& song,
+                      const QList<NoteEvent>& events) -> bool {
+  QList<PlannedNote> planned_notes;
+  for (const auto& event : events) {
+    const auto maybe_planned_note = plan_event(player, song, event);
+    if (!maybe_planned_note.has_value()) {
+      return false;
+    }
+    planned_notes.push_back(*maybe_planned_note);
   }
-  return play_pitch(player, program, pitch, rounded_velocity,
-                    play_state.current_time +
-                        get_duration_in_milliseconds(play_state.current_tempo,
-                                                     beats));
-}
-
-auto get_closest_midi(Player& player, const PitchedNote& note,
-                      const int chord_number, const int note_number)
-    -> std::optional<MidiPitch> {
-  static const auto BEND_PER_HALFSTEP = 4096;
-  static const auto MAX_FREQUENCY = 12911.41;  // MIDI 127 plus half step
-  static const auto QUARTER_STEP = 0.5;
-
-  auto& parent = player.parent;
-  const auto& play_state = player.play_state;
-  const auto frequency =
-      play_state.current_key * interval_to_double(note.interval);
-  static const auto minimum_frequency =
-      midi_number_to_frequency(0 - QUARTER_STEP);
-  if (frequency < minimum_frequency) {
-    warn_frequency(parent,
-                   Player::tr("Frequency %1 for chord %2, pitched note %3 "
-                              "less than minimum frequency %4"),
-                   frequency, chord_number, note_number, minimum_frequency);
-    return {};
-  }
-
-  if (frequency >= MAX_FREQUENCY) {
-    warn_frequency(parent,
-                   Player::tr("Frequency %1 for chord %2, pitched note %3 "
-                              "greater than or equal to maximum frequency %4"),
-                   frequency, chord_number, note_number, MAX_FREQUENCY);
-    return {};
-  }
-
-  const auto midi_float = frequency_to_midi_number(frequency);
-  const auto closest_midi = static_cast<short>(round(midi_float));
-  // the integer bend actually sent, so near-identical pitches (e.g. octaves)
-  // compare equal when looking for a channel to share
-  return MidiPitch{closest_midi,
-                   ZERO_PITCH_BEND +
-                       to_int((midi_float - closest_midi) * BEND_PER_HALFSTEP)};
-}
-
-void play_note(Player& player, const int channel_number, const Program& program,
-               const short midi_number, const short velocity,
-               const double current_time, const double end_time) {
-  auto& sequencer = player.sequencer;
-  auto& event = player.event;
-
-  fluid_event_noteon(event.get(), channel_number, midi_number,
-                     velocity);
-  send_event_at(sequencer, event, current_time);
-
-  fluid_event_noteoff(event.get(), channel_number, midi_number);
-  send_event_at(sequencer, event, end_time);
-
-  auto& state = player.channel_states[channel_number];
-  state.key_free_times.at(midi_number) = end_time;
-  state.free_time =
-      std::max(state.free_time, end_time + program.release_milliseconds);
+  return play_planned_notes(player, planned_notes);
 }
 
 void update_final_time(Player& player, const double new_final_time) {
   player.final_time = std::max(new_final_time, player.final_time);
 }
 
-void play_chords(Player& player, const Song& song, const int first_chord_number,
-                 const int number_of_chords, const int wait_frames) {
+auto play_chords(Player& player, const Song& song, const int first_chord_number,
+                 const int number_of_chords, const int wait_frames) -> bool {
   auto& play_state = player.play_state;
   play_state.current_time = play_state.current_time + wait_frames;
-  // stops at the first chord with a note that can't be played, which has
-  // already warned about it
-  static_cast<void>(walk_chords(
-      play_state, song.chords, first_chord_number,
-      first_chord_number + number_of_chords,
-      [&player, &song](const int chord_number, const Chord& chord) -> bool {
-        return play_all_notes(player, song, chord_number,
-                              chord.pitched_notes) &&
-               play_all_notes(player, song, chord_number,
-                              chord.unpitched_notes);
-      }));
+  QList<NoteEvent> events;
+  append_chord_events(events, song, play_state, first_chord_number,
+                      first_chord_number + number_of_chords);
+  if (!play_note_events(player, song, events)) {
+    return false;
+  }
   // time only ever moves forward, so this is the latest time played
   update_final_time(player, play_state.current_time);
+  return true;
 }
 
 void export_to_file(Player& player, const Song& song,
@@ -257,28 +292,29 @@ void export_to_file(Player& player, const Song& song,
   Q_ASSERT(finished_timer_id >= 0);
 
   initialize_play(player, song);
-  play_chords(player, song, 0, static_cast<int>(song.chords.size()),
-              START_END_MILLISECONDS);
+  // nothing to write if a note can't play, which has already warned about it
+  if (play_chords(player, song, 0, static_cast<int>(song.chords.size()),
+                  START_END_MILLISECONDS)) {
+    set_destination(event, finished_timer_id);
+    fluid_event_timer(event.get(), nullptr);
+    send_event_at(sequencer, event,
+                  player.final_time + START_END_MILLISECONDS);
 
-  set_destination(event, finished_timer_id);
-  fluid_event_timer(event.get(), nullptr);
-  send_event_at(sequencer, event, player.final_time + START_END_MILLISECONDS);
-
-  auto* const renderer_pointer =
-      new_fluid_file_renderer(player.synth.get());
-  if (renderer_pointer == nullptr) {
-    QMessageBox::warning(&player.parent, Player::tr("Export error"),
-                         Player::tr("Cannot write to file"));
-  } else {
-    auto& renderer = get_reference(renderer_pointer);
-    while (!finished) {
-      if (fluid_file_renderer_process_block(&renderer) != FLUID_OK) {
-        QMessageBox::warning(&player.parent, Player::tr("Export error"),
-                             Player::tr("Error writing file"));
-        break;
+    auto* const renderer_pointer = new_fluid_file_renderer(player.synth.get());
+    if (renderer_pointer == nullptr) {
+      QMessageBox::warning(&player.parent, Player::tr("Export error"),
+                           Player::tr("Cannot write to file"));
+    } else {
+      auto& renderer = get_reference(renderer_pointer);
+      while (!finished) {
+        if (fluid_file_renderer_process_block(&renderer) != FLUID_OK) {
+          QMessageBox::warning(&player.parent, Player::tr("Export error"),
+                               Player::tr("Error writing file"));
+          break;
+        }
       }
+      delete_fluid_file_renderer(&renderer);
     }
-    delete_fluid_file_renderer(&renderer);
   }
 
   set_destination(event, player.sequencer.sequencer_id);

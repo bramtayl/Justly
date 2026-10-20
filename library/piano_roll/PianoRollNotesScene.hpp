@@ -4,7 +4,7 @@
 #include <QtWidgets/QGraphicsScene>
 
 #include "common/helpers.hpp"
-#include "piano_roll/PianoRollNoteEvent.hpp"
+#include "song/NoteEvent.hpp"
 #include "piano_roll/PlayheadTransition.hpp"
 
 static const auto PIANO_ROLL_PIXELS_PER_MS = 0.1;
@@ -75,7 +75,7 @@ struct PianoRollNotesScene : public QGraphicsScene {
   // rebuilt every rebuild_piano_roll_scene() call; each drawn note
   // rect stores its index into this list (via QGraphicsItem::setData) so a
   // click on the rect can be traced back to the chord/note it represents
-  QList<PianoRollNoteEvent> events;
+  QList<NoteEvent> events;
   // parallel to events -- the actual drawn item for each event, so a table
   // selection can be traced forward to the bar(s) it should highlight
   QList<QGraphicsRectItem*> note_items;

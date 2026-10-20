@@ -255,24 +255,16 @@ void Tester::test_play_shares_channels() {
   static const auto THIRD = 4;
   static const auto FIFTH = 7;
 
-  auto& window_body = main_window.window_body;
-  auto& player = window_body.player;
   const auto& programs = get_some_programs(true);
   const auto& program = programs.at(0);
   const auto& other_program = programs.at(1);
 
-  initialize_play(player, window_body.song);
-  const auto start_time = player.play_state.current_time;
-  const auto play = [&player, start_time](const Program& note_program,
-                                          const MidiPitch& pitch) -> int {
-    const auto maybe_channel_number =
-        get_channel_number(player, note_program, pitch, start_time);
-    if (!maybe_channel_number.has_value()) {
-      return -1;
-    }
-    play_note(player, *maybe_channel_number, note_program, pitch.midi_number,
-              1, start_time, start_time + NOTE_MILLISECONDS);
-    return *maybe_channel_number;
+  QList<ChannelState> channel_states(NUMBER_OF_MIDI_CHANNELS);
+  const auto play = [&channel_states](const Program& note_program,
+                                      const MidiPitch& pitch) -> int {
+    const auto maybe_claim = claim_channel(channel_states, note_program, pitch,
+                                           0, NOTE_MILLISECONDS);
+    return maybe_claim.has_value() ? maybe_claim->channel_number : -1;
   };
 
   const auto channel_number = play(program, MidiPitch{MIDDLE_C});
@@ -282,12 +274,10 @@ void Tester::test_play_shares_channels() {
   QVERIFY(play(program, MidiPitch{MIDDLE_C + THIRD, SHARP_BEND}) !=
           channel_number);
   QVERIFY(play(other_program, MidiPitch{MIDDLE_C + FIFTH}) != channel_number);
-
-  stop_playing(player);
 }
 
-// playing chords stops at the first note that can't get a MIDI channel,
-// whether it's pitched or unpitched
+// playing chords plays nothing if any note can't get a MIDI channel, whether
+// it's pitched or unpitched
 void Tester::test_play_chord_error_data() {
   QTest::addColumn<int>("number_of_pitched_notes");
   QTest::addColumn<int>("number_of_unpitched_notes");
@@ -313,6 +303,12 @@ void Tester::test_play_chord_error() {
                       "More notes are sounding at once than there are "
                       "available MIDI channels");
   play_menu.play_action.trigger();
+  // checked before sending anything, so no channel was claimed
+  QVERIFY(std::ranges::all_of(
+      window_body.player.channel_states,
+      [](const ChannelState& state) -> bool {
+        return state.program_pointer == nullptr;
+      }));
   play_menu.stop_playing_action.trigger();
 
   // restore the shared fixture

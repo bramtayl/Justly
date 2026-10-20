@@ -53,7 +53,7 @@ auto get_note_bar_center(const PianoRollWidget& piano_roll_widget,
   const auto& piano_roll_scene = piano_roll_widget.piano_roll_scene;
   const auto& events = piano_roll_scene.events;
   const auto event_iterator = std::ranges::find_if(
-      events, [=](const PianoRollNoteEvent& event) -> auto {
+      events, [=](const NoteEvent& event) -> auto {
         return event.chord_number == chord_number &&
                event.note_number == note_number &&
                event.is_pitched == is_pitched;
@@ -88,9 +88,9 @@ void Tester::test_piano_roll_events() const {
   QFETCH(const double, duration_ms);
   QFETCH(const double, velocity);
 
-  const auto events = get_piano_roll_events(main_window.window_body.song);
+  const auto events = get_note_events(main_window.window_body.song);
   const auto matching_event = std::ranges::find_if(
-      events, [note_number](const PianoRollNoteEvent& event) -> auto {
+      events, [note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched;
       });
@@ -102,7 +102,7 @@ void Tester::test_piano_roll_events() const {
 }
 
 void Tester::test_piano_roll_events_total_count() const {
-  QCOMPARE(get_piano_roll_events(main_window.window_body.song).size(), 12);
+  QCOMPARE(get_note_events(main_window.window_body.song).size(), 12);
 }
 
 void Tester::test_piano_roll_time_bounds() const {
@@ -188,7 +188,7 @@ void Tester::test_piano_roll_double_click_selects_note() {
   const auto& events = piano_roll_widget.piano_roll_scene.events;
   const auto event_iterator = std::ranges::find_if(
       events,
-      [is_pitched, note_number](const PianoRollNoteEvent& event) -> auto {
+      [is_pitched, note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
@@ -266,7 +266,7 @@ void Tester::test_piano_roll_click_selects_note() {
   const auto& events = piano_roll_widget.piano_roll_scene.events;
   const auto event_iterator = std::ranges::find_if(
       events,
-      [is_pitched, note_number](const PianoRollNoteEvent& event) -> auto {
+      [is_pitched, note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
@@ -329,7 +329,7 @@ void Tester::test_piano_roll_notes_mode_shows_only_chord_notes() {
       make_voice_song_xml({"A"}, {"D"}, {{{0}, {}}, {{0}, {}}});
   open_text(main_window, text);
 
-  QCOMPARE(get_piano_roll_events(window_body.song).size(), 2);
+  QCOMPARE(get_note_events(window_body.song).size(), 2);
 
   switch_to(main_window, RowType::pitched_note_type, 0);
   QCOMPARE(piano_roll_widget.piano_roll_scene.events.size(), 1);
