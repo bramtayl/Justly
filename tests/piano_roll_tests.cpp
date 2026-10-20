@@ -52,8 +52,8 @@ auto get_note_bar_center(const PianoRollWidget& piano_roll_widget,
                          const bool is_pitched) -> std::optional<QPointF> {
   const auto& piano_roll_scene = piano_roll_widget.piano_roll_scene;
   const auto& events = piano_roll_scene.events;
-  const auto event_iterator = std::ranges::find_if(
-      events, [=](const NoteEvent& event) -> auto {
+  const auto event_iterator =
+      std::ranges::find_if(events, [=](const NoteEvent& event) -> auto {
         return event.chord_number == chord_number &&
                event.note_number == note_number &&
                event.is_pitched == is_pitched;
@@ -187,8 +187,7 @@ void Tester::test_piano_roll_double_click_selects_note() {
   // notes, matching the fixture used by the other piano-roll tests above
   const auto& events = piano_roll_widget.piano_roll_scene.events;
   const auto event_iterator = std::ranges::find_if(
-      events,
-      [is_pitched, note_number](const NoteEvent& event) -> auto {
+      events, [is_pitched, note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
@@ -265,8 +264,7 @@ void Tester::test_piano_roll_click_selects_note() {
 
   const auto& events = piano_roll_widget.piano_roll_scene.events;
   const auto event_iterator = std::ranges::find_if(
-      events,
-      [is_pitched, note_number](const NoteEvent& event) -> auto {
+      events, [is_pitched, note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
@@ -386,8 +384,8 @@ void Tester::test_piano_roll_selection_highlights_chord() {
 
   check_piano_roll_highlight(piano_roll_widget, RowType::chord_type, 1, -1);
 
-  QVERIFY(piano_roll_widget.piano_roll_scene.playhead_item.isVisible());
-  QCOMPARE(piano_roll_widget.piano_roll_scene.playhead_item.line().x1(),
+  QVERIFY(piano_roll_widget.piano_roll_scene.playhead.isVisible());
+  QCOMPARE(piano_roll_widget.piano_roll_scene.playhead.line().x1(),
            600.0 * PIANO_ROLL_PIXELS_PER_MS);
 }
 
@@ -411,13 +409,13 @@ void Tester::test_piano_roll_selection_highlights_note() {
 
   check_piano_roll_highlight(piano_roll_widget, row_type, 1, note_number);
 
-  QVERIFY(piano_roll_widget.piano_roll_scene.playhead_item.isVisible());
+  QVERIFY(piano_roll_widget.piano_roll_scene.playhead.isVisible());
   // both chord 1's pitched and unpitched notes start where the chord
   // itself starts -- see test_piano_roll_time_bounds() above -- but in
   // notes mode the axis is rebased to that same start time (see
   // test_piano_roll_notes_mode_axis_starts_at_chord_start() below), so
   // the playhead sits at 0 rather than at chord 1's absolute start time
-  QCOMPARE(piano_roll_widget.piano_roll_scene.playhead_item.line().x1(), 0.0);
+  QCOMPARE(piano_roll_widget.piano_roll_scene.playhead.line().x1(), 0.0);
 
   maybe_switch_back_to_chords(main_window, row_type);
 }
@@ -430,12 +428,12 @@ void Tester::test_piano_roll_selection_ignores_voice_table() {
   // has no timeline position) has to actually clear it rather than just
   // never having set it
   select_cell(switch_table, 1, 0);
-  QVERIFY(piano_roll_widget.piano_roll_scene.playhead_item.isVisible());
+  QVERIFY(piano_roll_widget.piano_roll_scene.playhead.isVisible());
 
   switch_to(main_window, RowType::pitched_voice_type, -1);
   select_cell(switch_table, 0, 0);
 
-  QVERIFY(!piano_roll_widget.piano_roll_scene.playhead_item.isVisible());
+  QVERIFY(!piano_roll_widget.piano_roll_scene.playhead.isVisible());
   for (auto* const note_item_pointer :
        piano_roll_widget.piano_roll_scene.note_items) {
     QCOMPARE(get_reference(note_item_pointer).pen().style(), Qt::NoPen);
@@ -498,8 +496,8 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
   auto& switch_table = main_window.window_body.switch_column.switch_table;
   auto& view = piano_roll_widget.piano_roll_scene.view;
-  auto& selection_rect_item =
-      piano_roll_widget.piano_roll_scene.selection_rect_item;
+  auto& selection_rectangle =
+      piano_roll_widget.piano_roll_scene.selection_rectangle;
   const auto& song = main_window.window_body.song;
 
   // start on chord 0 so the drag below has to actually move the
@@ -510,10 +508,10 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   // 0's own extent before any drag happens
   {
     const auto [start_ms, end_ms] = get_chords_time_bounds(song, 0, 1);
-    QVERIFY(selection_rect_item.isVisible());
-    QCOMPARE(selection_rect_item.rect().left(),
+    QVERIFY(selection_rectangle.isVisible());
+    QCOMPARE(selection_rectangle.rect().left(),
              start_ms * PIANO_ROLL_PIXELS_PER_MS);
-    QCOMPARE(selection_rect_item.rect().right(),
+    QCOMPARE(selection_rectangle.rect().right(),
              end_ms * PIANO_ROLL_PIXELS_PER_MS);
   }
 
@@ -537,10 +535,10 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   // the box follows the newly (single-chord) selection
   {
     const auto [start_ms, end_ms] = get_chords_time_bounds(song, 1, 1);
-    QVERIFY(selection_rect_item.isVisible());
-    QCOMPARE(selection_rect_item.rect().left(),
+    QVERIFY(selection_rectangle.isVisible());
+    QCOMPARE(selection_rectangle.rect().left(),
              start_ms * PIANO_ROLL_PIXELS_PER_MS);
-    QCOMPARE(selection_rect_item.rect().right(),
+    QCOMPARE(selection_rectangle.rect().right(),
              end_ms * PIANO_ROLL_PIXELS_PER_MS);
   }
 
@@ -562,10 +560,10 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   // the box now spans the whole selected chord range
   {
     const auto [start_ms, end_ms] = get_chords_time_bounds(song, 1, 3);
-    QVERIFY(selection_rect_item.isVisible());
-    QCOMPARE(selection_rect_item.rect().left(),
+    QVERIFY(selection_rectangle.isVisible());
+    QCOMPARE(selection_rectangle.rect().left(),
              start_ms * PIANO_ROLL_PIXELS_PER_MS);
-    QCOMPARE(selection_rect_item.rect().right(),
+    QCOMPARE(selection_rectangle.rect().right(),
              end_ms * PIANO_ROLL_PIXELS_PER_MS);
   }
 
@@ -579,10 +577,10 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   // range after the mouse is released
   {
     const auto [start_ms, end_ms] = get_chords_time_bounds(song, 1, 3);
-    QVERIFY(selection_rect_item.isVisible());
-    QCOMPARE(selection_rect_item.rect().left(),
+    QVERIFY(selection_rectangle.isVisible());
+    QCOMPARE(selection_rectangle.rect().left(),
              start_ms * PIANO_ROLL_PIXELS_PER_MS);
-    QCOMPARE(selection_rect_item.rect().right(),
+    QCOMPARE(selection_rectangle.rect().right(),
              end_ms * PIANO_ROLL_PIXELS_PER_MS);
   }
 }
@@ -808,7 +806,7 @@ void Tester::test_piano_roll_playhead_reaches_end() {
   update_playhead_position(piano_roll_widget);
   QVERIFY(!piano_roll_scene.playhead_active);
   QCOMPARE(get_only_range(switch_table).top(), 2);
-  QCOMPARE(piano_roll_scene.playhead_item.line().x1(),
+  QCOMPARE(piano_roll_scene.playhead.line().x1(),
            1200.0 * PIANO_ROLL_PIXELS_PER_MS);
 
   // a stray tick after playback stopped is ignored
@@ -914,7 +912,7 @@ void Tester::test_piano_roll_drag_before_start() {
   QVERIFY(piano_roll_widget.eventFilter(view.viewport(), &move_event));
   QCOMPARE(get_only_range(switch_table).top(), 0);
   QCOMPARE(get_only_range(switch_table).bottom(), 1);
-  QCOMPARE(piano_roll_scene.playhead_item.line().x1(), 0.0);
+  QCOMPARE(piano_roll_scene.playhead.line().x1(), 0.0);
 
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonRelease, chord_1_pos,

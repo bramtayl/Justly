@@ -1,11 +1,11 @@
 #pragma once
 
 #include <QtCore/QElapsedTimer>
-#include <QtWidgets/QGraphicsScene>
 
 #include "common/helpers.hpp"
-#include "song/NoteEvent.hpp"
 #include "piano_roll/PlayheadTransition.hpp"
+#include "piano_roll/SceneWithView.hpp"
+#include "song/NoteEvent.hpp"
 
 static const auto PIANO_ROLL_PIXELS_PER_MS = 0.1;
 static const auto PIANO_ROLL_DEFAULT_AXIS_Y = 0.0;
@@ -16,21 +16,16 @@ static const auto PIANO_ROLL_AXIS_X = 0.0;
 static const auto PIANO_ROLL_AXIS_TICK_LENGTH = 5.0;
 static const auto PIANO_ROLL_AXIS_LABEL_GAP = 4.0;
 
-// the main scrollable graphics view: the note bars, the pitch/time axes,
-// and the playhead cursor + its playback animation all live here
-//
-// is-a QGraphicsScene (see PianoRollColumnScene's comment for why) so it can be
-// heap-allocated and parented to parent_widget directly
-struct PianoRollNotesScene : public QGraphicsScene {
-  QGraphicsView& view;
-  QGraphicsLineItem& playhead_item;
+// for note bars
+struct PianoRollNotesScene : public SceneWithView {
+  QGraphicsLineItem& playhead;
   // the shaded box drawn behind the notes over the current selection's
   // timeline extent -- purely visual feedback for whatever the switch
   // table's own selection already is (see
   // apply_selection_highlight()), so it never itself drives
   // selection and stays visible for as long as that selection does,
   // including after a drag's mouse release
-  QGraphicsRectItem& selection_rect_item;
+  QGraphicsRectItem& selection_rectangle;
 
   QTimer& playhead_timer;
   QElapsedTimer playhead_elapsed_timer;
@@ -123,7 +118,7 @@ void draw_time_axis(PianoRollNotesScene& notes_scene, double axis_y,
 void drag_playhead_to(PianoRollNotesScene& notes_scene,
                       const QPoint& viewport_pos);
 
-void show_selection_rect(PianoRollNotesScene& notes_scene, double start_x,
-                         double end_x);
+void show_selection_rectangle(PianoRollNotesScene& notes_scene, double start_x,
+                              double end_x);
 
-void hide_selection_rect(PianoRollNotesScene& notes_scene);
+void hide_selection_rectangle(PianoRollNotesScene& notes_scene);

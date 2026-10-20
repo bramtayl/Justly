@@ -6,60 +6,45 @@
 #include <QtWidgets/QGraphicsView>
 
 PianoRollNotesScene::PianoRollNotesScene(QWidget& parent_widget)
-    : QGraphicsScene(&parent_widget),
-      view(*(new QGraphicsView(this, &parent_widget))),
-      playhead_item(*(new QGraphicsLineItem)),
-      selection_rect_item(*(new QGraphicsRectItem)),
+    : SceneWithView(parent_widget),
+      playhead(*(new QGraphicsLineItem)),
+      selection_rectangle(*(new QGraphicsRectItem)),
       playhead_timer(*(new QTimer(&parent_widget))) {
-  static const auto PIANO_ROLL_SELECTION_RECT_PEN_WIDTH = 1.0;
-  static const auto PIANO_ROLL_SELECTION_RECT_FILL_ALPHA = 60;
-  // behind the note bars and axis (default z 0), not in front of them, so
-  // it reads as a background wash rather than a mask over the notes, since
-  // the box stays visible for as long as the selection does rather than
-  // only during a drag
-  static const auto PIANO_ROLL_SELECTION_RECT_Z_VALUE = -1.0;
+  static const auto SELECTION_OUTLINE_WIDTH = 1.0;
+  static const auto SELECTION_RECTANGLE_OPACITY = 60;
+  // background behind note bars
+  static const auto SELECTION_Z = -1.0;
 
-  // keeps the scene point under the cursor fixed on screen while
-  // ctrl+wheel zooms the time axis (see zoom_in_piano_roll()/
-  // zoom_out_piano_roll()), rather than always zooming around the view's
-  // top-left corner
+  // zoom centered on mouse
   view.setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
-  // each QGraphicsView draws its own sunken frame by default, which shows
-  // up as a gray seam between this view and the axis view even with the
-  // layout's spacing at 0 -- dropping the frame removes that seam
   view.setFrameShape(QFrame::NoFrame);
-  // QGraphicsView's default alignment (Qt::AlignCenter) centers the
-  // view.setSceneRect() bounds (set in rebuild_piano_roll_scene(),
-  // starting at PIANO_ROLL_AXIS_X) within the viewport whenever that
-  // content is narrower than the viewport itself -- e.g. a song with only
-  // one short note. That padding isn't clipped, so it reveals whatever
-  // the shared scene actually has to the left of PIANO_ROLL_AXIS_X: the
-  // pitch axis' own ticks/labels, duplicating axis_scene's. Pinning
-  // to the top-left keeps any leftover space on the right/bottom instead,
-  // where the scene has nothing to leak through.
+  // left side of the view is the y axis
+  // y axis and notes scene need to have the same vertical alignment
   view.setAlignment(Qt::AlignLeft | Qt::AlignTop);
 
-  // cosmetic pens keep their stroke width in device pixels regardless of
-  // the view's horizontal zoom transform (see set_notes_view_time_zoom),
-  // rather than stretching along with it
   auto playhead_pen = QPen(Qt::red);
+  // dont change width after zoom
   playhead_pen.setCosmetic(true);
-  playhead_item.setPen(playhead_pen);
-  playhead_item.setZValue(1);
-  playhead_item.hide();
-  addItem(&playhead_item);
+  playhead.setPen(playhead_pen);
+  playhead.setZValue(1);
+  // hidden until item is selected
+  playhead.hide();
+  addItem(&playhead);
 
-  static const auto selection_rect_color = QColor(60, 140, 255);
-  auto selection_rect_pen =
-      QPen(selection_rect_color, PIANO_ROLL_SELECTION_RECT_PEN_WIDTH);
-  selection_rect_pen.setCosmetic(true);
-  selection_rect_item.setPen(selection_rect_pen);
-  selection_rect_item.setBrush(QBrush(QColor(
-      selection_rect_color.red(), selection_rect_color.green(),
-      selection_rect_color.blue(), PIANO_ROLL_SELECTION_RECT_FILL_ALPHA)));
-  selection_rect_item.setZValue(PIANO_ROLL_SELECTION_RECT_Z_VALUE);
-  selection_rect_item.hide();
-  addItem(&selection_rect_item);
+  const auto selection_rectangle_color = palette().color(QPalette::Highlight);
+  auto selection_rectangle_pen =
+  QPen(selection_rectangle_color, SELECTION_OUTLINE_WIDTH);
+  // dont change width after zoom
+  selection_rectangle_pen.setCosmetic(true);
+  selection_rectangle.setPen(selection_rectangle_pen);
+  // same as the outline
+  auto selection_rectangle_fill_color = selection_rectangle_color;
+  selection_rectangle_fill_color.setAlpha(SELECTION_RECTANGLE_OPACITY);
+  selection_rectangle.setBrush(selection_rectangle_fill_color);
+  selection_rectangle.setZValue(SELECTION_Z);
+  // hidden until item is selected
+  selection_rectangle.hide();
+  addItem(&selection_rectangle);
 }
 
 auto to_scene_x(const PianoRollNotesScene& notes_scene, const double time_ms)
@@ -89,10 +74,7 @@ void redraw_time_axis_ticks(PianoRollNotesScene& notes_scene) {
   auto& scene = notes_scene;
   auto& time_axis_items = notes_scene.time_axis_items;
 
-  for (auto* const item_pointer : time_axis_items) {
-    scene.removeItem(item_pointer);
-    delete item_pointer;  // NOLINT(cppcoreguidelines-owning-memory)
-  }
+  qDeleteAll(time_axis_items);
   time_axis_items.clear();
 
   // picks a "nice" (1/2/5 * 10^n) tick interval, in ms, close to the raw
@@ -114,11 +96,9 @@ void redraw_time_axis_ticks(PianoRollNotesScene& notes_scene) {
   // cosmetic so the tick stroke width stays in device pixels rather than
   // stretching with the view's horizontal zoom transform (see
   // set_notes_view_time_zoom), matching the playhead/selection-box pens
-  static const auto tick_pen = []() -> QPen {
-    auto pen = QPen();
-    pen.setCosmetic(true);
-    return pen;
-  }();
+  const auto text_color = scene.palette().color(QPalette::WindowText);
+  auto tick_pen = QPen(text_color);
+  tick_pen.setCosmetic(true);
   const auto nice_multiplier_iterator = std::ranges::find_if(
       nice_step_multipliers, [fraction](const double multiplier) -> auto {
         return fraction <= multiplier;
@@ -158,6 +138,7 @@ void redraw_time_axis_ticks(PianoRollNotesScene& notes_scene) {
     // set_notes_view_time_zoom()), stretching or squeezing its glyphs
     // horizontally instead of just moving the ticks further apart
     label.setFlag(QGraphicsItem::ItemIgnoresTransformations);
+    label.setBrush(text_color);
     // centering would push the "0ms"/"0s" label partway into negative x --
     // the pitch axis' column, which this view can no longer scroll into (see
     // the view.setSceneRect() call in rebuild_piano_roll_scene()) --
@@ -205,7 +186,8 @@ void draw_time_axis(PianoRollNotesScene& notes_scene, const double axis_y,
   notes_scene.time_axis_max_time_ms = max_time_ms;
   notes_scene.time_axis_y = axis_y;
   notes_scene.addLine(PIANO_ROLL_AXIS_X, axis_y,
-                      max_time_ms * PIANO_ROLL_PIXELS_PER_MS, axis_y);
+                      max_time_ms * PIANO_ROLL_PIXELS_PER_MS, axis_y,
+                      notes_scene.palette().color(QPalette::WindowText));
   redraw_time_axis_ticks(notes_scene);
 }
 
@@ -214,24 +196,24 @@ void drag_playhead_to(PianoRollNotesScene& notes_scene,
   const auto playhead_x =
       std::max(0.0, notes_scene.view.mapToScene(viewport_pos).x());
   const auto& scene_rect = notes_scene.sceneRect();
-  auto& playhead_item = notes_scene.playhead_item;
-  playhead_item.setLine(playhead_x, scene_rect.top(), playhead_x,
-                        scene_rect.bottom());
-  playhead_item.show();
+  auto& playhead = notes_scene.playhead;
+  playhead.setLine(playhead_x, scene_rect.top(), playhead_x,
+                   scene_rect.bottom());
+  playhead.show();
 }
 
-void show_selection_rect(PianoRollNotesScene& notes_scene, const double start_x,
-                         const double end_x) {
+void show_selection_rectangle(PianoRollNotesScene& notes_scene,
+                              const double start_x, const double end_x) {
   Q_ASSERT(start_x <= end_x);
   const auto& scene_rect = notes_scene.sceneRect();
-  auto& selection_rect_item = notes_scene.selection_rect_item;
-  selection_rect_item.setRect(start_x, scene_rect.top(), end_x - start_x,
+  auto& selection_rectangle = notes_scene.selection_rectangle;
+  selection_rectangle.setRect(start_x, scene_rect.top(), end_x - start_x,
                               scene_rect.height());
-  selection_rect_item.show();
+  selection_rectangle.show();
 }
 
-void hide_selection_rect(PianoRollNotesScene& notes_scene) {
-  notes_scene.selection_rect_item.hide();
+void hide_selection_rectangle(PianoRollNotesScene& notes_scene) {
+  notes_scene.selection_rectangle.hide();
 }
 
 void position_playhead(PianoRollNotesScene& notes_scene, const double time_ms,
@@ -244,8 +226,8 @@ void position_playhead(PianoRollNotesScene& notes_scene, const double time_ms,
 
   const auto playhead_x = to_scene_x(notes_scene, time_ms);
   const auto& scene_rect = notes_scene.sceneRect();
-  notes_scene.playhead_item.setLine(playhead_x, scene_rect.top(), playhead_x,
-                                    scene_rect.bottom());
+  notes_scene.playhead.setLine(playhead_x, scene_rect.top(), playhead_x,
+                               scene_rect.bottom());
   if (!follow_view) {
     return;
   }

@@ -44,6 +44,7 @@ void draw_legend_row(QGraphicsScene& legend_scene, const QString& name,
                        PIANO_ROLL_LEGEND_SWATCH_SIZE, QPen(Qt::NoPen),
                        QBrush(get_voice_color(global_voice_index)));
   auto& label = get_reference(legend_scene.addSimpleText(name));
+  label.setBrush(legend_scene.palette().color(QPalette::WindowText));
   label.setPos(
       PIANO_ROLL_LEGEND_SWATCH_SIZE + PIANO_ROLL_AXIS_LABEL_GAP,
       row_y - ((label.boundingRect().height() - PIANO_ROLL_LEGEND_SWATCH_SIZE) /
@@ -184,8 +185,7 @@ void select_chord_at_playhead(PianoRollWidget& widget, const double time_ms) {
 // pitched note's bar while the table shows unpitched notes has no row to
 // select); in notes mode the piano roll only draws that chord's notes, so
 // the bar is always from the table's own chord.
-void select_note_at_bar(SwitchTable& switch_table,
-                        const NoteEvent& event) {
+void select_note_at_bar(SwitchTable& switch_table, const NoteEvent& event) {
   const auto current_row_type = switch_table.delegate.current_row_type;
   const auto is_pitched = event.is_pitched;
   if (current_row_type != (is_pitched ? RowType::pitched_note_type
@@ -228,7 +228,7 @@ void set_manual_scrolling_enabled(PianoRollWidget& widget, const bool enabled) {
 // since rebuilding replaces every QGraphicsRectItem (and thus wipes any
 // highlight pen set on the old ones)
 void apply_selection_highlight(PianoRollWidget& widget) {
-  static const auto PIANO_ROLL_HIGHLIGHT_PEN_WIDTH = 1.5;
+  static const auto PIANO_ROLL_HIGHLIGHT_PEN_WIDTH = 2.0;
 
   const auto& song = widget.window_body.song;
   auto& piano_roll_scene = widget.piano_roll_scene;
@@ -274,7 +274,9 @@ void apply_selection_highlight(PianoRollWidget& widget) {
       // transform (see set_notes_view_time_zoom) -- otherwise at high zoom
       // the selected note's right edge is oversized enough to look like a
       // stray, unlabeled extra tick past the note's true end time
-      auto highlight_pen = QPen(Qt::black, PIANO_ROLL_HIGHLIGHT_PEN_WIDTH);
+      auto highlight_pen =
+          QPen(piano_roll_scene.palette().color(QPalette::WindowText),
+               PIANO_ROLL_HIGHLIGHT_PEN_WIDTH);
       highlight_pen.setCosmetic(true);
       note_item.setPen(highlight_pen);
       highlighted_bounds =
@@ -289,9 +291,9 @@ void apply_selection_highlight(PianoRollWidget& widget) {
 
   if (!has_selection) {
     if (!piano_roll_scene.playhead_active) {
-      piano_roll_scene.playhead_item.hide();
+      piano_roll_scene.playhead.hide();
     }
-    hide_selection_rect(piano_roll_scene);
+    hide_selection_rectangle(piano_roll_scene);
     return;
   }
 
@@ -303,9 +305,9 @@ void apply_selection_highlight(PianoRollWidget& widget) {
   // so it stays visible after the mouse is released, tracks table-driven
   // selection changes too, and disappears only once the selection itself
   // is cleared or moves to a voice table
-  show_selection_rect(piano_roll_scene,
-                      to_scene_x(piano_roll_scene, range_start_ms),
-                      to_scene_x(piano_roll_scene, range_end_ms));
+  show_selection_rectangle(piano_roll_scene,
+                           to_scene_x(piano_roll_scene, range_start_ms),
+                           to_scene_x(piano_roll_scene, range_end_ms));
 
   // playback already owns the cursor line while it's running, and so does
   // an in-progress manual drag (which set it more precisely than a chord's
@@ -316,7 +318,7 @@ void apply_selection_highlight(PianoRollWidget& widget) {
   if (!piano_roll_scene.playhead_active &&
       !piano_roll_scene.playhead_dragging &&
       !widget.selecting_chord_from_playhead) {
-    piano_roll_scene.playhead_item.show();
+    piano_roll_scene.playhead.show();
     position_playhead(piano_roll_scene, range_start_ms, false);
   }
   if (!highlighted_bounds.isNull()) {
@@ -333,10 +335,9 @@ auto get_shown_events(const Song& song, const int notes_mode_chord_number)
     -> QList<NoteEvent> {
   auto events = get_note_events(song);
   if (notes_mode_chord_number != -1) {
-    events.removeIf(
-        [notes_mode_chord_number](const NoteEvent& event) -> bool {
-          return event.chord_number != notes_mode_chord_number;
-        });
+    events.removeIf([notes_mode_chord_number](const NoteEvent& event) -> bool {
+      return event.chord_number != notes_mode_chord_number;
+    });
   }
   return events;
 }
@@ -345,8 +346,7 @@ auto get_shown_events(const Song& song, const int notes_mode_chord_number)
 // rather than giving every unpitched voice its own fixed lane -- voice
 // identity is carried by bar color (+ the legend) instead. Parallel to
 // events, with -1 for pitched events
-auto get_unpitched_lanes(const QList<NoteEvent>& events)
-    -> QList<int> {
+auto get_unpitched_lanes(const QList<NoteEvent>& events) -> QList<int> {
   QList<int> lanes;
   QList<double> lane_end_times;
   for (const auto& event : events) {
@@ -412,14 +412,16 @@ auto draw_pitch_axis(PianoRollColumnScene& axis_scene,
   // bars, so the two views' vertical scrollbars (kept in lockstep by
   // PianoRollWidget's constructor) line the ticks up with their notes despite
   // living in separate scenes
+  const auto text_color = axis_scene.palette().color(QPalette::WindowText);
   for (auto midi_value = first_octave; midi_value <= last_octave;
        midi_value = midi_value + HALFSTEPS_PER_OCTAVE) {
     const auto tick_y = -midi_value * PIANO_ROLL_PIXELS_PER_SEMITONE;
     axis_scene.addLine(PIANO_ROLL_AXIS_X - PIANO_ROLL_AXIS_TICK_LENGTH, tick_y,
-                       PIANO_ROLL_AXIS_X, tick_y);
+                       PIANO_ROLL_AXIS_X, tick_y, text_color);
 
     auto& label =
         get_reference(axis_scene.addSimpleText(get_note_name(midi_value)));
+    label.setBrush(text_color);
     const auto& label_rect = label.boundingRect();
     label.setPos(PIANO_ROLL_AXIS_X - PIANO_ROLL_AXIS_TICK_LENGTH -
                      PIANO_ROLL_AXIS_LABEL_GAP - label_rect.width(),
@@ -431,7 +433,7 @@ auto draw_pitch_axis(PianoRollColumnScene& axis_scene,
 
 void draw_note_bars(PianoRollNotesScene& notes_scene,
                     const int number_of_pitched_voices, const double axis_y) {
-  static const auto PIANO_ROLL_NOTE_BAR_THICKNESS = 3.0;
+  static const auto PIANO_ROLL_NOTE_BAR_THICKNESS = 4.0;
   static const auto PIANO_ROLL_MIN_BAR_WIDTH = 1.0;
   static const auto PIANO_ROLL_UNPITCHED_LANE_GAP = 30.0;
 
@@ -481,18 +483,18 @@ void draw_note_bars(PianoRollNotesScene& notes_scene,
 void rebuild_notes_scene(PianoRollWidget& widget) {
   const auto& song = widget.window_body.song;
   auto& notes_scene = widget.piano_roll_scene;
-  auto& playhead_item = notes_scene.playhead_item;
-  auto& selection_rect_item = notes_scene.selection_rect_item;
+  auto& playhead = notes_scene.playhead;
+  auto& selection_rectangle = notes_scene.selection_rectangle;
 
   // the playhead and selection box outlive every rebuild, so take them out
   // before clear() would delete them
-  notes_scene.removeItem(&playhead_item);
-  const auto saved_line = playhead_item.line();
-  const auto was_visible = playhead_item.isVisible();
+  notes_scene.removeItem(&playhead);
+  const auto saved_line = playhead.line();
+  const auto was_visible = playhead.isVisible();
 
-  notes_scene.removeItem(&selection_rect_item);
-  const auto saved_selection_rect = selection_rect_item.rect();
-  const auto selection_rect_was_visible = selection_rect_item.isVisible();
+  notes_scene.removeItem(&selection_rectangle);
+  const auto saved_selection_rectangle = selection_rectangle.rect();
+  const auto selection_rectangle_was_visible = selection_rectangle.isVisible();
 
   notes_scene.clear();
   notes_scene.note_items.clear();
@@ -542,13 +544,13 @@ void rebuild_notes_scene(PianoRollWidget& widget) {
       -PIANO_ROLL_SCENE_MARGIN, -PIANO_ROLL_SCENE_MARGIN,
       PIANO_ROLL_SCENE_MARGIN, PIANO_ROLL_SCENE_MARGIN));
 
-  notes_scene.addItem(&playhead_item);
-  playhead_item.setLine(saved_line);
-  playhead_item.setVisible(was_visible);
+  notes_scene.addItem(&playhead);
+  playhead.setLine(saved_line);
+  playhead.setVisible(was_visible);
 
-  notes_scene.addItem(&selection_rect_item);
-  selection_rect_item.setRect(saved_selection_rect);
-  selection_rect_item.setVisible(selection_rect_was_visible);
+  notes_scene.addItem(&selection_rectangle);
+  selection_rectangle.setRect(saved_selection_rectangle);
+  selection_rectangle.setVisible(selection_rectangle_was_visible);
 }
 
 // lists every voice (pitched first, then unpitched) as a colored swatch +
@@ -728,7 +730,7 @@ void start_piano_roll_playhead(PianoRollWidget& widget,
   piano_roll_scene.playhead_end_ms = end_ms;
   piano_roll_scene.playhead_elapsed_timer.restart();
   piano_roll_scene.playhead_active = true;
-  piano_roll_scene.playhead_item.show();
+  piano_roll_scene.playhead.show();
 
   // decides which transition position_playhead() should run, based on
   // where the playhead is starting relative to the view's current

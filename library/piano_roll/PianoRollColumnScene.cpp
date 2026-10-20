@@ -3,9 +3,8 @@
 #include <QtWidgets/QGraphicsView>
 
 PianoRollColumnScene::PianoRollColumnScene(QWidget& parent_widget)
-    : QGraphicsScene(&parent_widget),
-      view(*(new QGraphicsView(this, &parent_widget))) {
-  // a fixed-width column never scrolls horizontally
+    : SceneWithView(parent_widget) {
   view.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+  // not interactive
   view.setFocusPolicy(Qt::NoFocus);
 }
