@@ -3,6 +3,7 @@
 #include <QtCore/QItemSelectionModel>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QUndoStack>
+#include <QtWidgets/QMenu>
 
 auto to_int(const double value) -> int {
   return static_cast<int>(std::round(value));
@@ -21,6 +22,14 @@ void maybe_push(QUndoStack& undo_stack, QUndoCommand* const undo_command) {
   if (undo_command != nullptr) {
     undo_stack.push(undo_command);
   }
+}
+
+void add_menu_action(QMenu& menu, QAction& action,
+                     const QKeySequence::StandardKey key_sequence,
+                     const bool enabled) {
+  action.setShortcuts(key_sequence);
+  action.setEnabled(enabled);
+  menu.addAction(&action);
 }
 
 auto get_number_of_rows(const QItemSelectionRange& range) -> int {

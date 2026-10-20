@@ -6,7 +6,6 @@
 
 template <RowInterface SubRow>
 struct UndoRowsModel : public RowsModel<SubRow> {
-  // for warnings about rejected edits
   QWidget& parent;
   QUndoStack& undo_stack;
 
@@ -25,8 +24,7 @@ struct UndoRowsModel : public RowsModel<SubRow> {
     if (index.data(Qt::EditRole) == new_value) {
       return false;
     }
-    // the editor allows octaves that the ratio's factors of 2 push out of
-    // range once Interval moves them into the octave
+    // after normalization, valid intervals can become invalid
     if (new_value.metaType() == QMetaType::fromType<Interval>() &&
         !check_interval(parent, variant_to<Interval>(new_value))) {
       return false;

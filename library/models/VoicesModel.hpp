@@ -7,8 +7,6 @@
 #include "rows/UnpitchedNote.hpp"
 #include "rows/UnpitchedVoice.hpp"
 
-// SubNote is the kind of note that names these voices, so renaming a voice
-// can rename its notes too
 template <VoiceInterface SubVoice, NoteInterface SubNote>
 struct VoicesModel : public UndoRowsModel<SubVoice> {
   explicit VoicesModel(QWidget& parent_input, QUndoStack& undo_stack,

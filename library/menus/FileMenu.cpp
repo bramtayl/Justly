@@ -1,7 +1,7 @@
 #include "menus/FileMenu.hpp"
 
+#include "common/helpers.hpp"
 #include "io/song_file.hpp"
-#include "menus/menu_action.hpp"
 #include "sound/playback.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/WindowBody.hpp"

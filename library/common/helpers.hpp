@@ -1,10 +1,13 @@
 #pragma once
 
 #include <QtCore/QDir>
+#include <QtGui/QKeySequence>
 
+class QAction;
 class QClipboard;
 class QAbstractItemModel;
 class QItemSelectionRange;
+class QMenu;
 class QUndoCommand;
 class QUndoStack;
 
@@ -40,6 +43,11 @@ template <typename Thing>
 void clear_and_clean(QUndoStack& undo_stack);
 
 void maybe_push(QUndoStack& undo_stack, QUndoCommand* undo_command);
+
+void add_menu_action(
+    QMenu& menu, QAction& action,
+    QKeySequence::StandardKey key_sequence = QKeySequence::UnknownKey,
+    bool enabled = true);
 
 [[nodiscard]] auto get_number_of_rows(const QItemSelectionRange& range) -> int;
 

@@ -90,8 +90,6 @@ struct RowsModel : public RowsModelBase {
     return {};
   }
 
-  // what a new row, or a deleted cell, starts as; notes override this so
-  // they always name an existing voice
   [[nodiscard]] virtual auto make_empty_row() const -> SubRow {
     return SubRow();
   }
@@ -102,7 +100,6 @@ struct RowsModel : public RowsModelBase {
     return true;
   }
 
-  // replaces the selection with range, e.g. the cells an edit just changed
   void select_only(const QItemSelectionRange& range) const {
     get_reference(selection_model_pointer)
         .select(QItemSelection(range.topLeft(), range.bottomRight()),
@@ -142,7 +139,6 @@ struct RowsModel : public RowsModelBase {
     select_only(range);
   }
 
-  // swaps in every row at once, e.g. when loading a file
   void replace_all_rows(QList<SubRow> new_rows) {
     beginResetModel();
     get_rows() = std::move(new_rows);
@@ -164,9 +160,7 @@ struct RowsModel : public RowsModelBase {
 
   void remove_rows(const int first_row_number, int number_of_rows) {
     auto& rows = get_rows();
-    // removing rows strictly inside a selected range makes Qt split it in two
-    // and emit selectionChanged from beginRemoveRows, so clear the selection
-    // first, keeping it either empty or a single range
+    // deselect because deleting rows inside a selection could split the selection
     get_reference(selection_model_pointer).clearSelection();
     beginRemoveRows(QModelIndex(), first_row_number,
                     first_row_number + number_of_rows - 1);

@@ -1,6 +1,6 @@
 #include "menus/ViewMenu.hpp"
 
-#include "menus/menu_action.hpp"
+#include "common/helpers.hpp"
 
 ViewMenu::ViewMenu()
     : QMenu(ViewMenu::tr("&View")),

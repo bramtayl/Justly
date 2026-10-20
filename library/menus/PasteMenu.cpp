@@ -1,6 +1,6 @@
 #include "menus/PasteMenu.hpp"
 
-#include "menus/menu_action.hpp"
+#include "common/helpers.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
 
@@ -16,6 +16,11 @@ auto get_mime_description(const QString& mime_type) -> QString {
   };
   // a type from another program is shown as is
   return descriptions.value(mime_type, mime_type);
+}
+
+auto includes_column(const int left_column, const int right_column,
+                     const int column_number) -> bool {
+  return left_column <= column_number && column_number <= right_column;
 }
 
 namespace {

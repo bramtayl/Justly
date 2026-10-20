@@ -1,6 +1,6 @@
 #include "menus/InsertMenu.hpp"
 
-#include "menus/menu_action.hpp"
+#include "common/helpers.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"

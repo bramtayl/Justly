@@ -1,15 +1,13 @@
 #include "menus/PlayMenu.hpp"
 
-#include "menus/menu_action.hpp"
+#include "common/helpers.hpp"
+#include "rows/Chord.hpp"
 #include "sound/playback.hpp"
 #include "widgets/SwitchColumn.hpp"
-#include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
 
-// skips ahead to chord_number's key, velocity, and tempo, while staying at
-// the current time, so playback starts right away
 void skip_to_chord(const Song& song, PlayState& play_state,
                    const int chord_number) {
   const auto current_time = play_state.current_time;
@@ -29,8 +27,6 @@ template <NoteInterface SubNote>
                            : selection.number_of_rows);
 }
 
-// plays the selected rows, or with to_end, everything from the start of the
-// selection through the end of the song
 void play_selection(WindowBody& window_body, const bool to_end) {
   const auto& song = window_body.song;
   auto& player = window_body.player;
@@ -74,10 +70,7 @@ void play_selection(WindowBody& window_body, const bool to_end) {
     }
     case RowType::pitched_voice_type:
     case RowType::unpitched_voice_type:
-      // play_to_end_action is disabled for voice rows; see
-      // replace_table.cpp's update_actions
       Q_ASSERT(!to_end);
-      // play_voices has already warned about anything it couldn't play
       static_cast<void>(row_type == RowType::pitched_voice_type
                             ? play_voices(player, song.pitched_voices,
                                           first_row_number, number_of_rows)
