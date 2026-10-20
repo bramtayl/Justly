@@ -1,6 +1,8 @@
 #pragma once
 
 #include <QtCore/QElapsedTimer>
+#include <optional>
+#include <utility>
 
 #include "common/helpers.hpp"
 #include "piano_roll/PlayheadTransition.hpp"
@@ -11,21 +13,27 @@ static const auto PIANO_ROLL_PIXELS_PER_MS = 0.1;
 static const auto PIANO_ROLL_DEFAULT_AXIS_Y = 0.0;
 static const auto PIANO_ROLL_MIN_TIME_ZOOM = 0.25;
 static const auto PIANO_ROLL_MAX_TIME_ZOOM = 8.0;
-// shared with the pitch axis, which PianoRollWidget draws in its own scene
+// where both axes meet: the pitch axis gutter's right edge lines up with it
+// when the view is scrolled all the way left
 static const auto PIANO_ROLL_AXIS_X = 0.0;
 static const auto PIANO_ROLL_AXIS_TICK_LENGTH = 5.0;
 static const auto PIANO_ROLL_AXIS_LABEL_GAP = 4.0;
 
-// for note bars
+// for note bars. The axes' ticks/labels, the playhead, and the selection box
+// aren't items -- they're painted over/under the items (see drawForeground()
+// and drawBackground()), so they never need to survive a clear(), never
+// inflate itemsBoundingRect(), and the axes can be drawn in device pixels,
+// unaffected by the view's time zoom
 struct PianoRollNotesScene : public SceneWithView {
-  QGraphicsLineItem& playhead;
-  // the shaded box drawn behind the notes over the current selection's
-  // timeline extent -- purely visual feedback for whatever the switch
-  // table's own selection already is (see
-  // apply_selection_highlight()), so it never itself drives
-  // selection and stays visible for as long as that selection does,
-  // including after a drag's mouse release
-  QGraphicsRectItem& selection_rectangle;
+  // the playhead line's x, or nullopt while it's hidden
+  std::optional<double> playhead_x;
+  // the start and end x of the shaded box drawn behind the notes over the
+  // current selection's timeline extent, or nullopt while there's no
+  // selection -- purely visual feedback for whatever the switch table's own
+  // selection already is (see apply_selection_highlight()), so it never
+  // itself drives selection and stays visible for as long as that selection
+  // does, including after a drag's mouse release
+  std::optional<std::pair<double, double>> selection_x_bounds;
 
   QTimer& playhead_timer;
   QElapsedTimer playhead_elapsed_timer;
@@ -44,15 +52,13 @@ struct PianoRollNotesScene : public SceneWithView {
   // aren't part of a drag) don't also move the cursor
   bool playhead_dragging = false;
 
-  // scales only this view's x axis (time), never its y axis (pitch) -- so
-  // the pitch axis stays visually fixed (and stays in lockstep with
-  // the axis_scene, which is never zoomed) while the time axis
-  // expands/contracts
+  // scales only this view's x axis (time), never its y axis (pitch), so
+  // the time axis expands/contracts while the pitch axis stays fixed
   double time_zoom_factor = 1.0;
 
-  // the inputs redraw_time_axis_ticks() needs to redraw just the time
-  // axis' ticks and labels whenever the zoom changes, without re-running
-  // the full rebuild_piano_roll_scene()
+  // where drawForeground() paints the time axis' ticks and labels; their
+  // spacing comes from time_zoom_factor at paint time, so a zoom change
+  // only needs a repaint
   double time_axis_max_time_ms = 0.0;
   double time_axis_y = PIANO_ROLL_DEFAULT_AXIS_Y;
   // the absolute song time (ms) that maps to this view's x == PIANO_ROLL_AXIS_X
@@ -62,10 +68,12 @@ struct PianoRollNotesScene : public SceneWithView {
   // instead of dragging along every silent millisecond since the song
   // began; see to_scene_x() below
   double time_axis_baseline_ms = 0.0;
-  // the tick lines + labels currently on screen, so redraw_time_axis_ticks()
-  // can remove exactly those before drawing a fresh set at the new spacing,
-  // leaving the rest of the scene (notes, pitch axis, playhead) untouched
-  QList<QGraphicsItem*> time_axis_items;
+
+  // the pitch axis' ticks, as scene y and label, painted by drawForeground()
+  // in a gutter pinned to the viewport's left edge
+  QList<std::pair<double, QString>> pitch_axis_ticks;
+  // the gutter's width, in device pixels
+  double pitch_axis_width = 0.0;
 
   // rebuilt every rebuild_piano_roll_scene() call; each drawn note
   // rect stores its index into this list (via QGraphicsItem::setData) so a
@@ -84,6 +92,9 @@ struct PianoRollNotesScene : public SceneWithView {
   ~PianoRollNotesScene() override = default;
 
   NO_MOVE_COPY(PianoRollNotesScene)
+
+  void drawBackground(QPainter* painter_pointer, const QRectF& rect) override;
+  void drawForeground(QPainter* painter_pointer, const QRectF& rect) override;
 };
 
 // converts an absolute song time (ms) to this scene's x coordinate --
@@ -92,11 +103,15 @@ struct PianoRollNotesScene : public SceneWithView {
 [[nodiscard]] auto to_scene_x(const PianoRollNotesScene& notes_scene,
                               double time_ms) -> double;
 
+// sets the view's scene rect to the scene's, extended left far enough that
+// the pitch axis gutter (a fixed device-pixel width, so a zoom-dependent
+// scene width) covers only empty space when scrolled all the way left
+void fit_notes_view_to_scene(PianoRollNotesScene& notes_scene);
+
 // sets notes_scene's horizontal scale directly (rather than accumulating
 // via QGraphicsView::scale()) so repeated zoom_in()/zoom_out() calls can't
 // drift and clamping is just one std::clamp on the absolute factor; the
-// vertical scale is always left at 1, so the pitch axis (and
-// axis_scene, which is never zoomed) stays visually fixed while
+// vertical scale is always left at 1, so the pitch axis stays fixed while
 // only the time axis expands/contracts
 void set_notes_view_time_zoom(PianoRollNotesScene& notes_scene,
                               double new_zoom_factor);
@@ -109,7 +124,10 @@ void set_notes_view_time_zoom(PianoRollNotesScene& notes_scene,
 void position_playhead(PianoRollNotesScene& notes_scene, double time_ms,
                        bool follow_view = true);
 
-// draws the time axis line at axis_y, out to max_time_ms, and its ticks
+void hide_playhead(PianoRollNotesScene& notes_scene);
+
+// draws the time axis line at axis_y, out to max_time_ms; drawForeground()
+// adds its ticks
 void draw_time_axis(PianoRollNotesScene& notes_scene, double axis_y,
                     double max_time_ms);
 

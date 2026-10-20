@@ -3,7 +3,7 @@
 #include "common/helpers.hpp"
 #include "piano_roll/SceneWithView.hpp"
 
-// for the axis on the left and the voice legend on the right
+// for the voice legend on the right
 struct PianoRollColumnScene : public SceneWithView {
   explicit PianoRollColumnScene(QWidget& parent_widget);
 

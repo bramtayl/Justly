@@ -33,12 +33,6 @@ struct PianoRollWidget : public QWidget {
   const WindowBody& window_body;
 
   PianoRollNotesScene& piano_roll_scene;
-  // the pitch axis' ticks/labels, pinned to the left edge; its vertical
-  // scroll is kept in lockstep with piano_roll_scene's, and both scenes place
-  // items using the same y = -midi * PIANO_ROLL_PIXELS_PER_SEMITONE formula,
-  // so the pitch labels stay lined up with their notes no matter how far
-  // either view is scrolled vertically
-  PianoRollColumnScene& axis_scene;
   // the voice legend, pinned to the right edge; left free to scroll
   // vertically on its own so a long voice list stays reachable
   PianoRollColumnScene& legend_scene;

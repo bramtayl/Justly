@@ -2,9 +2,10 @@
 
 #include <QtCore/QEasingCurve>
 #include <QtCore/QTimer>
+#include <QtGui/QFontMetricsF>
 #include <QtGui/QWheelEvent>
 #include <QtWidgets/QBoxLayout>
-#include <QtWidgets/QGraphicsLineItem>
+#include <QtWidgets/QGraphicsRectItem>
 #include <QtWidgets/QGraphicsView>
 #include <QtWidgets/QScrollBar>
 
@@ -81,9 +82,7 @@ auto get_chord_number_at_time(const QList<double>& chord_start_times,
 }
 
 // the index (into piano_roll_scene.events) of the frontmost note bar under
-// viewport_pos -- skipping anything else drawn over the bars, like the
-// playhead line (z=1), so a click right where the playhead already sits
-// still lands on the bar underneath it
+// viewport_pos -- skipping any other item there, like the time axis line
 auto get_event_index_at_viewport_pos(
     const PianoRollNotesScene& piano_roll_scene, const QPoint& viewport_pos)
     -> std::optional<int> {
@@ -219,7 +218,6 @@ void set_manual_scrolling_enabled(PianoRollWidget& widget, const bool enabled) {
   auto& notes_view = widget.piano_roll_scene.view;
   get_reference(notes_view.horizontalScrollBar()).setEnabled(enabled);
   get_reference(notes_view.verticalScrollBar()).setEnabled(enabled);
-  get_reference(widget.axis_scene.view.verticalScrollBar()).setEnabled(enabled);
 }
 
 // reapplies the highlight/cursor implied by widget.selection against the
@@ -291,7 +289,7 @@ void apply_selection_highlight(PianoRollWidget& widget) {
 
   if (!has_selection) {
     if (!piano_roll_scene.playhead_active) {
-      piano_roll_scene.playhead.hide();
+      hide_playhead(piano_roll_scene);
     }
     hide_selection_rectangle(piano_roll_scene);
     return;
@@ -318,7 +316,6 @@ void apply_selection_highlight(PianoRollWidget& widget) {
   if (!piano_roll_scene.playhead_active &&
       !piano_roll_scene.playhead_dragging &&
       !widget.selecting_chord_from_playhead) {
-    piano_roll_scene.playhead.show();
     position_playhead(piano_roll_scene, range_start_ms, false);
   }
   if (!highlighted_bounds.isNull()) {
@@ -369,23 +366,26 @@ auto get_unpitched_lanes(const QList<NoteEvent>& events) -> QList<int> {
   return lanes;
 }
 
-// draws a tick + note-name label at every octave (C) at or above the lowest
-// pitched note present, up through the highest octave that still fits within
-// a fixed margin above the highest note -- ticks beyond either margin would
-// just sit off the visible graph, so they're skipped rather than drawn there.
-// Returns the horizontal axis' y, a fixed few semitones below the lowest
-// note (not snapped to any tick), so the lowest note's bar never reads as
-// glued to the axis line
-auto draw_pitch_axis(PianoRollColumnScene& axis_scene,
-                     const QList<NoteEvent>& events) -> double {
+// sets the pitch axis' ticks to a note-name label at every octave (C) at or
+// above the lowest pitched note present, up through the highest octave that
+// still fits within a fixed margin above the highest note -- ticks beyond
+// either margin would just sit off the visible graph, so they're skipped --
+// and sizes its gutter to fit the widest label. Returns the horizontal axis'
+// y, a fixed few semitones below the lowest note (not snapped to any tick),
+// so the lowest note's bar never reads as glued to the axis line
+auto set_pitch_axis(PianoRollNotesScene& notes_scene) -> double {
   // how far below the lowest note the horizontal axis sits -- enough that
   // the lowest note's bar never reads as glued to (or nearly touching) the
   // axis line, without wasting a full octave of empty space underneath it
   static const auto PIANO_ROLL_AXIS_PITCH_MARGIN_SEMITONES = 3.0;
 
+  auto& ticks = notes_scene.pitch_axis_ticks;
+  ticks.clear();
+  notes_scene.pitch_axis_width = PIANO_ROLL_SCENE_MARGIN;
+
   auto min_midi = std::numeric_limits<double>::max();
   auto max_midi = std::numeric_limits<double>::lowest();
-  for (const auto& event : events) {
+  for (const auto& event : notes_scene.events) {
     if (event.is_pitched) {
       const auto midi_number = frequency_to_midi_number(event.frequency);
       min_midi = std::min(min_midi, midi_number);
@@ -407,26 +407,19 @@ auto draw_pitch_axis(PianoRollColumnScene& axis_scene,
       to_int(std::floor((top_pitch - C_0_MIDI) / HALFSTEPS_PER_OCTAVE)) *
           HALFSTEPS_PER_OCTAVE;
 
-  // drawn into axis_scene (not the notes scene) -- it's the same
-  // y = -midi * PIANO_ROLL_PIXELS_PER_SEMITONE coordinate formula as the note
-  // bars, so the two views' vertical scrollbars (kept in lockstep by
-  // PianoRollWidget's constructor) line the ticks up with their notes despite
-  // living in separate scenes
-  const auto text_color = axis_scene.palette().color(QPalette::WindowText);
+  const auto font_metrics = QFontMetricsF(notes_scene.font());
+  auto max_label_width = 0.0;
   for (auto midi_value = first_octave; midi_value <= last_octave;
        midi_value = midi_value + HALFSTEPS_PER_OCTAVE) {
-    const auto tick_y = -midi_value * PIANO_ROLL_PIXELS_PER_SEMITONE;
-    axis_scene.addLine(PIANO_ROLL_AXIS_X - PIANO_ROLL_AXIS_TICK_LENGTH, tick_y,
-                       PIANO_ROLL_AXIS_X, tick_y, text_color);
-
-    auto& label =
-        get_reference(axis_scene.addSimpleText(get_note_name(midi_value)));
-    label.setBrush(text_color);
-    const auto& label_rect = label.boundingRect();
-    label.setPos(PIANO_ROLL_AXIS_X - PIANO_ROLL_AXIS_TICK_LENGTH -
-                     PIANO_ROLL_AXIS_LABEL_GAP - label_rect.width(),
-                 tick_y - (label_rect.height() / 2));
+    const auto label = get_note_name(midi_value);
+    max_label_width =
+        std::max(max_label_width, font_metrics.horizontalAdvance(label));
+    // the same y formula as the note bars, so each tick lines up with its
+    // notes
+    ticks.emplace_back(-midi_value * PIANO_ROLL_PIXELS_PER_SEMITONE, label);
   }
+  notes_scene.pitch_axis_width += max_label_width + PIANO_ROLL_AXIS_LABEL_GAP +
+                                  PIANO_ROLL_AXIS_TICK_LENGTH;
 
   return -axis_pitch * PIANO_ROLL_PIXELS_PER_SEMITONE;
 }
@@ -483,27 +476,9 @@ void draw_note_bars(PianoRollNotesScene& notes_scene,
 void rebuild_notes_scene(PianoRollWidget& widget) {
   const auto& song = widget.window_body.song;
   auto& notes_scene = widget.piano_roll_scene;
-  auto& playhead = notes_scene.playhead;
-  auto& selection_rectangle = notes_scene.selection_rectangle;
-
-  // the playhead and selection box outlive every rebuild, so take them out
-  // before clear() would delete them
-  notes_scene.removeItem(&playhead);
-  const auto saved_line = playhead.line();
-  const auto was_visible = playhead.isVisible();
-
-  notes_scene.removeItem(&selection_rectangle);
-  const auto saved_selection_rectangle = selection_rectangle.rect();
-  const auto selection_rectangle_was_visible = selection_rectangle.isVisible();
 
   notes_scene.clear();
   notes_scene.note_items.clear();
-  // clear() above already deleted these items -- just drop the now-
-  // dangling pointers so redraw_time_axis_ticks() doesn't try to remove
-  // them again below
-  notes_scene.time_axis_items.clear();
-
-  widget.axis_scene.clear();
 
   const auto notes_mode_chord_number =
       get_parent_chord_number(widget.window_body.switch_column.switch_table);
@@ -530,27 +505,30 @@ void rebuild_notes_scene(PianoRollWidget& widget) {
                                   time_axis_baseline_ms);
   }
 
-  const auto axis_y = draw_pitch_axis(widget.axis_scene, notes_scene.events);
+  const auto axis_y = set_pitch_axis(notes_scene);
   draw_time_axis(notes_scene, axis_y, max_time_ms);
   draw_note_bars(notes_scene, static_cast<int>(song.pitched_voices.size()),
                  axis_y);
 
-  // sized from itemsBoundingRect() before the playhead is added back in --
-  // otherwise its line (spanning the full previous scene height, restored
-  // from saved_line below) would get baked into this pass' bounding box,
-  // permanently inflating the scrollable area with stale blank space that
-  // never shrinks back down even after the real content shrinks
-  notes_scene.setSceneRect(notes_scene.itemsBoundingRect().adjusted(
+  // the axes' labels aren't items, so make room for them by hand: the time
+  // axis' below the axis line, and the pitch axis' half a label above and
+  // below its outermost ticks
+  const auto label_height = QFontMetricsF(notes_scene.font()).height();
+  auto content_rect = notes_scene.itemsBoundingRect().united(
+      QRectF(PIANO_ROLL_AXIS_X, axis_y, 0,
+             PIANO_ROLL_AXIS_TICK_LENGTH + PIANO_ROLL_AXIS_LABEL_GAP +
+                 label_height));
+  const auto& pitch_axis_ticks = notes_scene.pitch_axis_ticks;
+  if (!pitch_axis_ticks.empty()) {
+    // ticks go from the lowest pitch (largest y) up
+    const auto top_y = pitch_axis_ticks.back().first - (label_height / 2);
+    const auto bottom_y = pitch_axis_ticks.front().first + (label_height / 2);
+    content_rect = content_rect.united(
+        QRectF(PIANO_ROLL_AXIS_X, top_y, 0, bottom_y - top_y));
+  }
+  notes_scene.setSceneRect(content_rect.adjusted(
       -PIANO_ROLL_SCENE_MARGIN, -PIANO_ROLL_SCENE_MARGIN,
       PIANO_ROLL_SCENE_MARGIN, PIANO_ROLL_SCENE_MARGIN));
-
-  notes_scene.addItem(&playhead);
-  playhead.setLine(saved_line);
-  playhead.setVisible(was_visible);
-
-  notes_scene.addItem(&selection_rectangle);
-  selection_rectangle.setRect(saved_selection_rectangle);
-  selection_rectangle.setVisible(selection_rectangle_was_visible);
 }
 
 // lists every voice (pitched first, then unpitched) as a colored swatch +
@@ -581,38 +559,10 @@ void draw_legend(PianoRollColumnScene& legend_scene, const Song& song) {
                      (2 * view.frameWidth()));
 }
 
-// sizes the axis and notes views, and the widget itself, to the freshly
-// drawn scenes
+// sizes the notes view, and the widget itself, to the freshly drawn scene
 void fit_views_to_scenes(PianoRollWidget& widget) {
   auto& piano_roll_scene = widget.piano_roll_scene;
-  auto& axis_scene = widget.axis_scene;
-
-  const auto& scene_rect = piano_roll_scene.sceneRect();
-  // the pitch ticks/labels' own scene has no notes to size itself against,
-  // so its bounding rect's left edge is exactly the widest label's left
-  // edge (mirroring the -MARGIN breathing room the notes scene gives
-  // itself); vertically, though, the two views' scrollbars are kept in
-  // lockstep (wired up in the constructor), so their scene rects have to
-  // share one vertical range -- the union of both scenes' own content --
-  // or the two would drift out of alignment whenever a tick/label pokes
-  // slightly above or below the notes scene's own margin
-  const auto axis_left =
-      axis_scene.itemsBoundingRect().left() - PIANO_ROLL_SCENE_MARGIN;
-  const auto axis_column_width = PIANO_ROLL_AXIS_X - axis_left;
-  const auto vertical_rect = scene_rect.united(axis_scene.itemsBoundingRect());
-
-  axis_scene.view.setFixedWidth(static_cast<int>(std::ceil(axis_column_width)) +
-                                (2 * axis_scene.view.frameWidth()));
-  axis_scene.view.setSceneRect(axis_left, vertical_rect.top(),
-                               axis_column_width, vertical_rect.height());
-
-  // without this, scrolling the notes view all the way left would reveal
-  // blank scene space to the left of the axis line (the -MARGIN gutter
-  // baked into scene_rect) rather than clipping flush against it, since
-  // that gutter is meant for axis_scene's column, not this one
-  piano_roll_scene.view.setSceneRect(PIANO_ROLL_AXIS_X, vertical_rect.top(),
-                                     scene_rect.right() - PIANO_ROLL_AXIS_X,
-                                     vertical_rect.height());
+  fit_notes_view_to_scene(piano_roll_scene);
 
   // a short song (few voices, narrow pitch range) doesn't need nearly as
   // much vertical space as PIANO_ROLL_MIN_HEIGHT reserves -- letting the
@@ -632,7 +582,8 @@ void fit_views_to_scenes(PianoRollWidget& widget) {
       row_margins.top() + row_margins.bottom();
   widget.setMaximumHeight(static_cast<int>(
       std::max(static_cast<double>(PIANO_ROLL_MIN_HEIGHT),
-               std::ceil(vertical_rect.height() + chrome_height))));
+               std::ceil(piano_roll_scene.sceneRect().height() +
+                         chrome_height))));
 }
 
 // stops the playback timer driving the playhead, and gives scrolling back
@@ -730,7 +681,6 @@ void start_piano_roll_playhead(PianoRollWidget& widget,
   piano_roll_scene.playhead_end_ms = end_ms;
   piano_roll_scene.playhead_elapsed_timer.restart();
   piano_roll_scene.playhead_active = true;
-  piano_roll_scene.playhead.show();
 
   // decides which transition position_playhead() should run, based on
   // where the playhead is starting relative to the view's current
@@ -781,7 +731,6 @@ void update_playhead_position(PianoRollWidget& widget) {
 PianoRollWidget::PianoRollWidget(const WindowBody& window_body_input)
     : window_body(window_body_input),
       piano_roll_scene(*(new PianoRollNotesScene(*this))),
-      axis_scene(*(new PianoRollColumnScene(*this))),
       legend_scene(*(new PianoRollColumnScene(*this))),
       row_layout(*(new QHBoxLayout(this))) {
   // a bottom dock would otherwise default to a cramped sliver; this keeps
@@ -789,41 +738,9 @@ PianoRollWidget::PianoRollWidget(const WindowBody& window_body_input)
   // (or shorter, down to this floor) via the splitter
   setMinimumHeight(PIANO_ROLL_MIN_HEIGHT);
 
-  auto& axis_view = axis_scene.view;
-  // scrolled only through piano_roll_scene's view (see below)
-  axis_view.setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-  // must match PianoRollNotesScene's alignment (Qt::AlignLeft | AlignTop):
-  // when this scene's content is shorter than the viewport (e.g. a new
-  // song with one note), QGraphicsView falls back to alignment-based
-  // static positioning instead of scrolling, so a mismatched alignment
-  // here would decouple this view's ticks from the notes view's content
-  // even though both scenes place items at the same scene y-coordinate
-  axis_view.setAlignment(Qt::AlignLeft | Qt::AlignTop);
-  // each QGraphicsView draws its own sunken frame by default, which shows
-  // up as a gray seam between this view and the main view even with the
-  // layout's spacing at 0 -- dropping both frames removes that seam while
-  // leaving the two views' contents flush against each other
-  axis_view.setFrameShape(QFrame::NoFrame);
-
   row_layout.setSpacing(0);
-  row_layout.addWidget(&axis_scene.view);
   row_layout.addWidget(&piano_roll_scene.view);
   row_layout.addWidget(&legend_scene.view);
-
-  QObject::connect(
-      piano_roll_scene.view.verticalScrollBar(), &QScrollBar::valueChanged,
-      this, [this](const int value) -> auto {
-        get_reference(axis_scene.view.verticalScrollBar()).setValue(value);
-      });
-  // kept symmetric so that scrolling with the mouse wheel while hovered
-  // over the axis column (still possible despite the hidden scrollbar)
-  // moves the main view along with it, rather than desyncing the two
-  QObject::connect(axis_scene.view.verticalScrollBar(),
-                   &QScrollBar::valueChanged, this,
-                   [this](const int value) -> auto {
-                     get_reference(piano_roll_scene.view.verticalScrollBar())
-                         .setValue(value);
-                   });
 
   QObject::connect(&piano_roll_scene.playhead_timer, &QTimer::timeout, this,
                    [this]() -> auto { update_playhead_position(*this); });
