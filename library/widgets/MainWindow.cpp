@@ -10,6 +10,7 @@
 #include "column_numbers/ChordColumn.hpp"
 #include "io/musicxml_import.hpp"
 #include "io/song_file.hpp"
+#include "menus/InsertMenu.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "rows/PitchedNote.hpp"
@@ -255,8 +256,7 @@ MainWindow::MainWindow()
       [this]() -> auto { stop_piano_roll_playhead(piano_roll_widget); });
 
   // start with one voice of each kind, for new notes to use
-  undo_stack.push(make_insert_command(switch_table.pitched_voices_model, 0));
-  undo_stack.push(make_insert_command(switch_table.unpitched_voices_model, 0));
+  add_default_voices(window_body);
   show_table(song_menu_bar, window_body, RowType::chord_type, -1,
              piano_roll_widget);
   clear_and_clean(undo_stack);

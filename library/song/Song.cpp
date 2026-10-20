@@ -85,3 +85,13 @@ auto get_pitched_status(const double frequency, const PlayState& play_state,
       .arg(frequency_string, note_name, QString::number(abs(cents)),
            velocity_string, tempo_string, start_string, duration_string);
 }
+
+auto get_unpitched_status(const PlayState& play_state, const double velocity,
+                          const double beats_double) -> QString {
+  return Song::tr("Velocity %1; %2 bpm; Start at %3 ms; Duration %4 ms")
+      .arg(to_int(velocity))
+      .arg(to_int(play_state.current_tempo))
+      .arg(to_int(play_state.current_time))
+      .arg(to_int(get_duration_in_milliseconds(play_state.current_tempo,
+                                               beats_double)));
+}

@@ -37,51 +37,32 @@ void play_note(Player& player, int channel_number, const Program& program,
                short midi_number, short velocity, double current_time,
                double end_time);
 
-// plays program from the current time until end_time on a free channel,
-// shared by notes and voice previews once they've checked pitch and velocity;
-// returns false (after warning) if no channel is free
-[[nodiscard]] auto play_pitch(Player& player, const Program& program,
-                              const MidiPitch& pitch, short velocity,
-                              double end_time) -> bool;
-
-[[nodiscard]] inline auto round_velocity(const double velocity) -> short {
-  return static_cast<short>(std::round(velocity));
-}
+// previews voice at midi_number; returns false (after warning) if its velocity
+// is too high or no channel is free
+[[nodiscard]] auto play_voice(Player& player, const Voice& voice,
+                              short midi_number, bool is_pitched) -> bool;
 
 template <VoiceInterface SubVoice>
 [[nodiscard]] auto play_voices(Player& player, const QList<SubVoice>& voices,
                                const int first_voice_number,
                                const int number_of_voices) -> bool {
-  static const auto VOICE_PREVIEW_MILLISECONDS = 1000;
-
-  const auto& play_state = player.play_state;
-  const auto& programs = get_some_programs(SubVoice::is_pitched());
-
   for (auto voice_number = first_voice_number;
        voice_number < first_voice_number + number_of_voices; ++voice_number) {
     const auto& voice = voices.at(voice_number);
-    const auto velocity = round_velocity(
-        play_state.current_velocity * rational_to_double(voice.velocity_ratio));
-    if (velocity > MAX_VELOCITY) {
-      QMessageBox::warning(
-          &player.parent, Player::tr("Velocity error"),
-          (SubVoice::is_pitched()
-               ? Player::tr("Velocity %1 exceeds %2 for pitched voice \"%3\"")
-               : Player::tr(
-                     "Velocity %1 exceeds %2 for unpitched voice \"%3\""))
-              .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
-                   voice.name));
-      return false;
-    }
-    if (!play_pitch(player, get_voice_program(programs, voice),
-                    MidiPitch{.midi_number = voice.get_preview_midi_number()},
-                    velocity,
-                    play_state.current_time + VOICE_PREVIEW_MILLISECONDS)) {
+    if (!play_voice(player, voice, voice.get_preview_midi_number(),
+                    SubVoice::is_pitched())) {
       return false;
     }
   }
   return true;
 }
+
+// plays a note of program at pitch for beats from the current time; returns
+// false (after warning) if velocity is too high or no channel is free
+[[nodiscard]] auto play_one_note(Player& player, const Program& program,
+                                 const MidiPitch& pitch, double velocity,
+                                 double beats, int chord_number,
+                                 int note_number, bool is_pitched) -> bool;
 
 template <NoteInterface SubNote>
 [[nodiscard]] auto play_notes(Player& player, const Song& song,
@@ -107,28 +88,11 @@ template <NoteInterface SubNote>
       return false;
     }
 
-    const auto velocity = round_velocity(
-        get_note_velocity(song, sub_note, play_state.current_velocity));
-    if (velocity > MAX_VELOCITY) {
-      QMessageBox::warning(
-          &player.parent, Player::tr("Velocity error"),
-          (SubNote::is_pitched()
-               ? Player::tr(
-                     "Velocity %1 exceeds %2 for chord %3, pitched note %4")
-               : Player::tr(
-                     "Velocity %1 exceeds %2 for chord %3, unpitched note %4"))
-              .arg(QString::number(velocity), QString::number(MAX_VELOCITY),
-                   QString::number(chord_number + 1),
-                   QString::number(note_number + 1)));
-      return false;
-    }
-
-    if (!play_pitch(player, get_note_program(song, sub_note), *maybe_pitch,
-                    velocity,
-                    play_state.current_time +
-                        get_duration_in_milliseconds(
-                            play_state.current_tempo,
-                            rational_to_double(sub_note.beats)))) {
+    if (!play_one_note(
+            player, get_note_program(song, sub_note), *maybe_pitch,
+            get_note_velocity(song, sub_note, play_state.current_velocity),
+            rational_to_double(sub_note.beats), chord_number, note_number,
+            SubNote::is_pitched())) {
       return false;
     }
   }

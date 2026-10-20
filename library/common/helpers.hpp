@@ -6,6 +6,7 @@
 class QAction;
 class QClipboard;
 class QAbstractItemModel;
+class QItemSelectionModel;
 class QItemSelectionRange;
 class QMenu;
 class QUndoCommand;
@@ -54,6 +55,10 @@ void add_menu_action(
 [[nodiscard]] auto make_range(QAbstractItemModel& model, int first_row_number,
                               int number_of_rows, int left_column,
                               int right_column) -> QItemSelectionRange;
+
+// replaces selection_model's selection with range
+void select_only(QItemSelectionModel& selection_model,
+                 const QItemSelectionRange& range);
 
 template <typename Item>
 [[nodiscard]] auto copy_items(const QList<Item>& items,

@@ -17,6 +17,7 @@
 #include "io/song_file.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/WindowBody.hpp"
 
 static const auto BIG_VELOCITY = 126;
 static const auto PERCUSSION_ROWS = 16;

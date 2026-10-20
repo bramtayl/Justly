@@ -1,5 +1,7 @@
 
 
+#include <QtCore/QMimeData>
+
 #include "Tester.hpp"
 
 void Tester::test_voice_error_data() {

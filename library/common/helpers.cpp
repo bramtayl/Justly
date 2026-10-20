@@ -44,6 +44,13 @@ auto make_range(QAbstractItemModel& model, const int first_row_number,
           model.index(first_row_number + number_of_rows - 1, right_column)};
 }
 
+void select_only(QItemSelectionModel& selection_model,
+                 const QItemSelectionRange& range) {
+  selection_model.select(
+      QItemSelection(range.topLeft(), range.bottomRight()),
+      QItemSelectionModel::Select | QItemSelectionModel::Clear);
+}
+
 auto get_share_folder() -> QDir {
   QDir folder(QCoreApplication::applicationDirPath());
   folder.cdUp();

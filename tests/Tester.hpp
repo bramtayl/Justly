@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QStandardPaths>
+#include <QtGui/QClipboard>
 
 #include "test_helpers.hpp"
 

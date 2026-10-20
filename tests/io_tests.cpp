@@ -2,6 +2,7 @@
 
 #include "Tester.hpp"
 #include "io/FileOpener.hpp"
+#include "io/XMLDocument.hpp"
 
 // regression test: FluidDriver's move-assignment must free
 // any audio driver it already owns before taking on a new one, and must be a

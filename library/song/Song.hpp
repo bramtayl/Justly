@@ -90,3 +90,9 @@ template <NoteInterface SubNote>
                                       const PlayState& play_state,
                                       double velocity, double beats_double)
     -> QString;
+
+// the status tip for unpitched notes, e.g. "Velocity 64; 100 bpm; Start at 0
+// ms; Duration 600 ms"
+[[nodiscard]] auto get_unpitched_status(const PlayState& play_state,
+                                        double velocity, double beats_double)
+    -> QString;

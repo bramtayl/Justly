@@ -1,9 +1,54 @@
 #include "menus/InsertMenu.hpp"
 
+#include "actions/InsertRemoveRows.hpp"
 #include "common/helpers.hpp"
+#include "models/NotesModel.hpp"
+#include "models/VoicesModel.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
+
+namespace {
+
+template <RowInterface SubRow>
+[[nodiscard]] auto make_insert_row(RowsModel<SubRow>& rows_model,
+                                   const int row_number, SubRow new_row)
+    -> QUndoCommand* {
+  return new InsertRemoveRows(  // NOLINT(cppcoreguidelines-owning-memory)
+      rows_model, row_number, QList<SubRow>({std::move(new_row)}), 0,
+      SubRow::get_number_of_columns() - 1, false);
+}
+
+// inserts a new row; overloaded below for notes and voices, which need more
+// than make_empty_row
+template <RowInterface SubRow>
+[[nodiscard]] auto make_insert_command(RowsModel<SubRow>& rows_model,
+                                       const int row_number) -> QUndoCommand* {
+  return make_insert_row(rows_model, row_number, rows_model.make_empty_row());
+}
+
+template <NoteInterface SubNote>
+[[nodiscard]] auto make_insert_command(NotesModel<SubNote>& notes_model,
+                                       const int row_number) -> QUndoCommand* {
+  auto sub_note = notes_model.make_empty_row();
+  sub_note.beats =
+      notes_model.song.chords.at(notes_model.parent_chord_number).beats;
+  return make_insert_row(notes_model, row_number, std::move(sub_note));
+}
+
+template <VoiceInterface SubVoice, NoteInterface SubNote>
+[[nodiscard]] auto make_insert_command(
+    VoicesModel<SubVoice, SubNote>& voices_model, const int row_number)
+    -> QUndoCommand* {
+  const auto& voices = voices_model.get_rows();
+  SubVoice sub_voice;
+  // skip names already taken, e.g. by a voice loaded from a file
+  sub_voice.name =
+      get_unused_name(voices, get_default_voice_name(SubVoice::is_pitched()));
+  return make_insert_row(voices_model, row_number, std::move(sub_voice));
+}
+
+}  // namespace
 
 void add_insert_row(WindowBody& window_body, const int row_number) {
   window_body.undo_stack.push(
@@ -11,6 +56,13 @@ void add_insert_row(WindowBody& window_body, const int row_number) {
                         [row_number](auto& rows_model) -> QUndoCommand* {
                           return make_insert_command(rows_model, row_number);
                         }));
+}
+
+void add_default_voices(WindowBody& window_body) {
+  auto& undo_stack = window_body.undo_stack;
+  auto& switch_table = window_body.switch_column.switch_table;
+  undo_stack.push(make_insert_command(switch_table.pitched_voices_model, 0));
+  undo_stack.push(make_insert_command(switch_table.unpitched_voices_model, 0));
 }
 
 InsertMenu::InsertMenu(WindowBody& window_body)

@@ -1,11 +1,61 @@
 #include "menus/EditMenu.hpp"
 
+#include <QtCore/QMimeData>
+#include <QtGui/QClipboard>
+
+#include "actions/InsertRemoveRows.hpp"
+#include "actions/RemoveVoiceRows.hpp"
 #include "actions/SetCells.hpp"
 #include "common/helpers.hpp"
+#include "io/XMLDocument.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/WindowBody.hpp"
 
 namespace {
+
+template <RowInterface SubRow>
+[[nodiscard]] auto make_remove_command(RowsModel<SubRow>& rows_model,
+                                       const int first_row_number,
+                                       const int number_of_rows)
+    -> QUndoCommand* {
+  return new InsertRemoveRows(  // NOLINT(cppcoreguidelines-owning-memory)
+      rows_model, first_row_number,
+      copy_items(rows_model.get_rows(), first_row_number, number_of_rows), 0,
+      SubRow::get_number_of_columns() - 1, true);
+}
+
+// removing voices also reassigns their notes
+template <VoiceInterface SubVoice, NoteInterface SubNote>
+[[nodiscard]] auto make_remove_command(
+    VoicesModel<SubVoice, SubNote>& voices_model, const int first_row_number,
+    const int number_of_rows) -> QUndoCommand* {
+  return new RemoveVoiceRows<  // NOLINT(cppcoreguidelines-owning-memory)
+      SubVoice, SubNote>(voices_model, first_row_number, number_of_rows);
+}
+
+// starts a clipboard document for range's columns, returning the node for
+// their rows
+[[nodiscard]] auto make_clipboard_rows(XMLDocument& document,
+                                       const QItemSelectionRange& range)
+    -> xmlNode& {
+  auto& root_node = make_root(document, "clipboard");
+  set_xml_int(root_node, "left_column", range.left());
+  set_xml_int(root_node, "right_column", range.right());
+  return get_new_child(root_node, "rows");
+}
+
+template <RowInterface SubRow>
+void copy_from_model(QMimeData& mime_data, const RowsModel<SubRow>& rows_model,
+                     const QItemSelectionRange& range) {
+  XMLDocument document;
+  rows_to_xml(
+      make_clipboard_rows(document, range),
+      copy_items(rows_model.get_rows(), range.top(), get_number_of_rows(range)),
+      range.left(), range.right());
+
+  mime_data.setData(get_cells_mime<SubRow>(), document_to_byte_array(document));
+}
 
 void add_delete_cells(WindowBody& window_body) {
   auto& undo_stack = window_body.undo_stack;

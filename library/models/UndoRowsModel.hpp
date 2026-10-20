@@ -1,8 +1,15 @@
 #pragma once
 
 #include "actions/SetCells.hpp"
-#include "cell_types/Interval.hpp"
 #include "models/RowsModel.hpp"
+
+class QWidget;
+
+// false if role isn't Qt::EditRole, new_value is already the cell's value, or
+// new_value is an invalid interval (after warning)
+[[nodiscard]] auto is_new_valid_value(QWidget& parent, const QModelIndex& index,
+                                      const QVariant& new_value, int role)
+    -> bool;
 
 template <RowInterface SubRow>
 struct UndoRowsModel : public RowsModel<SubRow> {
@@ -18,15 +25,7 @@ struct UndoRowsModel : public RowsModel<SubRow> {
   [[nodiscard]] auto setData(const QModelIndex& index,
                              const QVariant& new_value, const int role)
       -> bool override {
-    if (role != Qt::EditRole) {
-      return false;
-    };
-    if (index.data(Qt::EditRole) == new_value) {
-      return false;
-    }
-    // after normalization, valid intervals can become invalid
-    if (new_value.metaType() == QMetaType::fromType<Interval>() &&
-        !check_interval(parent, variant_to<Interval>(new_value))) {
+    if (!is_new_valid_value(parent, index, new_value, role)) {
       return false;
     }
     if (!this->check_cell(index.column(), new_value)) {

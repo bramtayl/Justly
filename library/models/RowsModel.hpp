@@ -100,19 +100,14 @@ struct RowsModel : public RowsModelBase {
     return true;
   }
 
-  void select_only(const QItemSelectionRange& range) const {
-    get_reference(selection_model_pointer)
-        .select(QItemSelection(range.topLeft(), range.bottomRight()),
-                QItemSelectionModel::Select | QItemSelectionModel::Clear);
-  }
-
   void set_cell(const int row_number, const int column_number,
                 const QVariant& new_value) {
     const auto set_index = index(row_number, column_number);
 
     get_rows()[row_number].set_data(column_number, new_value);
     dataChanged(set_index, set_index);
-    select_only(QItemSelectionRange(set_index));
+    select_only(get_reference(selection_model_pointer),
+                QItemSelectionRange(set_index));
   }
 
   void set_cells(const QItemSelectionRange& range,
@@ -136,7 +131,7 @@ struct RowsModel : public RowsModelBase {
       }
     }
     dataChanged(range.topLeft(), range.bottomRight());
-    select_only(range);
+    select_only(get_reference(selection_model_pointer), range);
   }
 
   void replace_all_rows(QList<SubRow> new_rows) {
@@ -154,7 +149,8 @@ struct RowsModel : public RowsModelBase {
     std::copy(new_rows.cbegin(), new_rows.cend(),
               std::inserter(rows, rows.begin() + first_row_number));
     endInsertRows();
-    select_only(make_range(*this, first_row_number, number_of_rows, left_column,
+    select_only(get_reference(selection_model_pointer),
+                make_range(*this, first_row_number, number_of_rows, left_column,
                            right_column));
   }
 

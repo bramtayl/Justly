@@ -1,3 +1,5 @@
+#include <QtCore/QMimeData>
+
 #include "Tester.hpp"
 
 void Tester::test_insert_after_data() { add_tables(); }

@@ -3,6 +3,7 @@
 #include <QtCore/QElapsedTimer>
 #include <QtWidgets/QGraphicsScene>
 
+#include "common/helpers.hpp"
 #include "piano_roll/PianoRollNoteEvent.hpp"
 #include "piano_roll/PlayheadTransition.hpp"
 
