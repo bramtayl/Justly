@@ -1,5 +1,5 @@
 #include "Tester.hpp"
-#include "piano_roll/PianoRollNotesScene.hpp"
+#include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 
 void Tester::test_play_data() {

@@ -1,14 +1,14 @@
 target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
-    "PianoRollColumnScene.hpp"
-    "PianoRollNotesScene.hpp"
+    "VoicesLegend.hpp"
+    "NotesScene.hpp"
     "PianoRollWidget.hpp"
     "PlayheadTransition.hpp"
     "SceneWithView.hpp"
 )
 
 target_sources(JustlyLibrary PRIVATE
-    "PianoRollColumnScene.cpp"
-    "PianoRollNotesScene.cpp"
+    "VoicesLegend.cpp"
+    "NotesScene.cpp"
     "PianoRollWidget.cpp"
     "SceneWithView.cpp"
 )

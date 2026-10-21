@@ -1,8 +1,8 @@
-#include "piano_roll/PianoRollColumnScene.hpp"
+#include "piano_roll/VoicesLegend.hpp"
 
 #include <QtWidgets/QGraphicsView>
 
-PianoRollColumnScene::PianoRollColumnScene(QWidget& parent_widget)
+VoicesLegend::VoicesLegend(QWidget& parent_widget)
     : SceneWithView(parent_widget) {
   view.setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
   // not interactive

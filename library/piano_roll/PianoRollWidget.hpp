@@ -4,8 +4,8 @@
 
 #include "models/TableSelection.hpp"
 
-struct PianoRollColumnScene;
-struct PianoRollNotesScene;
+struct VoicesLegend;
+struct NotesScene;
 class QBoxLayout;
 struct Song;
 struct WindowBody;
@@ -32,10 +32,10 @@ struct PianoRollWidget : public QWidget {
  public:
   const WindowBody& window_body;
 
-  PianoRollNotesScene& piano_roll_scene;
+  NotesScene& piano_roll_scene;
   // the voice legend, pinned to the right edge; left free to scroll
   // vertically on its own so a long voice list stays reachable
-  PianoRollColumnScene& legend_scene;
+  VoicesLegend& legend_scene;
 
   QBoxLayout& row_layout;
 
