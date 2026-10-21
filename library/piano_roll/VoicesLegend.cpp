@@ -52,18 +52,20 @@ VoicesLegend::VoicesLegend(QWidget& parent_widget)
 }
 
 auto get_voice_color(const int global_voice_index) -> QColor {
-  // fixed categorical order (never cycled) -- a voice beyond the 8th falls
-  // back to a shared "other" color rather than reusing an earlier hue
+  // fixed categorical order (never cycled) -- a voice beyond the last falls
+  // back to a shared "other" color rather than reusing an earlier hue. Each
+  // is a different hue family, so no two are easily confused
   static const QList<QColor> voice_colors{
-      QColor("#2a78d6"), QColor("#eb6834"), QColor("#1baf7a"),
-      QColor("#eda100"), QColor("#e87ba4"), QColor("#008300"),
-      QColor("#4a3aa7"), QColor("#e34948"),
+      QColor("royalblue"),     QColor("darkorange"), QColor("forestgreen"),
+      QColor("crimson"),       QColor("darkviolet"), QColor("sienna"),
+      QColor("hotpink"),       QColor("darkturquoise"), QColor("gold"),
+      QColor("black"),         QColor("limegreen"),
   };
   Q_ASSERT(global_voice_index >= 0);
   if (global_voice_index < voice_colors.size()) {
     return voice_colors.at(global_voice_index);
   }
-  static const auto other_voice_color = QColor("#898781");
+  static const auto other_voice_color = QColor("gray");
   return other_voice_color;
 }
 

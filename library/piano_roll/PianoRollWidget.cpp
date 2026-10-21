@@ -257,22 +257,10 @@ void apply_selection_highlight(PianoRollWidget& widget) {
     if (!piano_roll_scene.playhead_active) {
       hide_playhead(piano_roll_scene);
     }
-    hide_selection_rectangle(piano_roll_scene);
     return;
   }
 
-  const auto [range_start_ms, range_end_ms] =
-      get_selection_time_bounds(song, selection);
-
-  // a shaded box over the selected range's own timeline extent -- driven
-  // straight off the committed selection (rather than raw drag position),
-  // so it stays visible after the mouse is released, tracks table-driven
-  // selection changes too, and disappears only once the selection itself
-  // is cleared or moves to a voice table
-  show_selection_rectangle(
-      piano_roll_scene,
-      milliseconds_to_x_scene_units(piano_roll_scene, range_start_ms),
-      milliseconds_to_x_scene_units(piano_roll_scene, range_end_ms));
+  const auto range_start_ms = get_selection_time_bounds(song, selection).first;
 
   // playback already owns the cursor line while it's running, and so does
   // an in-progress manual drag (which set it more precisely than a chord's
@@ -749,6 +737,7 @@ auto PianoRollWidget::eventFilter(QObject* watched_pointer,
       const auto maybe_event_index =
           get_event_index_at_viewport_pos(piano_roll_scene, mouse_event.pos());
       move_playhead_without_scroll(piano_roll_scene, mouse_event.pos());
+      drag_start_x_scene_units = *piano_roll_scene.playhead_x_scene_units;
       select_chord_range_at_playhead(*this, drag_start_chord_number,
                                      drag_start_chord_number);
       // while in note mode, clicking directly on a note bar also selects
@@ -772,6 +761,13 @@ auto PianoRollWidget::eventFilter(QObject* watched_pointer,
       const auto current_chord_number =
           get_chord_number_at_viewport_pos(piano_roll_scene, mouse_event.pos());
       move_playhead_without_scroll(piano_roll_scene, mouse_event.pos());
+      // covers just the span dragged over so far, in either direction
+      const auto current_x_scene_units =
+          *piano_roll_scene.playhead_x_scene_units;
+      show_selection_rectangle(
+          piano_roll_scene,
+          std::min(drag_start_x_scene_units, current_x_scene_units),
+          std::max(drag_start_x_scene_units, current_x_scene_units));
       select_chord_range_at_playhead(*this, drag_start_chord_number,
                                      current_chord_number);
       return true;
@@ -782,6 +778,7 @@ auto PianoRollWidget::eventFilter(QObject* watched_pointer,
       }
       piano_roll_scene.playhead_dragging = false;
       drag_start_chord_number = -1;
+      hide_selection_rectangle(piano_roll_scene);
       return true;
     default:
       break;

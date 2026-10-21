@@ -62,6 +62,9 @@ struct PianoRollWidget : public QWidget {
   // re-targeting a single chord to the latest position and losing everything
   // dragged over in between
   int drag_start_chord_number = -1;
+  // where the current playhead drag started, so the selection rectangle can
+  // cover from there to wherever the drag is now
+  double drag_start_x_scene_units = 0.0;
 
   explicit PianoRollWidget(const WindowBody& window_body_input);
 
