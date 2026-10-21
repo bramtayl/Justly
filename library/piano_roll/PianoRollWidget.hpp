@@ -64,7 +64,7 @@ struct PianoRollWidget : public QWidget {
   int drag_start_chord_number = -1;
   // where the current playhead drag started, so the selection rectangle can
   // cover from there to wherever the drag is now
-  double drag_start_x_scene_units = 0.0;
+  double drag_start_milliseconds = 0.0;
 
   explicit PianoRollWidget(const WindowBody& window_body_input);
 
@@ -94,8 +94,9 @@ void zoom_in_piano_roll(PianoRollWidget& widget);
 
 void zoom_out_piano_roll(PianoRollWidget& widget);
 
-void start_piano_roll_playhead(PianoRollWidget& widget, double baseline_ms,
-                               double end_ms);
+void start_piano_roll_playhead(PianoRollWidget& widget,
+                               double baseline_milliseconds,
+                               double end_milliseconds);
 
 void stop_piano_roll_playhead(PianoRollWidget& widget);
 

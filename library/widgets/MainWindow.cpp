@@ -223,9 +223,9 @@ MainWindow::MainWindow()
           stop_piano_roll_playhead(piano_roll_widget);
           return;
         }
-        const auto [baseline_ms, end_ms] =
+        const auto [baseline_milliseconds, end_milliseconds] =
             get_selection_time_bounds(window_body.song, selection);
-        start_piano_roll_playhead(piano_roll_widget, baseline_ms, end_ms);
+        start_piano_roll_playhead(piano_roll_widget, baseline_milliseconds, end_milliseconds);
       });
   QObject::connect(
       &play_menu.play_to_end_action, &QAction::triggered, this,
@@ -239,17 +239,17 @@ MainWindow::MainWindow()
             selection.row_type == RowType::chord_type
                 ? selection.first_row_number
                 : selection.chord_number;
-        const auto baseline_ms =
+        const auto baseline_milliseconds =
             get_selection_time_bounds(song, selection).first;
         // "play to end" always continues through every remaining chord in
         // full, regardless of note-row selection, so the end bound must
         // span the whole remaining song rather than just the selected notes
-        const auto end_ms =
+        const auto end_milliseconds =
             get_chords_time_bounds(
                 song, first_chord_number,
                 static_cast<int>(song.chords.size()) - first_chord_number)
                 .second;
-        start_piano_roll_playhead(piano_roll_widget, baseline_ms, end_ms);
+        start_piano_roll_playhead(piano_roll_widget, baseline_milliseconds, end_milliseconds);
       });
   QObject::connect(
       &play_menu.stop_playing_action, &QAction::triggered, this,

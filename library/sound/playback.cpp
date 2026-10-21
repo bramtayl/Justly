@@ -147,8 +147,8 @@ void warn_frequency(QWidget& parent, const QString& message,
           &get_voice_program(get_some_programs(is_pitched), voice),
       .pitch = *maybe_pitch,
       .velocity = velocity,
-      .start_time = event.start_time_ms,
-      .end_time = event.start_time_ms + event.duration_ms};
+      .start_time = event.start_time_milliseconds,
+      .end_time = event.start_time_milliseconds + event.duration_milliseconds};
 }
 
 }  // namespace

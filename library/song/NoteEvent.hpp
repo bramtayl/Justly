@@ -8,8 +8,8 @@
 // one note as it plays, e.g. to draw in the piano roll, or to check before
 // sending anything to the sequencer
 struct NoteEvent {
-  double start_time_ms = 0;
-  double duration_ms = 0;
+  double start_time_milliseconds = 0;
+  double duration_milliseconds = 0;
   double frequency = 0;  // only meaningful when is_pitched
   int voice_number = 0;
   double velocity = 0;
@@ -31,8 +31,8 @@ void append_note_events(QList<NoteEvent>& events, const Song& song,
     const auto& sub_note = sub_notes.at(note_number);
 
     NoteEvent event;
-    event.start_time_ms = play_state.current_time;
-    event.duration_ms = get_duration_in_milliseconds(
+    event.start_time_milliseconds = play_state.current_time;
+    event.duration_milliseconds = get_duration_in_milliseconds(
         play_state.current_tempo, rational_to_double(sub_note.beats));
     event.velocity =
         get_note_velocity(song, sub_note, play_state.current_velocity);
