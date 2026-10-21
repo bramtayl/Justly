@@ -8,49 +8,16 @@
 #include <QtWidgets/QGraphicsView>
 #include <QtWidgets/QScrollBar>
 
-#include "piano_roll/VoicesLegend.hpp"
 #include "piano_roll/NotesScene.hpp"
+#include "piano_roll/VoicesLegend.hpp"
 #include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
 const auto PIANO_ROLL_SCENE_MARGIN = 10.0;
-const auto PIANO_ROLL_MIN_HEIGHT = 300;
 const auto PIANO_ROLL_PIXELS_PER_SEMITONE = 6;
 const auto PIANO_ROLL_LANE_HEIGHT = 20;
-
-auto get_voice_color(const int global_voice_index) -> QColor {
-  // fixed categorical order (never cycled) -- a voice beyond the 8th falls
-  // back to a shared "other" color rather than reusing an earlier hue
-  static const QList<QColor> voice_colors{
-      QColor("#2a78d6"), QColor("#eb6834"), QColor("#1baf7a"),
-      QColor("#eda100"), QColor("#e87ba4"), QColor("#008300"),
-      QColor("#4a3aa7"), QColor("#e34948"),
-  };
-  Q_ASSERT(global_voice_index >= 0);
-  if (global_voice_index < voice_colors.size()) {
-    return voice_colors.at(global_voice_index);
-  }
-  static const auto other_voice_color = QColor("#898781");
-  return other_voice_color;
-}
-
-void draw_legend_row(QGraphicsScene& legend_scene, const QString& name,
-                     const int global_voice_index, const double row_y) {
-  static const auto PIANO_ROLL_LEGEND_SWATCH_SIZE = 10.0;
-  static const auto SWATCH_TO_TEXT_GAP_PIXELS = 4.0;
-
-  legend_scene.addRect(0, row_y, PIANO_ROLL_LEGEND_SWATCH_SIZE,
-                       PIANO_ROLL_LEGEND_SWATCH_SIZE, QPen(Qt::NoPen),
-                       QBrush(get_voice_color(global_voice_index)));
-  auto& label = get_reference(legend_scene.addSimpleText(name));
-  label.setBrush(legend_scene.palette().color(QPalette::WindowText));
-  // vertically centered on the swatch
-  const auto swatch_center_y = row_y + (PIANO_ROLL_LEGEND_SWATCH_SIZE / 2);
-  label.setPos(PIANO_ROLL_LEGEND_SWATCH_SIZE + SWATCH_TO_TEXT_GAP_PIXELS,
-               swatch_center_y - (label.boundingRect().height() / 2));
-}
 
 // the latest end time of notes [first_note_number, first_note_number +
 // number_of_notes) of a chord starting at play_state's current time; a note
@@ -81,10 +48,10 @@ auto get_chord_number_at_time(const QList<double>& chord_start_times,
   return static_cast<int>(first_later_iterator - chord_start_times.begin()) - 1;
 }
 
-// the index (into piano_roll_scene.events) of the frontmost note bar under
+// the index (into piano_roll_scene.note_events) of the frontmost note bar under
 // viewport_pos -- skipping any other item there, like the time axis line
-auto get_event_index_at_viewport_pos(
-    const NotesScene& piano_roll_scene, const QPoint& viewport_pos)
+auto get_event_index_at_viewport_pos(const NotesScene& piano_roll_scene,
+                                     const QPoint& viewport_pos)
     -> std::optional<int> {
   const auto& view = piano_roll_scene.view;
   for (auto* const item_pointer : piano_roll_scene.items(
@@ -98,13 +65,12 @@ auto get_event_index_at_viewport_pos(
   return std::nullopt;
 }
 
-auto get_chord_number_at_viewport_pos(
-    const NotesScene& piano_roll_scene, const QPoint& viewport_pos)
-    -> int {
+auto get_chord_number_at_viewport_pos(const NotesScene& piano_roll_scene,
+                                      const QPoint& viewport_pos) -> int {
   const auto maybe_event_index =
       get_event_index_at_viewport_pos(piano_roll_scene, viewport_pos);
   if (maybe_event_index.has_value()) {
-    return piano_roll_scene.events.at(*maybe_event_index).chord_number;
+    return piano_roll_scene.note_events.at(*maybe_event_index).chord_number;
   }
   const auto scene_pos = piano_roll_scene.view.mapToScene(viewport_pos);
   return get_chord_number_at_time(
@@ -221,7 +187,7 @@ void set_manual_scrolling_enabled(PianoRollWidget& widget, const bool enabled) {
 }
 
 // reapplies the highlight/cursor implied by widget.selection against the
-// notes scene's current note_items -- called both from
+// notes scene's current note_bars -- called both from
 // set_piano_roll_selection() and from the end of rebuild_piano_roll_scene(),
 // since rebuilding replaces every QGraphicsRectItem (and thus wipes any
 // highlight pen set on the old ones)
@@ -231,7 +197,7 @@ void apply_selection_highlight(PianoRollWidget& widget) {
   const auto& song = widget.window_body.song;
   auto& piano_roll_scene = widget.piano_roll_scene;
   const auto& selection = widget.selection;
-  const auto& events = piano_roll_scene.events;
+  const auto& note_events = piano_roll_scene.note_events;
 
   const auto row_type = selection.row_type;
   const auto first_row_number = selection.first_row_number;
@@ -258,15 +224,15 @@ void apply_selection_highlight(PianoRollWidget& widget) {
            in_selected_rows(event.note_number);
   };
 
-  // styles each note bar's pen (note_items is parallel to events), leaving
+  // styles each note bar's pen (note_bars is parallel to note_events), leaving
   // highlighted_bounds as the union of the highlighted bars' scene bounds (a
   // null rect if none are highlighted) so it can be scrolled into view below
   QRectF highlighted_bounds;
-  auto& note_items = piano_roll_scene.note_items;
-  Q_ASSERT(note_items.size() == events.size());
-  for (auto event_index = 0; event_index < note_items.size(); ++event_index) {
-    auto& note_item = get_reference(note_items.at(event_index));
-    if (is_selected(events.at(event_index))) {
+  auto& note_bars = piano_roll_scene.note_bars;
+  Q_ASSERT(note_bars.size() == note_events.size());
+  for (auto event_index = 0; event_index < note_bars.size(); ++event_index) {
+    auto& note_bar = get_reference(note_bars.at(event_index));
+    if (is_selected(note_events.at(event_index))) {
       // cosmetic so the highlight stroke stays a constant device-pixel
       // width instead of stretching with the notes view's horizontal zoom
       // transform (see set_pixels_per_x_scene_unit) -- otherwise at high zoom
@@ -276,11 +242,11 @@ void apply_selection_highlight(PianoRollWidget& widget) {
           QPen(piano_roll_scene.palette().color(QPalette::WindowText),
                PIANO_ROLL_HIGHLIGHT_PEN_WIDTH);
       highlight_pen.setCosmetic(true);
-      note_item.setPen(highlight_pen);
+      note_bar.setPen(highlight_pen);
       highlighted_bounds =
-          highlighted_bounds.united(note_item.sceneBoundingRect());
+          highlighted_bounds.united(note_bar.sceneBoundingRect());
     } else {
-      note_item.setPen(QPen(Qt::NoPen));
+      note_bar.setPen(QPen(Qt::NoPen));
     }
   }
 
@@ -380,13 +346,13 @@ auto set_pitch_axis(NotesScene& notes_scene) -> double {
   // axis line, without wasting a full octave of empty space underneath it
   static const auto PIANO_ROLL_AXIS_PITCH_MARGIN_SEMITONES = 3.0;
 
-  auto& ticks = notes_scene.pitch_axis_ticks;
+  auto& ticks = notes_scene.pitch_axis_y_scene_unit_labels;
   ticks.clear();
   notes_scene.origin_x_pixels = PIANO_ROLL_SCENE_MARGIN;
 
   auto min_midi = std::numeric_limits<double>::max();
   auto max_midi = std::numeric_limits<double>::lowest();
-  for (const auto& event : notes_scene.events) {
+  for (const auto& event : notes_scene.note_events) {
     if (event.is_pitched) {
       const auto midi_number = frequency_to_midi_number(event.frequency);
       min_midi = std::min(min_midi, midi_number);
@@ -431,14 +397,14 @@ void draw_note_bars(NotesScene& notes_scene, const int number_of_pitched_voices,
   static const auto PIANO_ROLL_MIN_BAR_WIDTH = 1.0;
   static const auto PIANO_ROLL_UNPITCHED_LANE_GAP = 30.0;
 
-  const auto& events = notes_scene.events;
-  const auto unpitched_lanes = get_unpitched_lanes(events);
+  const auto& note_events = notes_scene.note_events;
+  const auto unpitched_lanes = get_unpitched_lanes(note_events);
   const auto unpitched_lane_top =
       origin_y_scene_units + PIANO_ROLL_UNPITCHED_LANE_GAP;
 
-  auto& note_items = notes_scene.note_items;
-  for (auto event_index = 0; event_index < events.size(); ++event_index) {
-    const auto& event = events.at(event_index);
+  auto& note_bars = notes_scene.note_bars;
+  for (auto event_index = 0; event_index < note_events.size(); ++event_index) {
+    const auto& event = note_events.at(event_index);
     const auto bar_x =
         milliseconds_to_x_scene_units(notes_scene, event.start_time_ms);
     const auto width =
@@ -465,13 +431,13 @@ void draw_note_bars(NotesScene& notes_scene, const int number_of_pitched_voices,
     const auto global_voice_index =
         is_pitched ? event.voice_number
                    : number_of_pitched_voices + event.voice_number;
-    auto& note_item = get_reference(notes_scene.addRect(
+    auto& note_bar = get_reference(notes_scene.addRect(
         bar_x, bar_y, width, PIANO_ROLL_NOTE_BAR_THICKNESS, QPen(Qt::NoPen),
         QBrush(get_voice_color(global_voice_index))));
     // lets the double-click event filter trace a clicked rect back to the
     // NoteEvent (and thus chord/note) it represents
-    note_item.setData(0, event_index);
-    note_items.push_back(&note_item);
+    note_bar.setData(0, event_index);
+    note_bars.push_back(&note_bar);
   }
 }
 
@@ -482,11 +448,11 @@ void rebuild_notes_scene(PianoRollWidget& widget) {
   auto& notes_scene = widget.piano_roll_scene;
 
   notes_scene.clear();
-  notes_scene.note_items.clear();
+  notes_scene.note_bars.clear();
 
   const auto notes_mode_chord_number =
       get_parent_chord_number(widget.window_body.switch_column.switch_table);
-  notes_scene.events = get_shown_events(song, notes_mode_chord_number);
+  notes_scene.note_events = get_shown_events(song, notes_mode_chord_number);
   notes_scene.chord_start_times = get_chord_start_times(song);
 
   // in notes mode the axis should only span the window during which this
@@ -503,7 +469,7 @@ void rebuild_notes_scene(PianoRollWidget& widget) {
   notes_scene.milliseconds_at_scene_x_0 = milliseconds_at_scene_x_0;
 
   auto max_time_milliseconds = 0.0;
-  for (const auto& event : notes_scene.events) {
+  for (const auto& event : notes_scene.note_events) {
     max_time_milliseconds = std::max(
         max_time_milliseconds,
         event.start_time_ms + event.duration_ms - milliseconds_at_scene_x_0);
@@ -521,72 +487,46 @@ void rebuild_notes_scene(PianoRollWidget& widget) {
   auto content_rect = notes_scene.itemsBoundingRect().united(
       QRectF(0, origin_y_scene_units, 0,
              TICK_LENGTH_PIXELS + TICK_TO_TEXT_GAP_PIXELS + label_height));
-  const auto& pitch_axis_ticks = notes_scene.pitch_axis_ticks;
-  if (!pitch_axis_ticks.empty()) {
+  const auto& pitch_axis_y_scene_unit_labels =
+      notes_scene.pitch_axis_y_scene_unit_labels;
+  if (!pitch_axis_y_scene_unit_labels.empty()) {
     // ticks go from the lowest pitch (largest y) up
-    const auto top_y = pitch_axis_ticks.back().first - (label_height / 2);
-    const auto bottom_y = pitch_axis_ticks.front().first + (label_height / 2);
-    content_rect = content_rect.united(
-        QRectF(0, top_y, 0, bottom_y - top_y));
+    const auto top_y =
+        pitch_axis_y_scene_unit_labels.back().first - (label_height / 2);
+    const auto bottom_y =
+        pitch_axis_y_scene_unit_labels.front().first + (label_height / 2);
+    content_rect = content_rect.united(QRectF(0, top_y, 0, bottom_y - top_y));
   }
-  notes_scene.setSceneRect(content_rect.adjusted(
-      -PIANO_ROLL_SCENE_MARGIN, -PIANO_ROLL_SCENE_MARGIN,
-      PIANO_ROLL_SCENE_MARGIN, PIANO_ROLL_SCENE_MARGIN));
+  notes_scene.setSceneRect(
+      content_rect.adjusted(-PIANO_ROLL_SCENE_MARGIN, -PIANO_ROLL_SCENE_MARGIN,
+                            PIANO_ROLL_SCENE_MARGIN, PIANO_ROLL_SCENE_MARGIN));
 }
 
-// lists every voice (pitched first, then unpitched) as a colored swatch +
-// name, in the same order used to assign global_voice_index for coloring,
-// then sizes legend_scene to exactly fit its content (plus a margin), so
-// the fixed-width column stays as narrow as the longest voice name rather
-// than an arbitrary guessed width
-void draw_legend(VoicesLegend& legend_scene, const Song& song) {
-  static const auto PIANO_ROLL_LEGEND_GAP = 10.0;
-
-  auto& view = legend_scene.view;
-
-  legend_scene.clear();
-  const auto voice_names =
-      get_names(song.pitched_voices) + get_names(song.unpitched_voices);
-  for (auto global_voice_index = 0; global_voice_index < voice_names.size();
-       ++global_voice_index) {
-    draw_legend_row(legend_scene, voice_names.at(global_voice_index),
-                    global_voice_index,
-                    global_voice_index * PIANO_ROLL_LANE_HEIGHT);
-  }
-
-  const auto legend_bounds = legend_scene.itemsBoundingRect().adjusted(
-      -PIANO_ROLL_LEGEND_GAP, -PIANO_ROLL_LEGEND_GAP, PIANO_ROLL_LEGEND_GAP,
-      PIANO_ROLL_LEGEND_GAP);
-  legend_scene.setSceneRect(legend_bounds);
-  view.setFixedWidth(static_cast<int>(std::ceil(legend_bounds.width())) +
-                     (2 * view.frameWidth()));
-}
-
-// sizes the notes view, and the widget itself, to the freshly drawn scene
+// sizes the notes view, and the widget itself, to the freshly drawn scenes
 void fit_views_to_scenes(PianoRollWidget& widget) {
   auto& piano_roll_scene = widget.piano_roll_scene;
   fit_notes_view_to_scene(piano_roll_scene);
 
-  // a short song (few voices, narrow pitch range) doesn't need nearly as
-  // much vertical space as PIANO_ROLL_MIN_HEIGHT reserves -- letting the
-  // dock grow well past the content just leaves blank gray space below the
-  // last note. Capping it at the content's own height (plus the chrome
-  // around it) means dragging the dock splitter taller stops being useful
-  // once the whole piano roll is already on screen, rather than dragging
-  // in dead space. Still floored at PIANO_ROLL_MIN_HEIGHT so an
-  // empty/near-empty piano roll doesn't collapse to a sliver.
+  // the widget is exactly as tall as its content (plus the chrome around
+  // it): never squeezed so the notes need vertical scrolling, and never
+  // stretched into blank gray space below the last note. The legend counts
+  // as content too, so adding a voice makes room for its row even before it
+  // has any notes
   auto& notes_scene_view = piano_roll_scene.view;
-  const auto& row_margins = widget.row_layout.contentsMargins();
-  const auto chrome_height =
+  const auto notes_height =
+      piano_roll_scene.sceneRect().height() +
       (2 * notes_scene_view.frameWidth()) +
       get_reference(notes_scene_view.horizontalScrollBar())
           .sizeHint()
-          .height() +
-      row_margins.top() + row_margins.bottom();
-  widget.setMaximumHeight(static_cast<int>(
-      std::max(static_cast<double>(PIANO_ROLL_MIN_HEIGHT),
-               std::ceil(piano_roll_scene.sceneRect().height() +
-                         chrome_height))));
+          .height();
+  const auto& legend_scene = widget.legend_scene;
+  const auto legend_height = legend_scene.sceneRect().height() +
+                             (2 * legend_scene.view.frameWidth());
+  const auto& row_margins = widget.row_layout.contentsMargins();
+  const auto content_height = static_cast<int>(
+      std::ceil(std::max(notes_height, legend_height) + row_margins.top() +
+                row_margins.bottom()));
+  widget.setFixedHeight(content_height);
 }
 
 // stops the playback timer driving the playhead, and gives scrolling back
@@ -739,11 +679,8 @@ PianoRollWidget::PianoRollWidget(const WindowBody& window_body_input)
       piano_roll_scene(*(new NotesScene(*this))),
       legend_scene(*(new VoicesLegend(*this))),
       row_layout(*(new QHBoxLayout(this))) {
-  // a bottom dock would otherwise default to a cramped sliver; this keeps
-  // it usable out of the box while still letting the user drag it taller
-  // (or shorter, down to this floor) via the splitter
-  setMinimumHeight(PIANO_ROLL_MIN_HEIGHT);
-
+  // the height is set by fit_views_to_scenes() in
+  // rebuild_piano_roll_scene() below
   row_layout.setSpacing(0);
   row_layout.addWidget(&piano_roll_scene.view);
   row_layout.addWidget(&legend_scene.view);
@@ -787,7 +724,8 @@ auto PianoRollWidget::eventFilter(QObject* watched_pointer,
       const auto maybe_event_index =
           get_event_index_at_viewport_pos(piano_roll_scene, mouse_event.pos());
       if (maybe_event_index.has_value()) {
-        const auto& note_event = piano_roll_scene.events.at(*maybe_event_index);
+        const auto& note_event =
+            piano_roll_scene.note_events.at(*maybe_event_index);
         emit note_double_clicked(note_event.chord_number,
                                  note_event.note_number, note_event.is_pitched);
       }
@@ -821,7 +759,7 @@ auto PianoRollWidget::eventFilter(QObject* watched_pointer,
       // every bar has no single note row to select
       if (maybe_event_index.has_value()) {
         select_note_at_bar(window_body.switch_column.switch_table,
-                           piano_roll_scene.events.at(*maybe_event_index));
+                           piano_roll_scene.note_events.at(*maybe_event_index));
       }
       return true;
     }

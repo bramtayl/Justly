@@ -17,20 +17,8 @@ static const auto MAX_PIXELS_PER_X_SCENE_UNIT = 8.0;
 static const auto TICK_LENGTH_PIXELS = 5.0;
 static const auto TICK_TO_TEXT_GAP_PIXELS = 4.0;
 
-// for note bars. The axes' ticks/labels, the playhead, and the selection box
-// aren't items -- they're painted over/under the items (see drawForeground()
-// and drawBackground()), so they never need to survive a clear(), never
-// inflate itemsBoundingRect(), and the axes can be drawn in device pixels,
-// unaffected by the view's time zoom
 struct NotesScene : public SceneWithView {
-  // the playhead line's x, or nullopt while it's hidden
   std::optional<double> playhead_x_scene_units;
-  // the start and end x of the shaded box drawn behind the notes over the
-  // current selection's timeline extent, or nullopt while there's no
-  // selection -- purely visual feedback for whatever the switch table's own
-  // selection already is (see apply_selection_highlight()), so it never
-  // itself drives selection and stays visible for as long as that selection
-  // does, including after a drag's mouse release
   std::optional<std::pair<double, double>> selection_x_bounds_scene_units;
 
   QTimer& playhead_timer;
@@ -40,49 +28,18 @@ struct NotesScene : public SceneWithView {
   bool playhead_active = false;
 
   PlayheadTransition playhead_transition = PlayheadTransition::none;
-  // the view's horizontal center, in scene coordinates, at the moment a
-  // right_of_center transition began -- the fixed starting point the
-  // scroll interpolates away from
   double transition_start_center_x_scene_units = 0.0;
-  // true while the user is dragging the playhead with the mouse (between a
-  // left-button press and release on this view); guards PianoRollWidget's
-  // eventFilter MouseMove handling so ordinary mouse-move events (that
-  // aren't part of a drag) don't also move the cursor
   bool playhead_dragging = false;
-
-  // scales only this view's x axis (time), never its y axis (pitch), so
-  // the time axis expands/contracts while the pitch axis stays fixed
   double pixels_per_x_scene_unit = 1.0;
-
-  // where drawForeground() paints the time axis' ticks and labels; their
-  // spacing comes from pixels_per_x_scene_unit at paint time, so a zoom change
-  // only needs a repaint
   double time_axis_max_time_milliseconds = 0.0;
   double origin_y_scene_units = ORIGIN_Y_SCENE_UNITS;
-  // the absolute song time (ms) that maps to this view's x == 0
-  // -- 0 normally, but in notes mode (rebuild_piano_roll_scene() scoped
-  // to one chord's notes) it's that chord's own start time, so the axis
-  // only spans the window during which the chord's notes actually play
-  // instead of dragging along every silent millisecond since the song
-  // began; see milliseconds_to_x_scene_units() below
   double milliseconds_at_scene_x_0 = 0.0;
 
-  // the pitch axis' ticks, as scene y and label, painted by drawForeground()
-  // in a gutter pinned to the viewport's left edge
-  QList<std::pair<double, QString>> pitch_axis_ticks;
-  // the gutter's width, in device pixels
+  // pairs of y scene units and labels
+  QList<std::pair<double, QString>> pitch_axis_y_scene_unit_labels;
   double origin_x_pixels = 0.0;
-
-  // rebuilt every rebuild_piano_roll_scene() call; each drawn note
-  // rect stores its index into this list (via QGraphicsItem::setData) so a
-  // click on the rect can be traced back to the chord/note it represents
-  QList<NoteEvent> events;
-  // parallel to events -- the actual drawn item for each event, so a table
-  // selection can be traced forward to the bar(s) it should highlight
-  QList<QGraphicsRectItem*> note_items;
-  // one per chord, in chord order -- lets select_chord_at_playhead()
-  // find which chord a cursor time falls in without rescanning the whole
-  // song on every playback tick
+  QList<NoteEvent> note_events;
+  QList<QGraphicsRectItem*> note_bars;
   QList<double> chord_start_times;
 
   explicit NotesScene(QWidget& parent_widget);

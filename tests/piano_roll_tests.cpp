@@ -14,10 +14,10 @@ void check_piano_roll_highlight(PianoRollWidget& piano_roll_widget,
                                 const RowType selection_row_type,
                                 const int selection_chord_number,
                                 const int selection_note_number) {
-  const auto& events = piano_roll_widget.piano_roll_scene.events;
-  const auto& note_items = piano_roll_widget.piano_roll_scene.note_items;
-  for (auto event_index = 0; event_index < events.size(); ++event_index) {
-    const auto& event = events.at(event_index);
+  const auto& note_events = piano_roll_widget.piano_roll_scene.note_events;
+  const auto& note_bars = piano_roll_widget.piano_roll_scene.note_bars;
+  for (auto event_index = 0; event_index < note_events.size(); ++event_index) {
+    const auto& event = note_events.at(event_index);
     const auto is_highlighted =
         selection_row_type == RowType::chord_type
             ? event.chord_number == selection_chord_number
@@ -26,7 +26,7 @@ void check_piano_roll_highlight(PianoRollWidget& piano_roll_widget,
                   event.is_pitched ==
                       (selection_row_type == RowType::pitched_note_type);
     QCOMPARE(
-        get_reference(note_items.at(event_index)).pen().style() != Qt::NoPen,
+        get_reference(note_bars.at(event_index)).pen().style() != Qt::NoPen,
         is_highlighted);
   }
 }
@@ -51,17 +51,18 @@ auto get_note_bar_center(const PianoRollWidget& piano_roll_widget,
                          const int chord_number, const int note_number,
                          const bool is_pitched) -> std::optional<QPointF> {
   const auto& piano_roll_scene = piano_roll_widget.piano_roll_scene;
-  const auto& events = piano_roll_scene.events;
+  const auto& note_events = piano_roll_scene.note_events;
   const auto event_iterator =
-      std::ranges::find_if(events, [=](const NoteEvent& event) -> auto {
+      std::ranges::find_if(note_events, [=](const NoteEvent& event) -> auto {
         return event.chord_number == chord_number &&
                event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
-  if (event_iterator == events.cend()) {
+  if (event_iterator == note_events.cend()) {
     return std::nullopt;
   }
-  const auto event_index = static_cast<int>(event_iterator - events.cbegin());
+  const auto event_index =
+      static_cast<int>(event_iterator - note_events.cbegin());
   for (auto* const item_pointer : piano_roll_scene.items()) {
     const auto item_data = get_reference(item_pointer).data(0);
     if (item_data.isValid() && item_data.toInt() == event_index) {
@@ -185,14 +186,15 @@ void Tester::test_piano_roll_double_click_selects_note() {
 
   // chord number 1 (from test_song.justly) has both pitched and unpitched
   // notes, matching the fixture used by the other piano-roll tests above
-  const auto& events = piano_roll_widget.piano_roll_scene.events;
+  const auto& note_events = piano_roll_widget.piano_roll_scene.note_events;
   const auto event_iterator = std::ranges::find_if(
-      events, [is_pitched, note_number](const NoteEvent& event) -> auto {
+      note_events, [is_pitched, note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
-  QVERIFY(event_iterator != events.cend());
-  const auto event_index = static_cast<int>(event_iterator - events.cbegin());
+  QVERIFY(event_iterator != note_events.cend());
+  const auto event_index =
+      static_cast<int>(event_iterator - note_events.cbegin());
 
   const QGraphicsItem* note_item_pointer = nullptr;
   for (auto* const item_pointer : piano_roll_widget.piano_roll_scene.items()) {
@@ -260,14 +262,15 @@ void Tester::test_piano_roll_click_selects_note() {
   switch_to(main_window, row_type, 1);
   select_cell(switch_table, 0, 0);
 
-  const auto& events = piano_roll_widget.piano_roll_scene.events;
+  const auto& note_events = piano_roll_widget.piano_roll_scene.note_events;
   const auto event_iterator = std::ranges::find_if(
-      events, [is_pitched, note_number](const NoteEvent& event) -> auto {
+      note_events, [is_pitched, note_number](const NoteEvent& event) -> auto {
         return event.chord_number == 1 && event.note_number == note_number &&
                event.is_pitched == is_pitched;
       });
-  QVERIFY(event_iterator != events.cend());
-  const auto event_index = static_cast<int>(event_iterator - events.cbegin());
+  QVERIFY(event_iterator != note_events.cend());
+  const auto event_index =
+      static_cast<int>(event_iterator - note_events.cbegin());
 
   const QGraphicsItem* note_item_pointer = nullptr;
   for (auto* const item_pointer : piano_roll_widget.piano_roll_scene.items()) {
@@ -328,17 +331,19 @@ void Tester::test_piano_roll_notes_mode_shows_only_chord_notes() {
   QCOMPARE(get_note_events(window_body.song).size(), 2);
 
   switch_to(main_window, RowType::pitched_note_type, 0);
-  QCOMPARE(piano_roll_widget.piano_roll_scene.events.size(), 1);
-  QCOMPARE(piano_roll_widget.piano_roll_scene.events.at(0).chord_number, 0);
+  QCOMPARE(piano_roll_widget.piano_roll_scene.note_events.size(), 1);
+  QCOMPARE(piano_roll_widget.piano_roll_scene.note_events.at(0).chord_number,
+           0);
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 
   switch_to(main_window, RowType::pitched_note_type, 1);
-  QCOMPARE(piano_roll_widget.piano_roll_scene.events.size(), 1);
-  QCOMPARE(piano_roll_widget.piano_roll_scene.events.at(0).chord_number, 1);
+  QCOMPARE(piano_roll_widget.piano_roll_scene.note_events.size(), 1);
+  QCOMPARE(piano_roll_widget.piano_roll_scene.note_events.at(0).chord_number,
+           1);
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 
   // back in chord mode, both chords' notes are shown again
-  QCOMPARE(piano_roll_widget.piano_roll_scene.events.size(), 2);
+  QCOMPARE(piano_roll_widget.piano_roll_scene.note_events.size(), 2);
 
   // restore the fixture used by the other tests
   open_file(main_window, test_dir.filePath("test_song.justly"));
@@ -360,11 +365,11 @@ void Tester::test_piano_roll_notes_mode_axis_starts_at_chord_start() {
   QCOMPARE(piano_roll_scene.milliseconds_at_scene_x_0, 600.0);
   QCOMPARE(piano_roll_scene.time_axis_max_time_milliseconds, 600.0);
 
-  const auto& events = piano_roll_scene.events;
-  const auto& note_items = piano_roll_scene.note_items;
-  for (auto event_index = 0; event_index < events.size(); ++event_index) {
-    const auto& event = events.at(event_index);
-    QCOMPARE(get_reference(note_items.at(event_index)).rect().x(),
+  const auto& note_events = piano_roll_scene.note_events;
+  const auto& note_bars = piano_roll_scene.note_bars;
+  for (auto event_index = 0; event_index < note_events.size(); ++event_index) {
+    const auto& event = note_events.at(event_index);
+    QCOMPARE(get_reference(note_bars.at(event_index)).rect().x(),
              (event.start_time_ms - 600.0) * SCENE_UNITS_PER_MILLISECOND);
   }
 
@@ -438,7 +443,7 @@ void Tester::test_piano_roll_selection_ignores_voice_table() {
   QVERIFY(
       !piano_roll_widget.piano_roll_scene.playhead_x_scene_units.has_value());
   for (auto* const note_item_pointer :
-       piano_roll_widget.piano_roll_scene.note_items) {
+       piano_roll_widget.piano_roll_scene.note_bars) {
     QCOMPARE(get_reference(note_item_pointer).pen().style(), Qt::NoPen);
   }
 
@@ -994,9 +999,9 @@ void Tester::test_piano_roll_minimum_bar_width() {
                          "</voice_name><beats><numerator>1</numerator>"
                          "<denominator>100</denominator></beats>"
                          "</pitched_note>"));
-  const auto& note_items = piano_roll_widget.piano_roll_scene.note_items;
-  QCOMPARE(note_items.size(), 1);
-  QCOMPARE(get_reference(note_items.at(0)).rect().width(), 1.0);
+  const auto& note_bars = piano_roll_widget.piano_roll_scene.note_bars;
+  QCOMPARE(note_bars.size(), 1);
+  QCOMPARE(get_reference(note_bars.at(0)).rect().width(), 1.0);
 
   // restore the shared fixture
   open_file(main_window, test_dir.filePath("test_song.justly"));

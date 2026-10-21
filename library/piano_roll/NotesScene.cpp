@@ -66,12 +66,15 @@ void paint_time_axis_ticks(const NotesScene& notes_scene, QPainter& painter,
 void paint_pitch_axis(const NotesScene& notes_scene, QPainter& painter,
                       const QTransform& scene_transform) {
   const auto& viewport = get_reference(notes_scene.view.viewport());
-  const auto origin_x_pixels = notes_scene.origin_x_pixels;
+  // follows the scene when it's centered, but stays pinned once scrolled
+  const auto origin_x_pixels = std::max(notes_scene.origin_x_pixels,
+                                        scene_transform.map(QPointF(0, 0)).x());
   painter.fillRect(QRectF(0, 0, origin_x_pixels, viewport.height()),
                    viewport.palette().brush(viewport.backgroundRole()));
 
   const auto tick_left_x_pixels = origin_x_pixels - TICK_LENGTH_PIXELS;
-  for (const auto& [tick_y_scene_units, label] : notes_scene.pitch_axis_ticks) {
+  for (const auto& [tick_y_scene_units, label] :
+       notes_scene.pitch_axis_y_scene_unit_labels) {
     const auto tick_y_pixels =
         scene_transform.map(QPointF(0, tick_y_scene_units)).y();
     painter.drawLine(QLineF(tick_left_x_pixels, tick_y_pixels, origin_x_pixels,
@@ -92,11 +95,7 @@ NotesScene::NotesScene(QWidget& parent_widget)
   // zoom centered on mouse
   view.setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
   view.setFrameShape(QFrame::NoFrame);
-  // the pitch axis gutter is pinned to the viewport's left edge
-  view.setAlignment(Qt::AlignLeft | Qt::AlignTop);
-  // drawForeground() pins the pitch axis gutter to the viewport rather than
-  // the scene, so a scroll can't just shift the previous frame's pixels
-  // over -- that would drag the gutter along with the notes
+  // redraw on update to keep pitch axis in place while moving pixels
   view.setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
 }
 
@@ -161,11 +160,11 @@ auto milliseconds_to_x_scene_units(const NotesScene& notes_scene,
 
 void fit_notes_view_to_scene(NotesScene& notes_scene) {
   const auto& scene_rectangle = notes_scene.sceneRect();
-  const auto widget_left_x_scene_units =
+  const auto gutter_left_x_scene_units =
       -(notes_scene.origin_x_pixels / notes_scene.pixels_per_x_scene_unit);
   notes_scene.view.setSceneRect(
-      widget_left_x_scene_units, scene_rectangle.top(),
-      scene_rectangle.right() - widget_left_x_scene_units,
+      gutter_left_x_scene_units, scene_rectangle.top(),
+      scene_rectangle.right() - gutter_left_x_scene_units,
       scene_rectangle.height());
 }
 
