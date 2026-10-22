@@ -5,6 +5,7 @@
 #include <QtGui/QPainterStateGuard>
 #include <QtWidgets/QGraphicsRectItem>
 #include <QtWidgets/QGraphicsView>
+#include <QtWidgets/QScrollBar>
 
 namespace {
 
@@ -61,42 +62,60 @@ void paint_time_axis_ticks(const NotesScene& notes_scene, QPainter& painter,
   }
 }
 
-void paint_pitch_axis(const NotesScene& notes_scene, QPainter& painter,
-                      const QTransform& scene_transform) {
-  const auto& viewport = get_reference(notes_scene.view.viewport());
-  // follows the scene when it's centered, but stays pinned once scrolled
-  const auto origin_x_pixels = std::max(
-      notes_scene.pitch_axis_width_pixels,
-      scene_transform.map(QPointF(notes_scene.milliseconds_at_origin, 0)).x());
-  painter.fillRect(QRectF(0, 0, origin_x_pixels, viewport.height()),
-                   viewport.palette().brush(viewport.backgroundRole()));
+struct PitchAxis : public QWidget {
+  const NotesScene& notes_scene;
 
-  const auto tick_left_x_pixels = origin_x_pixels - TICK_LENGTH_PIXELS;
-  for (const auto& [tick_midi_number, label] :
-       notes_scene.pitch_axis_midi_number_labels) {
-    const auto tick_y_pixels =
-        scene_transform.map(QPointF(0, tick_midi_number)).y();
-    painter.drawLine(QLineF(tick_left_x_pixels, tick_y_pixels, origin_x_pixels,
-                            tick_y_pixels));
-    // empty rectangle is anchor point
-    painter.drawText(QRectF(tick_left_x_pixels - TICK_TO_TEXT_GAP_PIXELS,
-                            tick_y_pixels, 0, 0),
-                     Qt::AlignRight | Qt::AlignVCenter | Qt::TextDontClip,
-                     label);
+  PitchAxis(const NotesScene& notes_scene_input, QWidget& parent_widget)
+      : QWidget(&parent_widget), notes_scene(notes_scene_input) {
+    // match the notes' background
+    setBackgroundRole(
+        get_reference(notes_scene.view.viewport()).backgroundRole());
+    setAutoFillBackground(true);
   }
-}
+
+  void paintEvent(QPaintEvent* /*event_pointer*/) override {
+    QPainter painter(this);
+    // the scene's font, which set_pitch_axis measured the labels with
+    painter.setFont(notes_scene.font());
+    painter.setPen(notes_scene.palette().color(QPalette::WindowText));
+    const auto& view = notes_scene.view;
+    const auto viewport_transform = view.viewportTransform();
+    // the axis is level with the view
+    const auto viewport_top_pixels =
+        get_reference(view.viewport()).geometry().top();
+    // the ticks touch the notes' left edge
+    const auto tick_right_x_pixels = static_cast<double>(width());
+    const auto tick_left_x_pixels = tick_right_x_pixels - TICK_LENGTH_PIXELS;
+    for (const auto& [tick_midi_number, label] :
+         notes_scene.pitch_axis_midi_number_labels) {
+      const auto tick_y_pixels =
+          viewport_top_pixels +
+          viewport_transform.map(QPointF(0, tick_midi_number)).y();
+      painter.drawLine(QLineF(tick_left_x_pixels, tick_y_pixels,
+                              tick_right_x_pixels, tick_y_pixels));
+      // empty rectangle is anchor point
+      painter.drawText(QRectF(tick_left_x_pixels - TICK_TO_TEXT_GAP_PIXELS,
+                              tick_y_pixels, 0, 0),
+                       Qt::AlignRight | Qt::AlignVCenter | Qt::TextDontClip,
+                       label);
+    }
+  }
+};
 
 }  // namespace
 
 NotesScene::NotesScene(QWidget& parent_widget)
     : SceneWithView(parent_widget),
-      playhead_timer(*(new QTimer(&parent_widget))) {
+      playhead_timer(*(new QTimer(&parent_widget))),
+      pitch_axis(*(new PitchAxis(*this, parent_widget))) {
   // zoom centered on mouse
   view.setTransformationAnchor(QGraphicsView::AnchorUnderMouse);
   view.setFrameShape(QFrame::NoFrame);
-  // redraw on update to keep pitch axis in place while moving pixels
-  view.setViewportUpdateMode(QGraphicsView::FullViewportUpdate);
+  // a narrow song starts right at the pitch axis, instead of centered
+  view.setAlignment(Qt::AlignLeft | Qt::AlignVCenter);
   view.setTransform(get_notes_view_transform(*this));
+  QObject::connect(view.verticalScrollBar(), &QScrollBar::valueChanged,
+                   &pitch_axis, [this]() -> void { pitch_axis.update(); });
 }
 
 void NotesScene::drawBackground(QPainter* const painter_pointer,
@@ -148,7 +167,6 @@ void NotesScene::drawForeground(QPainter* const painter_pointer,
   painter.setFont(font());
   painter.setPen(palette().color(QPalette::WindowText));
   paint_time_axis_ticks(*this, painter, scene_transform);
-  paint_pitch_axis(*this, painter, scene_transform);
 }
 
 auto pixels_to_semitones(const double pixels) -> double {
@@ -160,16 +178,11 @@ auto get_notes_view_transform(const NotesScene& notes_scene) -> QTransform {
                                -PIXELS_PER_SEMITONE);
 }
 
-void fit_notes_view_to_scene(NotesScene& notes_scene) {
-  const auto& scene_rectangle = notes_scene.sceneRect();
-  const auto gutter_left_milliseconds =
-      notes_scene.milliseconds_at_origin -
-      (notes_scene.pitch_axis_width_pixels /
-       get_pixels_per_millisecond(notes_scene));
-  notes_scene.view.setSceneRect(
-      gutter_left_milliseconds, scene_rectangle.top(),
-      scene_rectangle.right() - gutter_left_milliseconds,
-      scene_rectangle.height());
+void fit_pitch_axis(NotesScene& notes_scene) {
+  auto& pitch_axis = notes_scene.pitch_axis;
+  pitch_axis.setFixedWidth(
+      static_cast<int>(std::ceil(notes_scene.pitch_axis_width_pixels)));
+  pitch_axis.update();
 }
 
 auto get_pixels_per_millisecond(const NotesScene& notes_scene) -> double {
@@ -201,7 +214,6 @@ void set_pixels_per_second(NotesScene& notes_scene,
         notes_scene, note_events.at(event_index).duration_milliseconds));
     note_bar.setRect(bar_rectangle);
   }
-  fit_notes_view_to_scene(notes_scene);
 }
 
 void draw_time_axis(NotesScene& notes_scene, const double origin_midi_number,

@@ -25,6 +25,8 @@ struct NotesScene : public SceneWithView {
   std::optional<std::pair<double, double>> selection_bounds_milliseconds;
 
   QTimer& playhead_timer;
+  // left of the view, so it stays put while the notes scroll
+  QWidget& pitch_axis;
   QElapsedTimer playhead_elapsed_timer;
   double playback_start_milliseconds = 0;
   double playhead_end_milliseconds = 0;
@@ -70,8 +72,8 @@ struct NotesScene : public SceneWithView {
 [[nodiscard]] auto get_note_bar_width_milliseconds(
     const NotesScene& notes_scene, double duration_milliseconds) -> double;
 
-// leave extra space on the left for time axis
-void fit_notes_view_to_scene(NotesScene& notes_scene);
+// after the pitch axis' ticks change
+void fit_pitch_axis(NotesScene& notes_scene);
 
 [[nodiscard]] auto get_pixels_per_millisecond(const NotesScene& notes_scene)
     -> double;

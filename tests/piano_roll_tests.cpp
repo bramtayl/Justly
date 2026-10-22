@@ -506,22 +506,13 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   auto& view = piano_roll_widget.piano_roll_scene.view;
   const auto& selection_bounds_milliseconds =
       piano_roll_widget.piano_roll_scene.selection_bounds_milliseconds;
-  const auto& song = main_window.window_body.song;
 
   // start on chord 0 so the drag below has to actually move the
   // selection rather than leave an already-correct one alone
   select_cell(switch_table, 0, 0);
 
-  // the box mirrors whatever's selected, so it's already showing chord
-  // 0's own extent before any drag happens
-  {
-    const auto [start_milliseconds, end_milliseconds] = get_chords_time_bounds(song, 0, 1);
-    QVERIFY(selection_bounds_milliseconds.has_value());
-    QCOMPARE(selection_bounds_milliseconds.value().first,
-             start_milliseconds);
-    QCOMPARE(selection_bounds_milliseconds.value().second,
-             end_milliseconds);
-  }
+  // the box only shows during a drag, not for a table selection
+  QVERIFY(!selection_bounds_milliseconds.has_value());
 
   const auto& chord_start_times =
       piano_roll_widget.piano_roll_scene.chord_start_times;
@@ -541,15 +532,8 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   QCOMPARE(get_only_range(switch_table).top(), 1);
   QCOMPARE(get_only_range(switch_table).bottom(), 1);
 
-  // the box follows the newly (single-chord) selection
-  {
-    const auto [start_milliseconds, end_milliseconds] = get_chords_time_bounds(song, 1, 1);
-    QVERIFY(selection_bounds_milliseconds.has_value());
-    QCOMPARE(selection_bounds_milliseconds.value().first,
-             start_milliseconds);
-    QCOMPARE(selection_bounds_milliseconds.value().second,
-             end_milliseconds);
-  }
+  // nothing dragged over yet
+  QVERIFY(!selection_bounds_milliseconds.has_value());
 
   const auto move_scene_x =
       chord_start_times.at(3);
@@ -567,32 +551,22 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
   QCOMPARE(get_only_range(switch_table).top(), 1);
   QCOMPARE(get_only_range(switch_table).bottom(), 3);
 
-  // the box now spans the whole selected chord range
-  {
-    const auto [start_milliseconds, end_milliseconds] = get_chords_time_bounds(song, 1, 3);
-    QVERIFY(selection_bounds_milliseconds.has_value());
-    QCOMPARE(selection_bounds_milliseconds.value().first,
-             start_milliseconds);
-    QCOMPARE(selection_bounds_milliseconds.value().second,
-             end_milliseconds);
-  }
+  // the box spans just what was dragged over, from press to now
+  QVERIFY(selection_bounds_milliseconds.has_value());
+  QCOMPARE(selection_bounds_milliseconds.value().first,
+           view.mapToScene(press_view_pos).x());
+  QCOMPARE(selection_bounds_milliseconds.value().second,
+           view.mapToScene(move_view_pos).x());
 
   QMouseEvent release_event(QEvent::MouseButtonRelease, QPointF(move_view_pos),
                             QPointF(move_global_pos), Qt::NoButton,
                             Qt::NoButton, Qt::NoModifier);
   piano_roll_widget.eventFilter(view.viewport(), &release_event);
 
-  // the box mirrors the committed table selection rather than being a
-  // purely in-drag affordance, so it must still be showing the same
-  // range after the mouse is released
-  {
-    const auto [start_milliseconds, end_milliseconds] = get_chords_time_bounds(song, 1, 3);
-    QVERIFY(selection_bounds_milliseconds.has_value());
-    QCOMPARE(selection_bounds_milliseconds.value().first,
-             start_milliseconds);
-    QCOMPARE(selection_bounds_milliseconds.value().second,
-             end_milliseconds);
-  }
+  // the box goes away with the drag, but the selection stays
+  QVERIFY(!selection_bounds_milliseconds.has_value());
+  QCOMPARE(get_only_range(switch_table).top(), 1);
+  QCOMPARE(get_only_range(switch_table).bottom(), 3);
 }
 
 void Tester::test_piano_roll_playback_selects_chord() {
@@ -1005,9 +979,13 @@ void Tester::test_piano_roll_minimum_bar_width() {
                          "</voice_name><beats><numerator>1</numerator>"
                          "<denominator>100</denominator></beats>"
                          "</pitched_note>"));
-  const auto& note_bars = piano_roll_widget.piano_roll_scene.note_bars;
+  const auto& piano_roll_scene = piano_roll_widget.piano_roll_scene;
+  const auto& note_bars = piano_roll_scene.note_bars;
   QCOMPARE(note_bars.size(), 1);
-  QCOMPARE(get_reference(note_bars.at(0)).rect().width(), 1.0);
+  // the bar's width is in milliseconds, but the minimum is in pixels
+  QCOMPARE(get_reference(note_bars.at(0)).rect().width() *
+               get_pixels_per_millisecond(piano_roll_scene),
+           1.0);
 
   // restore the shared fixture
   open_file(main_window, test_dir.filePath("test_song.justly"));

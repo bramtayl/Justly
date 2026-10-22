@@ -501,15 +501,17 @@ void rebuild_notes_scene(PianoRollWidget& widget) {
                                      MILLISECONDS_PER_SECOND /
                                      DEFAULT_PIXELS_PER_SECOND;
   const auto y_margin_semitones = pixels_to_semitones(PIANO_ROLL_SCENE_MARGIN);
-  notes_scene.setSceneRect(
-      content_rect.adjusted(-x_margin_milliseconds, -y_margin_semitones,
-                            x_margin_milliseconds, y_margin_semitones));
+  content_rect.adjust(0, -y_margin_semitones, x_margin_milliseconds,
+                      y_margin_semitones);
+  // no margin on the left, so the origin meets the pitch axis' ticks
+  content_rect.setLeft(milliseconds_at_origin);
+  notes_scene.setSceneRect(content_rect);
 }
 
-// sizes the notes view, and the widget itself, to the freshly drawn scenes
+// sizes the pitch axis, and the widget itself, to the freshly drawn scenes
 void fit_views_to_scenes(PianoRollWidget& widget) {
   auto& piano_roll_scene = widget.piano_roll_scene;
-  fit_notes_view_to_scene(piano_roll_scene);
+  fit_pitch_axis(piano_roll_scene);
 
   // the widget is exactly as tall as its content (plus the chrome around
   // it): never squeezed so the notes need vertical scrolling, and never
@@ -685,6 +687,7 @@ PianoRollWidget::PianoRollWidget(const WindowBody& window_body_input)
   // the height is set by fit_views_to_scenes() in
   // rebuild_piano_roll_scene() below
   row_layout.setSpacing(0);
+  row_layout.addWidget(&piano_roll_scene.pitch_axis);
   row_layout.addWidget(&piano_roll_scene.view);
   row_layout.addWidget(&legend_scene.view);
 
