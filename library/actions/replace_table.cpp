@@ -5,6 +5,7 @@
 #include <memory>
 
 #include "menus/SongMenuBar.hpp"
+#include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/SwitchColumn.hpp"
@@ -72,7 +73,7 @@ auto every_row_selected(const QAbstractItemModel& model,
 void update_piano_roll_selection(PianoRollWidget& piano_roll_widget,
                                  const WindowBody& window_body) {
   set_piano_roll_selection(
-      piano_roll_widget,
+      piano_roll_widget.notes_scene,
       get_table_selection(window_body.switch_column.switch_table));
 }
 
@@ -182,8 +183,8 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
   } else {
     auto& chord = chords[new_chord_number];
     if (new_row_type == RowType::pitched_note_type) {
-      label_text =
-          SongMenuBar::tr("Pitched notes for chord %1").arg(new_chord_number + 1);
+      label_text = SongMenuBar::tr("Pitched notes for chord %1")
+                       .arg(new_chord_number + 1);
       show_notes(switch_table, switch_table.pitched_notes_model,
                  chord.pitched_notes, new_row_type, row_type_changed,
                  new_chord_number, new_note_number);

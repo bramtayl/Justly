@@ -84,13 +84,13 @@ void Tester::test_play_to_end_starts_playhead() {
 
   select_cell(switch_table, 0, 0);
 
-  QVERIFY(!piano_roll_widget.piano_roll_scene.playhead_active);
+  QVERIFY(!piano_roll_widget.notes_scene.playhead_active);
   play_menu.play_to_end_action.trigger();
-  QVERIFY(piano_roll_widget.piano_roll_scene.playhead_active);
+  QVERIFY(piano_roll_widget.notes_scene.playhead_active);
 
   QThread::msleep(WAIT_TIME);
   play_menu.stop_playing_action.trigger();
-  QVERIFY(!piano_roll_widget.piano_roll_scene.playhead_active);
+  QVERIFY(!piano_roll_widget.notes_scene.playhead_active);
 }
 
 // unlike test_play, only exercises chord_type/pitched_note_type/

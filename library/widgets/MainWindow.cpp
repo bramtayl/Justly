@@ -12,6 +12,7 @@
 #include "io/song_file.hpp"
 #include "menus/InsertMenu.hpp"
 #include "menus/SongMenuBar.hpp"
+#include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "rows/PitchedNote.hpp"
 #include "rows/PitchedVoice.hpp"
@@ -164,11 +165,12 @@ MainWindow::MainWindow()
                    &show_piano_roll_action, &QAction::setChecked);
 
   QObject::connect(&song_menu_bar.view_menu.zoom_in_action, &QAction::triggered,
-                   &piano_roll_widget,
-                   [this]() -> auto { zoom_in_piano_roll(piano_roll_widget); });
+                   &piano_roll_widget, [this]() -> auto {
+                     zoom_in_piano_roll(piano_roll_widget.notes_scene);
+                   });
   QObject::connect(&song_menu_bar.view_menu.zoom_out_action,
                    &QAction::triggered, &piano_roll_widget, [this]() -> auto {
-                     zoom_out_piano_roll(piano_roll_widget);
+                     zoom_out_piano_roll(piano_roll_widget.notes_scene);
                    });
 
   QObject::connect(
@@ -199,8 +201,8 @@ MainWindow::MainWindow()
   // double-clicking a note in the piano roll opens the pitched/unpitched
   // notes table for its chord, scrolled to and highlighting that note --
   // mirroring the chords table's own double-click-into-notes behavior
-  QObject::connect(&piano_roll_widget, &PianoRollWidget::note_double_clicked,
-                   this,
+  QObject::connect(&piano_roll_widget.notes_scene,
+                   &NotesScene::note_double_clicked, this,
                    [this](const int chord_number, const int note_number,
                           const bool is_pitched) -> void {
                      show_table(song_menu_bar, window_body,
@@ -220,12 +222,13 @@ MainWindow::MainWindow()
         const auto selection = get_play_selection(window_body);
         if (is_voice_type(selection.row_type)) {
           // voice audition/preview has no timeline position
-          stop_piano_roll_playhead(piano_roll_widget);
+          stop_piano_roll_playhead(piano_roll_widget.notes_scene);
           return;
         }
         const auto [baseline_milliseconds, end_milliseconds] =
             get_selection_time_bounds(window_body.song, selection);
-        start_piano_roll_playhead(piano_roll_widget, baseline_milliseconds, end_milliseconds);
+        start_piano_roll_playhead(piano_roll_widget.notes_scene,
+                                  baseline_milliseconds, end_milliseconds);
       });
   QObject::connect(
       &play_menu.play_to_end_action, &QAction::triggered, this,
@@ -249,11 +252,13 @@ MainWindow::MainWindow()
                 song, first_chord_number,
                 static_cast<int>(song.chords.size()) - first_chord_number)
                 .second;
-        start_piano_roll_playhead(piano_roll_widget, baseline_milliseconds, end_milliseconds);
+        start_piano_roll_playhead(piano_roll_widget.notes_scene,
+                                  baseline_milliseconds, end_milliseconds);
       });
-  QObject::connect(
-      &play_menu.stop_playing_action, &QAction::triggered, this,
-      [this]() -> auto { stop_piano_roll_playhead(piano_roll_widget); });
+  QObject::connect(&play_menu.stop_playing_action, &QAction::triggered, this,
+                   [this]() -> auto {
+                     stop_piano_roll_playhead(piano_roll_widget.notes_scene);
+                   });
 
   // start with one voice of each kind, for new notes to use
   add_default_voices(window_body);
