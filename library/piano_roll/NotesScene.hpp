@@ -1,11 +1,13 @@
 #pragma once
 
 #include <QtCore/QElapsedTimer>
+#include <QtCore/QRectF>
 #include <optional>
 #include <utility>
 
 #include "common/helpers.hpp"
 #include "models/TableSelection.hpp"
+#include "piano_roll/PitchAxis.hpp"
 #include "piano_roll/PlayheadTransition.hpp"
 #include "piano_roll/SceneWithView.hpp"
 #include "song/NoteEvent.hpp"
@@ -19,7 +21,9 @@ static const auto DEFAULT_PIXELS_PER_SECOND = 100.0;
 static const auto MIN_PIXELS_PER_SECOND = 25.0;
 static const auto MAX_PIXELS_PER_SECOND = 800.0;
 static const auto PIXELS_PER_SEMITONE = 6.0;
-static const auto ORIGIN_MIDI_NUMBER = 0.0;
+static const auto PIANO_ROLL_SCENE_MARGIN = 10.0;
+// the item data key for the number, in note_events, of a note bar's event
+static const auto NOTE_EVENT_NUMBER_KEY = 0;
 static const auto TICK_LENGTH_PIXELS = 5.0;
 static const auto TICK_TO_TEXT_GAP_PIXELS = 4.0;
 
@@ -48,8 +52,7 @@ struct NotesScene : public SceneWithView {
   std::optional<std::pair<double, double>> selection_bounds_milliseconds;
 
   QTimer& playhead_timer;
-  // left of the view, so it stays put while the notes scroll
-  QWidget& pitch_axis;
+  PitchAxis& pitch_axis;
   QElapsedTimer playhead_elapsed_timer;
   double playback_start_milliseconds = 0;
   double playhead_end_milliseconds = 0;
@@ -60,26 +63,26 @@ struct NotesScene : public SceneWithView {
   bool playhead_dragging = false;
   double pixels_per_second = DEFAULT_PIXELS_PER_SECOND;
   double time_axis_max_time_milliseconds = 0.0;
-  double origin_midi_number = ORIGIN_MIDI_NUMBER;
   double milliseconds_at_origin = 0.0;
 
-  // pairs of midi numbers and labels
-  QList<std::pair<double, QString>> pitch_axis_midi_number_labels;
-  double pitch_axis_width_pixels = 0.0;
   QList<NoteEvent> note_events;
   QList<QGraphicsRectItem*> note_bars;
   QList<double> chord_start_times;
 
-  // true for the duration of select_chord_rows()'s own call to
-  // QItemSelectionModel::select() -- that select() re-enters this scene
+  // true while the piano roll itself selects switch table rows (on
+  // click/drag/playback) -- that selection re-enters this scene
   // synchronously via replace_table's selectionChanged connection
-  // (update_piano_roll_selection() -> set_piano_roll_selection() ->
-  // apply_selection_highlight()); without this guard,
-  // apply_selection_highlight() would treat the sync as an ordinary
-  // table-driven selection change and reposition the cursor to the
-  // newly-selected chord's start, snapping it backwards away from wherever the
+  // (update_piano_roll_selection() -> set_piano_roll_selection()); without
+  // this guard, set_piano_roll_selection() would treat the sync as an
+  // ordinary table-driven selection change and reposition the cursor to the
+  // newly-selected rows' start, snapping it backwards away from wherever the
   // drag/playback actually put it
-  bool selecting_chord_from_playhead = false;
+  bool selecting_rows_from_piano_roll = false;
+
+  // bounding box of the note bars highlighted by highlight_selected_notes(),
+  // for move_playhead_to_selection() to scroll into view. Null when nothing
+  // is highlighted
+  QRectF highlighted_bounds;
 
   // the switch table's current selection, mirrored here by replace_table.cpp
   // (via set_piano_roll_selection()) every time it changes, so
@@ -129,9 +132,6 @@ struct NotesScene : public SceneWithView {
 [[nodiscard]] auto get_note_bar_width_milliseconds(
     const NotesScene& notes_scene, double duration_milliseconds) -> double;
 
-// after the pitch axis' ticks change
-void fit_pitch_axis(NotesScene& notes_scene);
-
 [[nodiscard]] auto get_pixels_per_millisecond(const NotesScene& notes_scene)
     -> double;
 
@@ -140,14 +140,13 @@ void set_pixels_per_second(NotesScene& notes_scene,
                            double new_pixels_per_second);
 
 // move playhead, and possibly scroll to keep up
-void move_playhead_with_scroll(NotesScene& notes_scene,
-                               double time_milliseconds,
-                               bool follow_view = true);
+void move_playhead_maybe_scroll(NotesScene& notes_scene,
+                                double time_milliseconds,
+                                bool follow_view = true);
 
 void hide_playhead(NotesScene& notes_scene);
 
-void draw_time_axis(NotesScene& notes_scene, double origin_midi_number,
-                    double max_time_milliseconds);
+void draw_time_axis(NotesScene& notes_scene, double max_time_milliseconds);
 
 // moves the playhead without scrolling
 // e.g. while the user drags the playhead
@@ -164,12 +163,18 @@ void hide_selection_rectangle(NotesScene& notes_scene);
 // pitch/time axes for the current song
 void rebuild_notes_scene(NotesScene& notes_scene);
 
-// reapplies the highlight/cursor implied by notes_scene.selection against
+// reapplies the highlight implied by notes_scene.selection against
 // the notes scene's current note_bars -- called both from
 // set_piano_roll_selection() and after rebuilding the scene, since
 // rebuilding replaces every QGraphicsRectItem (and thus wipes any highlight
 // pen set on the old ones)
-void apply_selection_highlight(NotesScene& notes_scene);
+void highlight_selected_notes(NotesScene& notes_scene);
+
+// jumps the cursor to notes_scene.selection's start and scrolls the
+// highlighted note bars into view, or hides the cursor if the selection has
+// no timeline position. Does nothing during playback, which handles the
+// cursor and scrolling itself
+void move_playhead_to_selection(NotesScene& notes_scene);
 
 // mirrors the switch table's selection onto the piano roll: highlights the
 // corresponding note bar(s), jumps the cursor to the selection's start, and

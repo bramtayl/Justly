@@ -10,10 +10,9 @@
 
 namespace {
 
-// sizes the pitch axis, and the widget itself, to the freshly drawn scenes
+// sizes the widget itself to the freshly drawn scenes
 void fit_views_to_scenes(PianoRollWidget& widget) {
-  auto& notes_scene = widget.notes_scene;
-  fit_pitch_axis(notes_scene);
+  const auto& notes_scene = widget.notes_scene;
 
   // the widget is exactly as tall as its content (plus the chrome around
   // it): never squeezed so the notes need vertical scrolling, and never
@@ -42,7 +41,7 @@ void rebuild_piano_roll_scene(PianoRollWidget& widget) {
   rebuild_notes_scene(notes_scene);
   draw_legend(widget.legend_scene, widget.window_body.song);
   fit_views_to_scenes(widget);
-  apply_selection_highlight(notes_scene);
+  highlight_selected_notes(notes_scene);
 }
 
 PianoRollWidget::PianoRollWidget(const WindowBody& window_body_input)

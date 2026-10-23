@@ -449,7 +449,9 @@
       "Bash(xargs clang-format -i --style=file)",
       "Bash(clang-format --style=Google --dump-config)",
       "Bash(python3 -c \"print\\('py ok'\\)\")",
-      "Bash(find / -iname \"*.pth\")"
+      "Bash(find / -iname \"*.pth\")",
+      "Bash(clang-format -i library/piano_roll/PitchAxis.cpp)",
+      "Bash(clang-format -i library/piano_roll/NotesScene.cpp)"
     ],
     "additionalDirectories": [
       "/home/brandon/Justly"

@@ -65,7 +65,8 @@ auto get_note_bar_center(const PianoRollWidget& piano_roll_widget,
   const auto event_index =
       static_cast<int>(event_iterator - note_events.cbegin());
   for (auto* const item_pointer : notes_scene.items()) {
-    const auto item_data = get_reference(item_pointer).data(0);
+    const auto item_data =
+        get_reference(item_pointer).data(NOTE_EVENT_NUMBER_KEY);
     if (item_data.isValid() && item_data.toInt() == event_index) {
       return item_pointer->sceneBoundingRect().center();
     }
@@ -201,7 +202,8 @@ void Tester::test_piano_roll_double_click_selects_note() {
 
   const QGraphicsItem* note_item_pointer = nullptr;
   for (auto* const item_pointer : piano_roll_widget.notes_scene.items()) {
-    const auto item_data = get_reference(item_pointer).data(0);
+    const auto item_data =
+        get_reference(item_pointer).data(NOTE_EVENT_NUMBER_KEY);
     if (item_data.isValid() && item_data.toInt() == event_index) {
       note_item_pointer = item_pointer;
       break;
@@ -277,7 +279,8 @@ void Tester::test_piano_roll_click_selects_note() {
 
   const QGraphicsItem* note_item_pointer = nullptr;
   for (auto* const item_pointer : piano_roll_widget.notes_scene.items()) {
-    const auto item_data = get_reference(item_pointer).data(0);
+    const auto item_data =
+        get_reference(item_pointer).data(NOTE_EVENT_NUMBER_KEY);
     if (item_data.isValid() && item_data.toInt() == event_index) {
       note_item_pointer = item_pointer;
       break;
@@ -665,7 +668,7 @@ void Tester::test_piano_roll_playhead_transitions() {
   start_piano_roll_playhead(piano_roll_widget.notes_scene, 0.0,
                             FAR_RIGHT_MILLISECONDS);
   QCOMPARE(notes_scene.playhead_transition, PlayheadTransition::left_of_center);
-  move_playhead_with_scroll(notes_scene, FAR_RIGHT_MILLISECONDS);
+  move_playhead_maybe_scroll(notes_scene, FAR_RIGHT_MILLISECONDS);
   QCOMPARE(notes_scene.playhead_transition, PlayheadTransition::none);
   stop_piano_roll_playhead(piano_roll_widget.notes_scene);
 
@@ -675,7 +678,7 @@ void Tester::test_piano_roll_playhead_transitions() {
   QCOMPARE(notes_scene.playhead_transition,
            PlayheadTransition::right_of_center);
   QTest::qWait(PAST_CATCHUP_WAIT_MILLISECONDS);
-  move_playhead_with_scroll(
+  move_playhead_maybe_scroll(
       notes_scene, FAR_RIGHT_MILLISECONDS + PAST_CATCHUP_WAIT_MILLISECONDS);
   QCOMPARE(notes_scene.playhead_transition, PlayheadTransition::none);
   stop_piano_roll_playhead(piano_roll_widget.notes_scene);
@@ -818,7 +821,7 @@ void Tester::test_piano_roll_short_clip_catch_up() {
                             FAR_RIGHT_MILLISECONDS + SHORT_CLIP_MILLISECONDS);
   QCOMPARE(notes_scene.playhead_transition,
            PlayheadTransition::right_of_center);
-  move_playhead_with_scroll(notes_scene, FAR_RIGHT_MILLISECONDS);
+  move_playhead_maybe_scroll(notes_scene, FAR_RIGHT_MILLISECONDS);
   QCOMPARE(notes_scene.playhead_transition,
            PlayheadTransition::right_of_center);
   stop_piano_roll_playhead(piano_roll_widget.notes_scene);

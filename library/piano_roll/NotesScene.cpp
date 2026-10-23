@@ -15,8 +15,6 @@
 #include "widgets/WindowBody.hpp"
 
 namespace {
-const auto PIANO_ROLL_SCENE_MARGIN = 10.0;
-const auto UNPITCHED_LANE_HEIGHT = 20;
 
 template <NoteInterface SubNote>
 [[nodiscard]] auto get_notes_end_milliseconds(const PlayState& play_state,
@@ -25,8 +23,8 @@ template <NoteInterface SubNote>
                                               const int number_of_notes,
                                               double end_milliseconds)
     -> double {
-  const auto end_note_number = std::min(first_note_number + number_of_notes,
-                                        static_cast<int>(notes.size()));
+  const auto end_note_number = first_note_number + number_of_notes;
+  Q_ASSERT(end_note_number <= static_cast<int>(notes.size()));
   for (auto note_number = first_note_number; note_number < end_note_number;
        ++note_number) {
     end_milliseconds =
@@ -60,7 +58,8 @@ auto get_note_event_number_at_position(const NotesScene& notes_scene,
   for (auto* const item_pointer : notes_scene.items(
            view.mapToScene(viewport_position), Qt::IntersectsItemShape,
            Qt::DescendingOrder, view.transform())) {
-    const auto note_event_number_data = get_reference(item_pointer).data(0);
+    const auto note_event_number_data =
+        get_reference(item_pointer).data(NOTE_EVENT_NUMBER_KEY);
     if (note_event_number_data.isValid()) {
       return note_event_number_data.toInt();
     }
@@ -70,6 +69,8 @@ auto get_note_event_number_at_position(const NotesScene& notes_scene,
 
 auto get_chord_number_at_position(const NotesScene& notes_scene,
                                   const QPoint& viewport_position) -> int {
+  // if you click a note, the chord containing the note, even if a new chord
+  // already started
   const auto maybe_note_event_number =
       get_note_event_number_at_position(notes_scene, viewport_position);
   if (maybe_note_event_number.has_value()) {
@@ -82,12 +83,15 @@ auto get_chord_number_at_position(const NotesScene& notes_scene,
       std::max(notes_scene.milliseconds_at_origin, scene_position.x()));
 }
 
+auto is_showing_chords(const NotesScene& notes_scene) -> bool {
+  return notes_scene.window_body.switch_column.switch_table.delegate
+             .current_row_type == RowType::chord_type;
+}
+
 void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
                        const int to_chord_number) {
+  Q_ASSERT(is_showing_chords(notes_scene));
   auto& switch_table = notes_scene.window_body.switch_column.switch_table;
-  if (switch_table.delegate.current_row_type != RowType::chord_type) {
-    return;
-  }
   const auto number_of_chords =
       static_cast<int>(notes_scene.chord_start_times.size());
   Q_ASSERT(from_chord_number >= 0 && from_chord_number < number_of_chords);
@@ -105,355 +109,83 @@ void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
   }
 
   auto& chords_model = switch_table.chords_model;
-  notes_scene.selecting_chord_from_playhead = true;
+  notes_scene.selecting_rows_from_piano_roll = true;
   select_rows_and_scroll(switch_table,
                          chords_model.index(first_chord_number, 0),
                          chords_model.index(last_chord_number, 0),
                          chords_model.index(to_chord_number, 0));
-  notes_scene.selecting_chord_from_playhead = false;
+  notes_scene.selecting_rows_from_piano_roll = false;
 }
 
-// do not call within move_playhead_with_scroll
-// because move_playhead_with_scroll can be called after a table selection
+// do not call within move_playhead_maybe_scroll
+// because move_playhead_maybe_scroll can be called after a table selection
 // doing so would override user selection
 void select_chord_row_at_time(NotesScene& notes_scene,
                               const double time_milliseconds) {
-  const auto& chord_start_times = notes_scene.chord_start_times;
-  if (chord_start_times.empty()) {
-    return;
-  }
-  const auto chord_number =
-      get_chord_number_at_time(chord_start_times, time_milliseconds);
+  Q_ASSERT(is_showing_chords(notes_scene));
+  const auto chord_number = get_chord_number_at_time(
+      notes_scene.chord_start_times, time_milliseconds);
   select_chord_rows(notes_scene, chord_number, chord_number);
 }
 
-void select_note_row_for_bar(SwitchTable& switch_table,
-                             const NoteEvent& event) {
-  const auto is_pitched = event.is_pitched;
-  Q_ASSERT(
-      switch_table.delegate.current_row_type ==
-      (is_pitched ? RowType::pitched_note_type : RowType::unpitched_note_type));
-  Q_ASSERT((is_pitched
-                ? switch_table.pitched_notes_model.parent_chord_number
-                : switch_table.unpitched_notes_model.parent_chord_number) ==
-           event.chord_number);
-
-  const auto note_index =
-      is_pitched
-          ? switch_table.pitched_notes_model.index(event.note_number, 0)
-          : switch_table.unpitched_notes_model.index(event.note_number, 0);
-  // for performance, skip if right row is already selected
-  if (!get_selection_model(switch_table).selection().empty()) {
-    const auto& range = get_only_range(switch_table);
-    const auto note_number = event.note_number;
-    if (range.top() == note_number && range.bottom() == note_number) {
-      return;
-    }
-  }
-  select_row_and_scroll(switch_table, note_index);
-}
-
-// scrolling disbaled during move_playhead_with_scroll to prevent conflict
+// scrolling disabled during move_playhead_maybe_scroll to prevent conflict
 void enable_scrolling(NotesScene& notes_scene, const bool enabled) {
   get_reference(notes_scene.view.horizontalScrollBar()).setEnabled(enabled);
 }
 
-// in notes mode the switch table only shows one chord's notes at a time, so
-// the piano roll mirrors that rather than keep drawing every other chord's
-// notes alongside them
-auto get_shown_events(const Song& song, const int notes_mode_chord_number)
-    -> QList<NoteEvent> {
-  auto events = get_note_events(song);
-  if (notes_mode_chord_number != -1) {
-    events.removeIf([notes_mode_chord_number](const NoteEvent& event) -> bool {
-      return event.chord_number != notes_mode_chord_number;
-    });
-  }
-  return events;
+[[nodiscard]] auto get_label_height_semitones(const NotesScene& notes_scene)
+    -> double {
+  return pixels_to_semitones(QFontMetricsF(notes_scene.font()).height());
 }
 
-// greedily packs unpitched notes into the fewest lanes with no time overlap,
-// rather than giving every unpitched voice its own fixed lane -- voice
-// identity is carried by bar color (+ the legend) instead. Parallel to
-// events, with -1 for pitched events
-auto get_unpitched_lanes(const QList<NoteEvent>& events) -> QList<int> {
-  QList<int> lanes;
-  QList<double> lane_end_times;
-  for (const auto& event : events) {
-    if (event.is_pitched) {
-      lanes.push_back(-1);
-      continue;
-    }
-    const auto lane = static_cast<int>(
-        std::ranges::find_if(lane_end_times,
-                             [&event](const double end_time) -> bool {
-                               return end_time <= event.start_time_milliseconds;
-                             }) -
-        lane_end_times.begin());
-    if (lane == lane_end_times.size()) {
-      lane_end_times.push_back(0);
-    }
-    lane_end_times[lane] =
-        event.start_time_milliseconds + event.duration_milliseconds;
-    lanes.push_back(lane);
-  }
-  return lanes;
+// the time axis' ticks and labels, below the axis line
+[[nodiscard]] auto get_time_axis_height_semitones(const NotesScene& notes_scene)
+    -> double {
+  return pixels_to_semitones(TICK_LENGTH_PIXELS + TICK_TO_TEXT_GAP_PIXELS) +
+         get_label_height_semitones(notes_scene);
 }
 
-// sets the pitch axis' ticks to a note-name label at every octave (C) at or
-// above the lowest pitched note present, up through the highest octave that
-// still fits within a fixed margin above the highest note -- ticks beyond
-// either margin would just sit off the visible graph, so they're skipped --
-// and sizes its gutter to fit the widest label. Returns the horizontal axis'
-// midi number, a fixed few semitones below the lowest note (not snapped to
-// any tick), so the lowest note's bar never reads as glued to the axis line
-auto set_pitch_axis(NotesScene& notes_scene) -> double {
-  // how far below the lowest note the horizontal axis sits -- enough that
-  // the lowest note's bar never reads as glued to (or nearly touching) the
-  // axis line, without wasting a full octave of empty space underneath it
-  static const auto PIANO_ROLL_AXIS_PITCH_MARGIN_SEMITONES = 3.0;
-
-  auto& ticks = notes_scene.pitch_axis_midi_number_labels;
-  ticks.clear();
-  notes_scene.pitch_axis_width_pixels = PIANO_ROLL_SCENE_MARGIN;
-
-  auto min_midi = std::numeric_limits<double>::max();
-  auto max_midi = std::numeric_limits<double>::lowest();
-  for (const auto& event : notes_scene.note_events) {
-    if (event.is_pitched) {
-      const auto midi_number = frequency_to_midi_number(event.frequency);
-      min_midi = std::min(min_midi, midi_number);
-      max_midi = std::max(max_midi, midi_number);
-    }
-  }
-  if (min_midi > max_midi) {
-    return ORIGIN_MIDI_NUMBER;
-  }
-
-  const auto axis_pitch = min_midi - PIANO_ROLL_AXIS_PITCH_MARGIN_SEMITONES;
-  const auto top_pitch = max_midi + PIANO_ROLL_AXIS_PITCH_MARGIN_SEMITONES;
-  const auto first_octave =
-      C_0_MIDI +
-      to_int(std::ceil((axis_pitch - C_0_MIDI) / HALFSTEPS_PER_OCTAVE)) *
-          HALFSTEPS_PER_OCTAVE;
-  const auto last_octave =
-      C_0_MIDI +
-      to_int(std::floor((top_pitch - C_0_MIDI) / HALFSTEPS_PER_OCTAVE)) *
-          HALFSTEPS_PER_OCTAVE;
-
-  const auto font_metrics = QFontMetricsF(notes_scene.font());
-  auto max_label_width = 0.0;
-  for (auto midi_value = first_octave; midi_value <= last_octave;
-       midi_value = midi_value + HALFSTEPS_PER_OCTAVE) {
-    const auto label = get_note_name(midi_value);
-    max_label_width =
-        std::max(max_label_width, font_metrics.horizontalAdvance(label));
-    ticks.emplace_back(midi_value, label);
-  }
-  notes_scene.pitch_axis_width_pixels +=
-      max_label_width + TICK_TO_TEXT_GAP_PIXELS + TICK_LENGTH_PIXELS;
-
-  return axis_pitch;
-}
-
-void draw_note_bars(NotesScene& notes_scene, const int number_of_pitched_voices,
-                    const double origin_midi_number) {
-  static const auto PIANO_ROLL_NOTE_BAR_THICKNESS = 4.0;
-  static const auto PIANO_ROLL_UNPITCHED_LANE_GAP = 30.0;
-
-  const auto& note_events = notes_scene.note_events;
-  const auto unpitched_lanes = get_unpitched_lanes(note_events);
-  const auto bar_thickness_semitones =
-      pixels_to_semitones(PIANO_ROLL_NOTE_BAR_THICKNESS);
-  const auto lane_height_semitones = pixels_to_semitones(UNPITCHED_LANE_HEIGHT);
-  // unpitched lanes stack downwards from here
-  const auto unpitched_lanes_top_midi_number =
-      origin_midi_number - pixels_to_semitones(PIANO_ROLL_UNPITCHED_LANE_GAP);
-
-  auto& note_bars = notes_scene.note_bars;
-  for (auto event_index = 0; event_index < note_events.size(); ++event_index) {
-    const auto& event = note_events.at(event_index);
-    const auto width = get_note_bar_width_milliseconds(
-        notes_scene, event.duration_milliseconds);
-
-    const auto is_pitched = event.is_pitched;
-    // pitched bars center on their exact pitch line (one semitone = 6px);
-    // unpitched lanes are much taller 20px bands, so their bars center
-    // within the band instead. Using the band offset for pitched notes too
-    // would push low notes' bars several pixels below their true pitch line
-    // -- enough to dip below the horizontal axis for the lowest notes in a
-    // song.
-    const auto bar_center_midi_number =
-        is_pitched
-            ? frequency_to_midi_number(event.frequency)
-            : unpitched_lanes_top_midi_number -
-                  (unpitched_lanes.at(event_index) * lane_height_semitones) -
-                  (lane_height_semitones / 2);
-
-    const auto global_voice_index =
-        is_pitched ? event.voice_number
-                   : number_of_pitched_voices + event.voice_number;
-    auto& note_bar = get_reference(notes_scene.addRect(
-        event.start_time_milliseconds,
-        bar_center_midi_number - (bar_thickness_semitones / 2), width,
-        bar_thickness_semitones, QPen(Qt::NoPen),
-        QBrush(get_voice_color(global_voice_index))));
-    // lets the double-click event filter trace a clicked rect back to the
-    // NoteEvent (and thus chord/note) it represents
-    note_bar.setData(0, event_index);
-    note_bars.push_back(&note_bar);
-  }
-}
-
-// stops the playback timer driving the playhead, and gives scrolling back
-// to the user; shared by stopping playback early and reaching its end
 void end_playhead_animation(NotesScene& notes_scene) {
   notes_scene.playhead_timer.stop();
   notes_scene.playhead_active = false;
   enable_scrolling(notes_scene, true);
 }
 
-// painter is in device pixels; scene_transform maps scene to device pixels
-void paint_time_axis_ticks(const NotesScene& notes_scene, QPainter& painter,
-                           const QTransform& scene_transform) {
-  static const auto TARGET_PIXELS_PER_TICK = 80.0;
-  static const auto TWO = 2.0;
-  static const auto FIVE = 5.0;
-  static const auto TEN = 10.0;
-
-  const auto target_milliseconds_per_tick = TARGET_PIXELS_PER_TICK *
-                                            MILLISECONDS_PER_SECOND /
-                                            notes_scene.pixels_per_second;
-  // find the nearest upper bound which is 1/2/5 followed by 0s
-  const auto floor_power_of_ten =
-      std::pow(TEN, std::floor(std::log10(target_milliseconds_per_tick)));
-  auto milliseconds_per_tick = TEN * floor_power_of_ten;
-  if (target_milliseconds_per_tick <= floor_power_of_ten) {
-    milliseconds_per_tick = floor_power_of_ten;
-  } else if (target_milliseconds_per_tick <= TWO * floor_power_of_ten) {
-    milliseconds_per_tick = TWO * floor_power_of_ten;
-  } else if (target_milliseconds_per_tick <= FIVE * floor_power_of_ten) {
-    milliseconds_per_tick = FIVE * floor_power_of_ten;
-  }
-
-  const auto origin_midi_number = notes_scene.origin_midi_number;
-  // lower pitches are further down
-  const auto tick_bottom_midi_number =
-      origin_midi_number - pixels_to_semitones(TICK_LENGTH_PIXELS);
-  for (auto step_number = 0; step_number * milliseconds_per_tick <=
-                             notes_scene.time_axis_max_time_milliseconds;
-       ++step_number) {
-    // relative to the start of the axis
-    const auto time_milliseconds = step_number * milliseconds_per_tick;
-    const auto tick_milliseconds =
-        notes_scene.milliseconds_at_origin + time_milliseconds;
-    // map lines instead of drawing in scene units so the pen isn't scaled
-    painter.drawLine(scene_transform.map(
-        QLineF(tick_milliseconds, origin_midi_number, tick_milliseconds,
-               tick_bottom_midi_number)));
-    const auto tick_bottom_pixels = scene_transform.map(
-        QPointF(tick_milliseconds, tick_bottom_midi_number));
-    const auto label = NotesScene::tr("%1 s").arg(
-        QString::number(time_milliseconds / MILLISECONDS_PER_SECOND));
-    // centered on tick, except the first, which shouldn't go left of the pitch.
-    // empty rectangle is anchor point
-    painter.drawText(
-        QRectF(tick_bottom_pixels.x(),
-               tick_bottom_pixels.y() + TICK_TO_TEXT_GAP_PIXELS, 0, 0),
-        static_cast<int>((step_number == 0 ? Qt::AlignLeft : Qt::AlignHCenter) |
-                         Qt::AlignTop | Qt::TextDontClip),
-        label);
-  }
+[[nodiscard]] auto in_selected_rows(const TableSelection& selection,
+                                    const int row_number) -> bool {
+  const auto first_row_number = selection.first_row_number;
+  return row_number >= first_row_number &&
+         row_number < first_row_number + selection.number_of_rows;
 }
-
-struct PitchAxis : public QWidget {
-  const NotesScene& notes_scene;
-
-  PitchAxis(const NotesScene& notes_scene_input, QWidget& parent_widget)
-      : QWidget(&parent_widget), notes_scene(notes_scene_input) {
-    // match the notes' background
-    setBackgroundRole(
-        get_reference(notes_scene.view.viewport()).backgroundRole());
-    setAutoFillBackground(true);
-  }
-
-  void paintEvent(QPaintEvent* /*event_pointer*/) override {
-    QPainter painter(this);
-    // the scene's font, which set_pitch_axis measured the labels with
-    painter.setFont(notes_scene.font());
-    painter.setPen(notes_scene.palette().color(QPalette::WindowText));
-    const auto& view = notes_scene.view;
-    const auto viewport_transform = view.viewportTransform();
-    // the axis is level with the view
-    const auto viewport_top_pixels =
-        get_reference(view.viewport()).geometry().top();
-    // the ticks touch the notes' left edge
-    const auto tick_right_x_pixels = static_cast<double>(width());
-    const auto tick_left_x_pixels = tick_right_x_pixels - TICK_LENGTH_PIXELS;
-    for (const auto& [tick_midi_number, label] :
-         notes_scene.pitch_axis_midi_number_labels) {
-      const auto tick_y_pixels =
-          viewport_top_pixels +
-          viewport_transform.map(QPointF(0, tick_midi_number)).y();
-      painter.drawLine(QLineF(tick_left_x_pixels, tick_y_pixels,
-                              tick_right_x_pixels, tick_y_pixels));
-      // empty rectangle is anchor point
-      painter.drawText(QRectF(tick_left_x_pixels - TICK_TO_TEXT_GAP_PIXELS,
-                              tick_y_pixels, 0, 0),
-                       Qt::AlignRight | Qt::AlignVCenter | Qt::TextDontClip,
-                       label);
-    }
-  }
-};
 
 }  // namespace
 
-void apply_selection_highlight(NotesScene& notes_scene) {
+void highlight_selected_notes(NotesScene& notes_scene) {
   static const auto PIANO_ROLL_HIGHLIGHT_PEN_WIDTH = 2.0;
 
-  const auto& song = notes_scene.window_body.song;
   const auto& selection = notes_scene.selection;
   const auto& note_events = notes_scene.note_events;
 
   const auto row_type = selection.row_type;
-  const auto first_row_number = selection.first_row_number;
-  const auto number_of_rows = selection.number_of_rows;
   const auto is_chord_selection = row_type == RowType::chord_type;
   const auto is_note_selection = is_note_type(row_type);
 
-  const auto in_selected_rows = [first_row_number,
-                                 number_of_rows](const int row_number) -> bool {
-    return row_number >= first_row_number &&
-           row_number < first_row_number + number_of_rows;
-  };
-  // a chord-row selection highlights every note in the selected chords, a
-  // note-row selection highlights only same-kind notes at those row
-  // numbers within their one parent chord. Voice-row selections (and no
-  // selection at all, encoded as number_of_rows == 0) have no timeline
-  // position and always highlight nothing.
-  const auto is_selected = [&](const NoteEvent& event) -> bool {
-    if (is_chord_selection) {
-      return in_selected_rows(event.chord_number);
-    }
-    return is_note_selection && event.chord_number == selection.chord_number &&
-           event.is_pitched == (row_type == RowType::pitched_note_type) &&
-           in_selected_rows(event.note_number);
-  };
-
-  // styles each note bar's pen (note_bars is parallel to note_events), leaving
-  // highlighted_bounds as the union of the highlighted bars' scene bounds (a
-  // null rect if none are highlighted) so it can be scrolled into view below
+  // highlight notes in notes_scene.selection
+  // calculate bounding box as highlighted_bounds
   QRectF highlighted_bounds;
   auto& note_bars = notes_scene.note_bars;
   Q_ASSERT(note_bars.size() == note_events.size());
   for (auto event_index = 0; event_index < note_bars.size(); ++event_index) {
     auto& note_bar = get_reference(note_bars.at(event_index));
-    if (is_selected(note_events.at(event_index))) {
-      // cosmetic so the highlight stroke stays a constant device-pixel
-      // width instead of stretching with the notes view's horizontal zoom
-      // transform (see set_pixels_per_second) -- otherwise at high zoom
-      // the selected note's right edge is oversized enough to look like a
-      // stray, unlabeled extra tick past the note's true end time
+    const auto& event = note_events.at(event_index);
+    const auto is_selected =
+        is_chord_selection ? in_selected_rows(selection, event.chord_number)
+                           : is_note_selection &&
+                                 event.chord_number == selection.chord_number &&
+                                 event.is_pitched ==
+                                     (row_type == RowType::pitched_note_type) &&
+                                 in_selected_rows(selection, event.note_number);
+    if (is_selected) {
       auto highlight_pen =
           QPen(notes_scene.palette().color(QPalette::WindowText),
                PIANO_ROLL_HIGHLIGHT_PEN_WIDTH);
@@ -465,30 +197,30 @@ void apply_selection_highlight(NotesScene& notes_scene) {
       note_bar.setPen(QPen(Qt::NoPen));
     }
   }
+  notes_scene.highlighted_bounds = highlighted_bounds;
+}
 
-  const auto has_selection =
-      (is_chord_selection || is_note_selection) && number_of_rows > 0;
-
-  if (!has_selection) {
-    if (!notes_scene.playhead_active) {
-      hide_playhead(notes_scene);
-    }
+void move_playhead_to_selection(NotesScene& notes_scene) {
+  // playback handles the playhead and scrolling
+  if (notes_scene.playhead_active) {
     return;
   }
 
-  const auto range_start_milliseconds =
-      get_selection_time_bounds(song, selection).first;
+  const auto& selection = notes_scene.selection;
+  const auto row_type = selection.row_type;
 
-  // playback already owns the cursor line while it's running, and so does
-  // an in-progress manual drag (which set it more precisely than a chord's
-  // start time); a selection change caused by select_chord_rows() itself
-  // shouldn't reposition the cursor either, since it's just
-  // reporting where the cursor already is -- don't yank it away from any
-  // of the three just because the table selection changed underneath it
-  if (!notes_scene.playhead_active && !notes_scene.playhead_dragging &&
-      !notes_scene.selecting_chord_from_playhead) {
-    move_playhead_with_scroll(notes_scene, range_start_milliseconds, false);
+  // selection is empty for voice selection and/or zero rows
+  if ((row_type != RowType::chord_type && !is_note_type(row_type)) ||
+      selection.number_of_rows == 0) {
+    hide_playhead(notes_scene);
+    return;
   }
+
+  move_playhead_maybe_scroll(
+      notes_scene,
+      get_selection_time_bounds(notes_scene.window_body.song, selection).first,
+      false);
+  const auto& highlighted_bounds = notes_scene.highlighted_bounds;
   if (!highlighted_bounds.isNull()) {
     notes_scene.view.ensureVisible(highlighted_bounds,
                                    static_cast<int>(PIANO_ROLL_SCENE_MARGIN),
@@ -504,7 +236,16 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
 
   const auto notes_mode_chord_number = get_parent_chord_number(
       notes_scene.window_body.switch_column.switch_table);
-  notes_scene.note_events = get_shown_events(song, notes_mode_chord_number);
+  // in notes mode the switch table only shows one chord's notes at a time, so
+  // the piano roll mirrors that rather than keep drawing every other chord's
+  // notes alongside them
+  notes_scene.note_events = get_note_events(song);
+  if (notes_mode_chord_number != -1) {
+    notes_scene.note_events.removeIf(
+        [notes_mode_chord_number](const NoteEvent& event) -> bool {
+          return event.chord_number != notes_mode_chord_number;
+        });
+  }
   notes_scene.chord_start_times = get_chord_start_times(song);
 
   // in notes mode the axis should only span the window during which this
@@ -528,25 +269,83 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
                                             milliseconds_at_origin);
   }
 
-  const auto origin_midi_number = set_pitch_axis(notes_scene);
-  draw_time_axis(notes_scene, origin_midi_number, max_time_milliseconds);
-  draw_note_bars(notes_scene, static_cast<int>(song.pitched_voices.size()),
-                 origin_midi_number);
+  set_pitch_axis(notes_scene.pitch_axis, notes_scene.note_events);
+  draw_time_axis(notes_scene, max_time_milliseconds);
+
+  static const auto NOTE_BAR_HEIGHT_SEMITONES = 0.7;
+  // between the time axis' labels and the first unpitched lane
+  static const auto TIME_LABEL_TO_UNPITCHED_LANES_GAP_SEMITONES = 0.7;
+  static const auto UNPITCHED_LANE_HEIGHT_SEMITONES = 1.0;
+
+  const auto number_of_pitched_voices =
+      static_cast<int>(song.pitched_voices.size());
+  const auto origin_midi_number = notes_scene.pitch_axis.origin_midi_number;
+  const auto time_axis_height_semitones =
+      get_time_axis_height_semitones(notes_scene);
+
+  const auto& note_events = notes_scene.note_events;
+  QList<double> lane_end_times;
+  const auto unpitched_lanes_top_midi_number =
+      origin_midi_number - time_axis_height_semitones -
+      TIME_LABEL_TO_UNPITCHED_LANES_GAP_SEMITONES;
+
+  auto& note_bars = notes_scene.note_bars;
+  for (auto event_index = 0; event_index < note_events.size(); ++event_index) {
+    const auto& event = note_events.at(event_index);
+    const auto width = get_note_bar_width_milliseconds(
+        notes_scene, event.duration_milliseconds);
+
+    const auto is_pitched = event.is_pitched;
+    // pitched bars center on their exact pitch line
+    auto bar_center_midi_number = 0.0;
+    if (is_pitched) {
+      bar_center_midi_number = frequency_to_midi_number(event.frequency);
+    } else {
+      // unpitched notes go into the first available lane, regardless of voice
+      // colors distinguish voices instead
+      const auto free_lane_number = static_cast<int>(
+          std::ranges::find_if(lane_end_times,
+                               [&event](const double end_time) -> bool {
+                                 return end_time <=
+                                        event.start_time_milliseconds;
+                               }) -
+          lane_end_times.begin());
+      const auto end_time =
+          event.start_time_milliseconds + event.duration_milliseconds;
+      if (free_lane_number == lane_end_times.size()) {
+        lane_end_times.push_back(end_time);
+      } else {
+        lane_end_times[free_lane_number] = end_time;
+      }
+      // unpitched bars center within their lane
+      bar_center_midi_number =
+          unpitched_lanes_top_midi_number -
+          (free_lane_number * UNPITCHED_LANE_HEIGHT_SEMITONES) -
+          (UNPITCHED_LANE_HEIGHT_SEMITONES / 2);
+    }
+
+    const auto global_voice_index =
+        is_pitched ? event.voice_number
+                   : number_of_pitched_voices + event.voice_number;
+    auto& note_bar = get_reference(notes_scene.addRect(
+        event.start_time_milliseconds,
+        bar_center_midi_number - (NOTE_BAR_HEIGHT_SEMITONES / 2), width,
+        NOTE_BAR_HEIGHT_SEMITONES, QPen(Qt::NoPen),
+        QBrush(get_voice_color(global_voice_index))));
+    // lets a click event trace back to the NoteEvent
+    note_bar.setData(NOTE_EVENT_NUMBER_KEY, event_index);
+    note_bars.push_back(&note_bar);
+  }
 
   // the axes' labels aren't items, so make room for them by hand: the time
   // axis' below the axis line, and the pitch axis' half a label above and
   // below its outermost ticks
-  const auto label_height_semitones =
-      pixels_to_semitones(QFontMetricsF(notes_scene.font()).height());
-  const auto time_axis_labels_height_semitones =
-      pixels_to_semitones(TICK_LENGTH_PIXELS + TICK_TO_TEXT_GAP_PIXELS) +
-      label_height_semitones;
-  auto content_rect = notes_scene.itemsBoundingRect().united(
-      QRectF(milliseconds_at_origin,
-             origin_midi_number - time_axis_labels_height_semitones, 0,
-             time_axis_labels_height_semitones));
+  const auto label_height_semitones = get_label_height_semitones(notes_scene);
+  auto content_rect = notes_scene.itemsBoundingRect().united(QRectF(
+      milliseconds_at_origin, origin_midi_number - time_axis_height_semitones,
+      0, time_axis_height_semitones));
   const auto& pitch_axis_midi_number_labels =
-      notes_scene.pitch_axis_midi_number_labels;
+      notes_scene.pitch_axis.midi_number_labels;
   if (!pitch_axis_midi_number_labels.empty()) {
     // ticks go from the lowest pitch up
     const auto lowest_midi_number =
@@ -634,7 +433,12 @@ void zoom_out_piano_roll(NotesScene& notes_scene) {
 void set_piano_roll_selection(NotesScene& notes_scene,
                               const TableSelection& selection) {
   notes_scene.selection = selection;
-  apply_selection_highlight(notes_scene);
+  highlight_selected_notes(notes_scene);
+  // the playhead is already in the right place if the piano roll itself
+  // selected these rows
+  if (!notes_scene.selecting_rows_from_piano_roll) {
+    move_playhead_to_selection(notes_scene);
+  }
 }
 
 void start_piano_roll_playhead(NotesScene& notes_scene,
@@ -649,7 +453,7 @@ void start_piano_roll_playhead(NotesScene& notes_scene,
   notes_scene.playhead_elapsed_timer.restart();
   notes_scene.playhead_active = true;
 
-  // decides which transition move_playhead_with_scroll() should run, based on
+  // decides which transition move_playhead_maybe_scroll() should run, based on
   // where the playhead is starting relative to the view's current
   // (not-yet-moved) center -- see PlayheadTransition
   auto& view = notes_scene.view;
@@ -666,14 +470,14 @@ void start_piano_roll_playhead(NotesScene& notes_scene,
         initial_center_milliseconds;
   }
 
-  move_playhead_with_scroll(notes_scene, baseline_milliseconds);
+  move_playhead_maybe_scroll(notes_scene, baseline_milliseconds);
   notes_scene.playhead_timer.start(PIANO_ROLL_TIMER_INTERVAL_MILLISECONDS);
 }
 
 void stop_piano_roll_playhead(NotesScene& notes_scene) {
   end_playhead_animation(notes_scene);
   notes_scene.playhead_transition = PlayheadTransition::none;
-  apply_selection_highlight(notes_scene);
+  move_playhead_to_selection(notes_scene);
 }
 
 void update_playhead_position(NotesScene& notes_scene) {
@@ -683,16 +487,22 @@ void update_playhead_position(NotesScene& notes_scene) {
   const auto current_milliseconds =
       notes_scene.playback_start_milliseconds +
       static_cast<double>(notes_scene.playhead_elapsed_timer.elapsed());
+  const auto select_chord_row =
+      !notes_scene.chord_start_times.empty() && is_showing_chords(notes_scene);
   if (current_milliseconds >= notes_scene.playhead_end_milliseconds) {
     end_playhead_animation(notes_scene);
-    move_playhead_with_scroll(notes_scene,
-                              notes_scene.playhead_end_milliseconds);
-    select_chord_row_at_time(notes_scene,
-                             notes_scene.playhead_end_milliseconds);
+    move_playhead_maybe_scroll(notes_scene,
+                               notes_scene.playhead_end_milliseconds);
+    if (select_chord_row) {
+      select_chord_row_at_time(notes_scene,
+                               notes_scene.playhead_end_milliseconds);
+    }
     return;
   }
-  move_playhead_with_scroll(notes_scene, current_milliseconds);
-  select_chord_row_at_time(notes_scene, current_milliseconds);
+  move_playhead_maybe_scroll(notes_scene, current_milliseconds);
+  if (select_chord_row) {
+    select_chord_row_at_time(notes_scene, current_milliseconds);
+  }
 }
 
 auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
@@ -738,7 +548,8 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       // driven animation, the same way it takes over from a stale
       // selection-driven position in move_playhead_without_scroll()
       if (playhead_active) {
-        stop_piano_roll_playhead(*this);
+        end_playhead_animation(*this);
+        playhead_transition = PlayheadTransition::none;
       }
       playhead_dragging = true;
       const auto maybe_note_event_number =
@@ -748,8 +559,10 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       if (!chord_start_times.empty()) {
         drag_start_chord_number =
             get_chord_number_at_position(*this, mouse_event.pos());
-        select_chord_rows(*this, drag_start_chord_number,
-                          drag_start_chord_number);
+        if (is_showing_chords(*this)) {
+          select_chord_rows(*this, drag_start_chord_number,
+                            drag_start_chord_number);
+        }
       }
       // while in note mode, clicking directly on a note bar also selects
       // that note's own row in the switch table -- mirroring the
@@ -763,10 +576,32 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       if (maybe_note_event_number.has_value()) {
         auto& switch_table = window_body.switch_column.switch_table;
         const auto& note_event = note_events.at(*maybe_note_event_number);
+        const auto is_pitched = note_event.is_pitched;
         if (switch_table.delegate.current_row_type ==
-            (note_event.is_pitched ? RowType::pitched_note_type
-                                   : RowType::unpitched_note_type)) {
-          select_note_row_for_bar(switch_table, note_event);
+            (is_pitched ? RowType::pitched_note_type
+                        : RowType::unpitched_note_type)) {
+          Q_ASSERT(
+              (is_pitched
+                   ? switch_table.pitched_notes_model.parent_chord_number
+                   : switch_table.unpitched_notes_model.parent_chord_number) ==
+              note_event.chord_number);
+          const auto note_number = note_event.note_number;
+          // for performance, skip if right row is already selected
+          auto already_selected = false;
+          if (!get_selection_model(switch_table).selection().empty()) {
+            const auto& range = get_only_range(switch_table);
+            already_selected =
+                range.top() == note_number && range.bottom() == note_number;
+          }
+          if (!already_selected) {
+            selecting_rows_from_piano_roll = true;
+            select_row_and_scroll(
+                switch_table,
+                is_pitched
+                    ? switch_table.pitched_notes_model.index(note_number, 0)
+                    : switch_table.unpitched_notes_model.index(note_number, 0));
+            selecting_rows_from_piano_roll = false;
+          }
         }
       }
       return true;
@@ -783,7 +618,7 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       show_selection_rectangle(
           *this, std::min(drag_start_milliseconds, current_milliseconds),
           std::max(drag_start_milliseconds, current_milliseconds));
-      if (!chord_start_times.empty()) {
+      if (!chord_start_times.empty() && is_showing_chords(*this)) {
         select_chord_rows(
             *this, drag_start_chord_number,
             get_chord_number_at_position(*this, mouse_event.pos()));
@@ -878,7 +713,52 @@ void NotesScene::drawForeground(QPainter* const painter_pointer,
   // make sure that the painter's font matches the scene's font
   painter.setFont(font());
   painter.setPen(palette().color(QPalette::WindowText));
-  paint_time_axis_ticks(*this, painter, scene_transform);
+
+  static const auto TARGET_PIXELS_PER_TICK = 80.0;
+  static const auto TWO = 2.0;
+  static const auto FIVE = 5.0;
+  static const auto TEN = 10.0;
+
+  const auto target_milliseconds_per_tick =
+      TARGET_PIXELS_PER_TICK * MILLISECONDS_PER_SECOND / pixels_per_second;
+  // find the nearest upper bound which is 1/2/5 followed by 0s
+  const auto floor_power_of_ten =
+      std::pow(TEN, std::floor(std::log10(target_milliseconds_per_tick)));
+  auto milliseconds_per_tick = TEN * floor_power_of_ten;
+  if (target_milliseconds_per_tick <= floor_power_of_ten) {
+    milliseconds_per_tick = floor_power_of_ten;
+  } else if (target_milliseconds_per_tick <= TWO * floor_power_of_ten) {
+    milliseconds_per_tick = TWO * floor_power_of_ten;
+  } else if (target_milliseconds_per_tick <= FIVE * floor_power_of_ten) {
+    milliseconds_per_tick = FIVE * floor_power_of_ten;
+  }
+
+  const auto origin_midi_number = pitch_axis.origin_midi_number;
+  const auto tick_bottom_midi_number =
+      origin_midi_number - pixels_to_semitones(TICK_LENGTH_PIXELS);
+  for (auto step_number = 0;
+       step_number * milliseconds_per_tick <= time_axis_max_time_milliseconds;
+       ++step_number) {
+    // relative to the start of the axis
+    const auto time_milliseconds = step_number * milliseconds_per_tick;
+    const auto tick_milliseconds = milliseconds_at_origin + time_milliseconds;
+    // map lines instead of drawing in scene units so the pen isn't scaled
+    painter.drawLine(scene_transform.map(
+        QLineF(tick_milliseconds, origin_midi_number, tick_milliseconds,
+               tick_bottom_midi_number)));
+    const auto tick_bottom_pixels = scene_transform.map(
+        QPointF(tick_milliseconds, tick_bottom_midi_number));
+    const auto label = tr("%1 s").arg(
+        QString::number(time_milliseconds / MILLISECONDS_PER_SECOND));
+    // centered on tick, except the first, which shouldn't go left of the pitch.
+    // empty rectangle is anchor point
+    painter.drawText(
+        QRectF(tick_bottom_pixels.x(),
+               tick_bottom_pixels.y() + TICK_TO_TEXT_GAP_PIXELS, 0, 0),
+        static_cast<int>((step_number == 0 ? Qt::AlignLeft : Qt::AlignHCenter) |
+                         Qt::AlignTop | Qt::TextDontClip),
+        label);
+  }
 }
 
 auto pixels_to_semitones(const double pixels) -> double {
@@ -888,13 +768,6 @@ auto pixels_to_semitones(const double pixels) -> double {
 auto get_notes_view_transform(const NotesScene& notes_scene) -> QTransform {
   return QTransform::fromScale(get_pixels_per_millisecond(notes_scene),
                                -PIXELS_PER_SEMITONE);
-}
-
-void fit_pitch_axis(NotesScene& notes_scene) {
-  auto& pitch_axis = notes_scene.pitch_axis;
-  pitch_axis.setFixedWidth(
-      static_cast<int>(std::ceil(notes_scene.pitch_axis_width_pixels)));
-  pitch_axis.update();
 }
 
 auto get_pixels_per_millisecond(const NotesScene& notes_scene) -> double {
@@ -928,10 +801,10 @@ void set_pixels_per_second(NotesScene& notes_scene,
   }
 }
 
-void draw_time_axis(NotesScene& notes_scene, const double origin_midi_number,
+void draw_time_axis(NotesScene& notes_scene,
                     const double max_time_milliseconds) {
   notes_scene.time_axis_max_time_milliseconds = max_time_milliseconds;
-  notes_scene.origin_midi_number = origin_midi_number;
+  const auto origin_midi_number = notes_scene.pitch_axis.origin_midi_number;
   auto axis_pen = QPen(notes_scene.palette().color(QPalette::WindowText));
   // dont change width after zoom
   axis_pen.setCosmetic(true);
@@ -968,9 +841,9 @@ void hide_selection_rectangle(NotesScene& notes_scene) {
   notes_scene.update();
 }
 
-void move_playhead_with_scroll(NotesScene& notes_scene,
-                               const double time_milliseconds,
-                               const bool follow_view) {
+void move_playhead_maybe_scroll(NotesScene& notes_scene,
+                                const double time_milliseconds,
+                                const bool follow_view) {
   // how long the view takes to catch up to the playhead
   // if playback is shorter than this, the view won't fully catch up
   static const auto PLAYHEAD_CATCHUP_MILLISECONDS = 400.0;
