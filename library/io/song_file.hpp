@@ -25,4 +25,4 @@ auto open_or_import(MainWindow& main_window, const QString& filename) -> bool;
 
 auto maybe_restore_recovery(MainWindow& main_window) -> bool;
 
-void connect_recovery_timer(WindowBody& window_body);
+void connect_save_backup_timer(WindowBody& window_body);

@@ -40,7 +40,7 @@ void Tester::test_voice_error() {
   QFETCH(const QString, error_message);
 
   auto& window_body = main_window.window_body;
-  auto& chords_model = window_body.switch_column.switch_table.chords_model;
+  auto& chords_model = window_body.table_with_heading.switch_table.chords_model;
   const auto old_current_file = window_body.current_file;
   const auto old_chord_count = chords_model.rowCount(QModelIndex());
   QVERIFY(old_chord_count > 0);
@@ -99,7 +99,7 @@ void Tester::test_edit_rejected() {
   QFETCH(const QString, warning_message);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
 
@@ -142,7 +142,7 @@ void Tester::test_remove_voice_reassigns_notes() {
   QFETCH(const QString, warning_message);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& song = window_body.song;
   const auto voice_row_type =
@@ -202,7 +202,7 @@ void Tester::test_remove_voice_reassigns_notes() {
 // voice_name already agree with each other.
 void Tester::test_remove_voice_row_consistent_during_warning() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& song = window_body.song;
 
@@ -266,7 +266,7 @@ void Tester::test_remove_last_voice_disables_action() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   const auto voice_row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
 
@@ -306,7 +306,7 @@ void Tester::test_paste_stale_voice() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
   auto& back_to_chords_action =
       main_window.song_menu_bar.view_menu.back_to_chords_action;
@@ -384,7 +384,7 @@ void Tester::test_paste_voice_after_insert() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
   auto& back_to_chords_action =
       main_window.song_menu_bar.view_menu.back_to_chords_action;
@@ -446,7 +446,7 @@ void Tester::test_paste_chord_voice_after_insert() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
   auto& back_to_chords_action =
       main_window.song_menu_bar.view_menu.back_to_chords_action;
@@ -555,7 +555,7 @@ void Tester::test_voice_velocity_ratio() {
   QFETCH(const QString, status);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   open_text(main_window, text);
 
@@ -603,7 +603,7 @@ void Tester::test_set_voice_name() {
   QFETCH(const QString, new_name);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, row_type, -1);
@@ -642,7 +642,7 @@ void Tester::test_rename_voice_renames_notes() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& song = window_body.song;
 
@@ -712,7 +712,7 @@ void Tester::test_voice_paste_insert_disabled() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& paste_menu = main_window.song_menu_bar.edit_menu.paste_menu;
 
   switch_to(main_window, row_type, -1);
@@ -746,7 +746,7 @@ void Tester::test_voice_velocity_ratio_cells() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
 
   open_text(main_window, make_voice_song_xml({"A", "B"}, {"C", "D"}));
@@ -797,7 +797,7 @@ void Tester::test_paste_voice_after_remove() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
   auto& back_to_chords_action =
       main_window.song_menu_bar.view_menu.back_to_chords_action;
@@ -890,7 +890,7 @@ void Tester::test_paste_unknown_voice() {
   QFETCH(const QList<QString>, warnings);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& song = window_body.song;
 
   open_text(main_window,
@@ -940,7 +940,7 @@ void Tester::test_voice_name_delete_disabled() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& delete_cells_action =
       main_window.song_menu_bar.edit_menu.delete_cells_action;
 
@@ -966,7 +966,7 @@ void Tester::test_insert_voice_unique_name() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& song = window_body.song;
   const auto row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
@@ -1015,7 +1015,7 @@ void Tester::test_paste_voice_name_rejected() {
   QFETCH(const QString, mime_type);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& song = window_body.song;
 
   switch_to(main_window, row_type, -1);

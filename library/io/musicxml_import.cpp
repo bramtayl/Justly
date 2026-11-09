@@ -13,9 +13,7 @@
 #include "song/Song.hpp"
 
 auto get_bundled_python() -> const char* {
-#if defined(JUSTLY_SYSTEM_PYTHON)
-  return nullptr;
-#elif defined(Q_OS_WIN)
+#if defined(Q_OS_WIN)
   return "python/python.exe";
 #else
   return "python/bin/python3";

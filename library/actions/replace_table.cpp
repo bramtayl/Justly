@@ -8,7 +8,7 @@
 #include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "widgets/ControlsColumn.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 
 namespace {
@@ -46,7 +46,7 @@ void show_notes(SwitchTable& switch_table, RowsModel<SubNote>& notes_model,
     show_model(switch_table, notes_model, row_type);
   }
   if (new_note_number >= 0) {
-    select_row_and_scroll(switch_table, notes_model.index(new_note_number, 0));
+    select_row_and_scroll_to(switch_table, notes_model.index(new_note_number, 0));
   }
 }
 
@@ -74,7 +74,7 @@ void update_piano_roll_selection(PianoRollWidget& piano_roll_widget,
                                  const WindowBody& window_body) {
   set_piano_roll_selection(
       piano_roll_widget.notes_scene,
-      get_table_selection(window_body.switch_column.switch_table));
+      get_table_selection(window_body.table_with_heading.switch_table));
 }
 
 void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
@@ -86,7 +86,7 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
 
   const auto anything_selected = !selection.empty();
 
-  const auto& switch_table = window_body.switch_column.switch_table;
+  const auto& switch_table = window_body.table_with_heading.switch_table;
 
   const auto current_row_type = switch_table.delegate.current_row_type;
   const auto is_voice = is_voice_type(current_row_type);
@@ -100,7 +100,7 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
   song_menu_bar.play_menu.play_to_end_action.setEnabled(anything_selected &&
                                                         !is_voice);
 
-  const auto name_column_selected = dispatch_row_type(
+  const auto name_column_selected = apply_to_current_model(
       switch_table, [&selection](const auto& rows_model) -> bool {
         return selects_voice_name(rows_model, selection);
       });
@@ -128,8 +128,8 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
                    const RowType new_row_type, const int new_chord_number,
                    PianoRollWidget& piano_roll_widget,
                    const int new_note_number) {
-  auto& switch_column = window_body.switch_column;
-  auto& switch_table = switch_column.switch_table;
+  auto& table_with_heading = window_body.table_with_heading;
+  auto& switch_table = table_with_heading.switch_table;
   auto& view_menu = song_menu_bar.view_menu;
 
   auto& chords = window_body.song.chords;
@@ -158,7 +158,7 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
     show_model(switch_table, switch_table.chords_model, new_row_type);
 
     if (old_parent_chord_number >= 0) {
-      select_row_and_scroll(switch_table, switch_table.chords_model.index(
+      select_row_and_scroll_to(switch_table, switch_table.chords_model.index(
                                               old_parent_chord_number, 0));
     }
 
@@ -198,7 +198,7 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
     }
   }
 
-  switch_column.editing_text.setText(label_text);
+  table_with_heading.heading.setText(label_text);
 
   switch_table.delegate.current_row_type = new_row_type;
   auto& selection_model = get_selection_model(switch_table);

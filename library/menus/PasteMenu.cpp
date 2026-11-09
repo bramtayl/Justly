@@ -14,7 +14,7 @@
 #include "io/XMLDocument.hpp"
 #include "io/XMLValidator.hpp"
 #include "models/Cells.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
 
@@ -244,11 +244,11 @@ template <RowInterface SubRow>
 }
 
 void add_paste_insert(WindowBody& window_body, const int row_number) {
-  auto& switch_column = window_body.switch_column;
-  auto& switch_table = switch_column.switch_table;
+  auto& table_with_heading = window_body.table_with_heading;
+  auto& switch_table = table_with_heading.switch_table;
 
   maybe_push(window_body.undo_stack,
-             dispatch_row_type(switch_table,
+             apply_to_current_model(switch_table,
                                [&switch_table,
                                 row_number](auto& rows_model) -> QUndoCommand* {
                                  return make_paste_insert_command(
@@ -271,12 +271,12 @@ PasteMenu::PasteMenu(WindowBody& window_body)
 
   QObject::connect(
       &paste_over_action, &QAction::triggered, this, [&window_body]() -> auto {
-        auto& switch_table = window_body.switch_column.switch_table;
+        auto& switch_table = window_body.table_with_heading.switch_table;
 
-        const auto first_row_number = get_only_range(switch_table).top();
+        const auto first_row_number = get_selected_range(switch_table).top();
 
         maybe_push(window_body.undo_stack,
-                   dispatch_row_type(switch_table,
+                   apply_to_current_model(switch_table,
                                      [&switch_table, first_row_number](
                                          auto& rows_model) -> QUndoCommand* {
                                        return make_paste_cells_command(
@@ -291,6 +291,6 @@ PasteMenu::PasteMenu(WindowBody& window_body)
 
   QObject::connect(&paste_after_action, &QAction::triggered, this,
                    [&window_body]() -> auto {
-                     add_paste_insert(window_body, get_next_row(window_body));
+                     add_paste_insert(window_body, get_row_after_selection(window_body));
                    });
 }

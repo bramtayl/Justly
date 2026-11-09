@@ -10,8 +10,8 @@
 #include <QtWidgets/QScrollBar>
 
 #include "piano_roll/VoicesLegend.hpp"
-#include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
@@ -84,14 +84,14 @@ auto get_chord_number_at_position(const NotesScene& notes_scene,
 }
 
 auto is_showing_chords(const NotesScene& notes_scene) -> bool {
-  return notes_scene.window_body.switch_column.switch_table.delegate
+  return notes_scene.window_body.table_with_heading.switch_table.delegate
              .current_row_type == RowType::chord_type;
 }
 
 void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
                        const int to_chord_number) {
   Q_ASSERT(is_showing_chords(notes_scene));
-  auto& switch_table = notes_scene.window_body.switch_column.switch_table;
+  auto& switch_table = notes_scene.window_body.table_with_heading.switch_table;
   const auto number_of_chords =
       static_cast<int>(notes_scene.chord_start_times.size());
   Q_ASSERT(from_chord_number >= 0 && from_chord_number < number_of_chords);
@@ -101,7 +101,7 @@ void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
 
   // for performance, skip if the right rows are already selected
   if (!get_selection_model(switch_table).selection().empty()) {
-    const auto& range = get_only_range(switch_table);
+    const auto& range = get_selected_range(switch_table);
     if (range.top() == first_chord_number &&
         range.bottom() == last_chord_number) {
       return;
@@ -110,7 +110,7 @@ void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
 
   auto& chords_model = switch_table.chords_model;
   notes_scene.selecting_rows_from_piano_roll = true;
-  select_rows_and_scroll(switch_table,
+  select_rows_and_scroll_to(switch_table,
                          chords_model.index(first_chord_number, 0),
                          chords_model.index(last_chord_number, 0),
                          chords_model.index(to_chord_number, 0));
@@ -235,7 +235,7 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
   notes_scene.note_bars.clear();
 
   const auto notes_mode_chord_number = get_parent_chord_number(
-      notes_scene.window_body.switch_column.switch_table);
+      notes_scene.window_body.table_with_heading.switch_table);
   // in notes mode the switch table only shows one chord's notes at a time, so
   // the piano roll mirrors that rather than keep drawing every other chord's
   // notes alongside them
@@ -377,8 +377,8 @@ auto get_chords_time_bounds(const Song& song, const int first_chord_number,
   // NoteEvent, since only the selected chords' note end times matter
   const auto& chords = song.chords;
   auto play_state = get_play_state_before_chord(song, first_chord_number);
-  const auto baseline_milliseconds = play_state.current_time;
-  auto end_milliseconds = baseline_milliseconds;
+  const auto start_milliseconds = play_state.current_time;
+  auto end_milliseconds = start_milliseconds;
   walk_chords(
       play_state, chords, first_chord_number,
       std::min(first_chord_number + number_of_chords,
@@ -391,7 +391,7 @@ auto get_chords_time_bounds(const Song& song, const int first_chord_number,
             play_state, chord.unpitched_notes, 0,
             static_cast<int>(chord.unpitched_notes.size()), end_milliseconds);
       });
-  return {baseline_milliseconds, end_milliseconds};
+  return {start_milliseconds, end_milliseconds};
 }
 
 auto get_selection_time_bounds(const Song& song,
@@ -406,18 +406,18 @@ auto get_selection_time_bounds(const Song& song,
   Q_ASSERT(is_note_type(row_type));
   const auto chord_number = selection.chord_number;
   const auto play_state = get_play_state_at_chord(song, chord_number);
-  const auto baseline_milliseconds = play_state.current_time;
+  const auto start_milliseconds = play_state.current_time;
   const auto& chord = song.chords.at(chord_number);
   const auto first_row_number = selection.first_row_number;
   const auto number_of_rows = selection.number_of_rows;
-  return {baseline_milliseconds,
+  return {start_milliseconds,
           row_type == RowType::pitched_note_type
               ? get_notes_end_milliseconds(play_state, chord.pitched_notes,
                                            first_row_number, number_of_rows,
-                                           baseline_milliseconds)
+                                           start_milliseconds)
               : get_notes_end_milliseconds(play_state, chord.unpitched_notes,
                                            first_row_number, number_of_rows,
-                                           baseline_milliseconds)};
+                                           start_milliseconds)};
 }
 
 void zoom_in_piano_roll(NotesScene& notes_scene) {
@@ -442,13 +442,13 @@ void set_piano_roll_selection(NotesScene& notes_scene,
 }
 
 void start_piano_roll_playhead(NotesScene& notes_scene,
-                               const double baseline_milliseconds,
+                               const double start_milliseconds,
                                const double end_milliseconds) {
   static const auto PIANO_ROLL_TIMER_INTERVAL_MILLISECONDS = 33;
 
   enable_scrolling(notes_scene, false);
 
-  notes_scene.playback_start_milliseconds = baseline_milliseconds;
+  notes_scene.playback_start_milliseconds = start_milliseconds;
   notes_scene.playhead_end_milliseconds = end_milliseconds;
   notes_scene.playhead_elapsed_timer.restart();
   notes_scene.playhead_active = true;
@@ -462,7 +462,7 @@ void start_piano_roll_playhead(NotesScene& notes_scene,
           .boundingRect()
           .center()
           .x();
-  if (baseline_milliseconds <= initial_center_milliseconds) {
+  if (start_milliseconds <= initial_center_milliseconds) {
     notes_scene.playhead_transition = PlayheadTransition::left_of_center;
   } else {
     notes_scene.playhead_transition = PlayheadTransition::right_of_center;
@@ -470,7 +470,7 @@ void start_piano_roll_playhead(NotesScene& notes_scene,
         initial_center_milliseconds;
   }
 
-  move_playhead_maybe_scroll(notes_scene, baseline_milliseconds);
+  move_playhead_maybe_scroll(notes_scene, start_milliseconds);
   notes_scene.playhead_timer.start(PIANO_ROLL_TIMER_INTERVAL_MILLISECONDS);
 }
 
@@ -574,7 +574,7 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       // mode every note is drawn, and in notes mode the chord's notes of
       // the other kind are drawn too, neither of which has a row to select
       if (maybe_note_event_number.has_value()) {
-        auto& switch_table = window_body.switch_column.switch_table;
+        auto& switch_table = window_body.table_with_heading.switch_table;
         const auto& note_event = note_events.at(*maybe_note_event_number);
         const auto is_pitched = note_event.is_pitched;
         if (switch_table.delegate.current_row_type ==
@@ -589,13 +589,13 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
           // for performance, skip if right row is already selected
           auto already_selected = false;
           if (!get_selection_model(switch_table).selection().empty()) {
-            const auto& range = get_only_range(switch_table);
+            const auto& range = get_selected_range(switch_table);
             already_selected =
                 range.top() == note_number && range.bottom() == note_number;
           }
           if (!already_selected) {
             selecting_rows_from_piano_roll = true;
-            select_row_and_scroll(
+            select_row_and_scroll_to(
                 switch_table,
                 is_pitched
                     ? switch_table.pitched_notes_model.index(note_number, 0)

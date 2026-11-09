@@ -27,21 +27,19 @@ struct SwitchTable : public QTableView {
   [[nodiscard]] auto minimumSizeHint() const -> QSize override;
 };
 
-// dispatches on the current row type, calling visitor with a reference to
-// the matching model member; Table may be SwitchTable or const SwitchTable
-template <typename Table, typename Visitor>
-auto dispatch_row_type(Table& switch_table, Visitor visitor) {
+template <typename Table, typename AFunction>
+auto apply_to_current_model(Table& switch_table, AFunction a_function) {
   switch (switch_table.delegate.current_row_type) {
     case RowType::chord_type:
-      return visitor(switch_table.chords_model);
+      return a_function(switch_table.chords_model);
     case RowType::pitched_note_type:
-      return visitor(switch_table.pitched_notes_model);
+      return a_function(switch_table.pitched_notes_model);
     case RowType::unpitched_note_type:
-      return visitor(switch_table.unpitched_notes_model);
+      return a_function(switch_table.unpitched_notes_model);
     case RowType::pitched_voice_type:
-      return visitor(switch_table.pitched_voices_model);
+      return a_function(switch_table.pitched_voices_model);
     case RowType::unpitched_voice_type:
-      return visitor(switch_table.unpitched_voices_model);
+      return a_function(switch_table.unpitched_voices_model);
   }
   Q_UNREACHABLE();
 }

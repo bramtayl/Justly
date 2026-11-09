@@ -91,34 +91,34 @@ void Tester::test_recovery_removed_on_save_and_open() {
   QVERIFY(!QFile::exists(get_recovery_file_path()));
 }
 
-void Tester::test_recovery_timer_debounce() {
+void Tester::test_save_backup_timer_debounce() {
   auto& window_body = main_window.window_body;
   auto& gain_editor = window_body.controls_column.spin_boxes.gain_editor;
-  auto& recovery_timer = window_body.recovery_timer;
+  auto& save_backup_timer = window_body.save_backup_timer;
 
   remove_recovery_file();
   // other tests' edits may still have the debounce timer counting down
   // from earlier in the run -- start from a known-stopped state instead of
   // asserting on that incidental timing
-  recovery_timer.stop();
+  save_backup_timer.stop();
 
   const auto old_gain = get_gain(window_body.player);
   QCOMPARE_NE(old_gain, NEW_GAIN_1);
   gain_editor.setValue(NEW_GAIN_1);
-  QVERIFY(recovery_timer.isActive());
+  QVERIFY(save_backup_timer.isActive());
 
   // force the debounce timer to fire now rather than waiting out the real
   // multi-second interval
-  QSignalSpy timeout_spy(&recovery_timer, &QTimer::timeout);
-  recovery_timer.start(0);
+  QSignalSpy timeout_spy(&save_backup_timer, &QTimer::timeout);
+  save_backup_timer.start(0);
   QVERIFY(timeout_spy.wait());
   QVERIFY(QFile::exists(get_recovery_file_path()));
 
   window_body.undo_stack.undo();
   QCOMPARE(get_gain(window_body.player), old_gain);
-  QVERIFY(recovery_timer.isActive());
+  QVERIFY(save_backup_timer.isActive());
 
-  recovery_timer.start(0);
+  save_backup_timer.start(0);
   QVERIFY(timeout_spy.wait());
   // back at the clean index, so the debounced write removes rather than
   // rewrites the now-stale recovery file
@@ -188,7 +188,7 @@ void Tester::test_recovery_no_prompt_when_missing() {
 // open (event ignored) and leave any recovery file in place
 void Tester::test_close_event_discard_declined() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   select_cell(switch_table, 0, 0);
   main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();

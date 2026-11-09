@@ -189,7 +189,7 @@ void zoom_in_piano_roll(NotesScene& notes_scene);
 void zoom_out_piano_roll(NotesScene& notes_scene);
 
 void start_piano_roll_playhead(NotesScene& notes_scene,
-                               double baseline_milliseconds,
+                               double start_milliseconds,
                                double end_milliseconds);
 
 void stop_piano_roll_playhead(NotesScene& notes_scene);

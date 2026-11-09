@@ -41,13 +41,13 @@ struct InsertRemoveRows : public QUndoCommand {
         backwards(backwards_input) {}
 
   void undo() override {
-    emit rows_model.show_rows_requested(chord_number);
+    emit rows_model.open_table_for_chord_number(chord_number);
     insert_or_remove(rows_model, first_row_number, new_rows, left_column,
                      right_column, backwards);
   }
 
   void redo() override {
-    emit rows_model.show_rows_requested(chord_number);
+    emit rows_model.open_table_for_chord_number(chord_number);
     insert_or_remove(rows_model, first_row_number, new_rows, left_column,
                      right_column, !backwards);
   }

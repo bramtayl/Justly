@@ -9,7 +9,7 @@ void Tester::test_insert_after() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, row_type, chord_number);
@@ -35,7 +35,7 @@ void Tester::test_insert_into() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, row_type, chord_number);
@@ -63,7 +63,7 @@ void Tester::test_paste_after() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
 
@@ -168,7 +168,7 @@ void Tester::test_paste_error() {
   QFETCH(const QString, error_message);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
 
@@ -202,7 +202,7 @@ void Tester::test_paste_after_error() {
   QFETCH(const QString, error_message);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   const auto old_row_count = get_model(switch_table).rowCount(QModelIndex());
@@ -231,7 +231,7 @@ void Tester::test_paste_into() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
 
@@ -258,7 +258,7 @@ void Tester::test_remove_row() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, row_type, chord_number);
@@ -289,7 +289,7 @@ void Tester::test_remove_row() {
 
   // undoing a row removal should select the restored row across every
   // column, not leave the selection empty
-  const auto& restored_range = get_only_range(switch_table);
+  const auto& restored_range = get_selected_range(switch_table);
   QCOMPARE(restored_range.top(), 0);
   QCOMPARE(restored_range.bottom(), 0);
   QCOMPARE(restored_range.left(), 0);
@@ -301,7 +301,7 @@ void Tester::test_remove_row() {
 void Tester::test_remove_rows_inside_selection_data() { add_tables(); }
 
 // removing rows strictly inside a selected range makes Qt split it in two
-// and emit selectionChanged, which would trip every get_only_range caller
+// and emit selectionChanged, which would trip every get_selected_range caller
 // (e.g. update_piano_roll_selection); RowsModel::remove_rows clears the
 // selection first so it's only ever empty or a single range
 void Tester::test_remove_rows_inside_selection() {
@@ -309,7 +309,7 @@ void Tester::test_remove_rows_inside_selection() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, row_type, chord_number);

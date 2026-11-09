@@ -36,7 +36,7 @@ void Tester::test_column_count() {
   QFETCH(const int, number_of_columns);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   QCOMPARE(get_model(switch_table).columnCount(), number_of_columns);
@@ -151,7 +151,7 @@ void Tester::test_column_header() {
   QFETCH(const QString, column_name);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   QCOMPARE(get_model(switch_table).headerData(column_number, Qt::Horizontal),
@@ -172,7 +172,7 @@ void Tester::test_copy() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
   auto& undo_stack = window_body.undo_stack;
 
@@ -212,7 +212,7 @@ void Tester::test_cut() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
   auto& undo_stack = window_body.undo_stack;
 
@@ -264,7 +264,7 @@ void Tester::test_delete_data() {
 
 void Tester::test_delete() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   QFETCH(const RowType, row_type);
@@ -300,7 +300,7 @@ void Tester::test_next_previous() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& view_menu = main_window.song_menu_bar.view_menu;
 
   switch_to(main_window, row_type, chord_number);
@@ -324,7 +324,7 @@ void Tester::test_next_previous() {
 // connection to that same model.
 void Tester::
     test_reconnecting_selection_model_does_not_duplicate_connections() {
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
   auto& selection_model = get_selection_model(switch_table);
 
   // control: connecting without disconnecting first (the pre-fix pattern)
@@ -417,7 +417,7 @@ void Tester::test_row_count() {
   QFETCH(const int, number_of_rows);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   QCOMPARE(get_model(switch_table).rowCount(), number_of_rows);
@@ -436,7 +436,7 @@ void Tester::test_row_header() {
   QFETCH(const Qt::ItemDataRole, role);
   QFETCH(const QVariant, data);
 
-  QCOMPARE(get_model(main_window.window_body.switch_column.switch_table)
+  QCOMPARE(get_model(main_window.window_body.table_with_heading.switch_table)
                .headerData(0, Qt::Vertical, role),
            data);
 }
@@ -505,7 +505,7 @@ void Tester::test_status() {
   QFETCH(const QString, status);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   QCOMPARE(get_model(switch_table).index(0, 0).data(Qt::StatusTipRole), status);
@@ -519,7 +519,7 @@ void Tester::test_set_value_data() {
 
 void Tester::test_set_value() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   QFETCH(const RowType, row_type);
@@ -596,7 +596,7 @@ void Tester::test_to_string() {
   QFETCH(const int, column_number);
   QFETCH(const QString, text);
 
-  QCOMPARE(get_model(main_window.window_body.switch_column.switch_table)
+  QCOMPARE(get_model(main_window.window_body.table_with_heading.switch_table)
                .index(row_number, column_number)
                .data()
                .toString(),
@@ -610,7 +610,7 @@ void Tester::test_unused_role() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   auto& model = get_model(switch_table);
@@ -665,7 +665,7 @@ void Tester::test_voice_cell_editors() {
   QFETCH(const int, column_number);
   QFETCH(const QString, editor_kind);
 
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
   switch_to(main_window, row_type, -1);
 
   auto& delegate = get_reference(switch_table.itemDelegate());
@@ -712,7 +712,7 @@ void Tester::test_voice_cell_editors() {
 // switching to another chord's notes, which share the same model
 void Tester::test_undo_shows_changed_rows() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& view_menu = main_window.song_menu_bar.view_menu;
   const auto words_column = static_cast<int>(PitchedNoteColumn::words_column);
@@ -744,7 +744,7 @@ void Tester::test_undo_shows_changed_rows() {
 // double-clicking only opens notes from a chord's notes columns
 void Tester::test_double_click_outside_notes_columns() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   double_click_cell(switch_table, 1,
                     static_cast<int>(ChordColumn::interval_column));

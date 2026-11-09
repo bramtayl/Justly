@@ -30,14 +30,14 @@ struct SetCells : public QUndoCommand {
         new_rows(std::move(new_rows_input)) {}
 
   void undo() override {
-    emit rows_model.show_rows_requested(chord_number);
+    emit rows_model.open_table_for_chord_number(chord_number);
     rows_model.set_cells(make_range(rows_model, first_row_number,
                                     number_of_rows, left_column, right_column),
                          old_rows);
   }
 
   void redo() override {
-    emit rows_model.show_rows_requested(chord_number);
+    emit rows_model.open_table_for_chord_number(chord_number);
     rows_model.set_cells(make_range(rows_model, first_row_number,
                                     number_of_rows, left_column, right_column),
                          new_rows);

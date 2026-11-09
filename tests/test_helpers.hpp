@@ -15,7 +15,7 @@
 #include "sound/playback.hpp"
 #include "widgets/MainWindow.hpp"
 #include "io/song_file.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
 
@@ -78,7 +78,7 @@ inline void select_cell(QAbstractItemView& table, const int row,
 
 inline void switch_to(MainWindow& main_window, const RowType row_type,
                       const int chord_number) {
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
   switch (row_type) {
     case RowType::chord_type:
       QVERIFY(chord_number == -1);

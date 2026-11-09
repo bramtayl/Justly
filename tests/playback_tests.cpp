@@ -52,7 +52,7 @@ void Tester::test_play() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& play_menu = main_window.song_menu_bar.play_menu;
   auto& play_action = play_menu.play_action;
 
@@ -79,7 +79,7 @@ void Tester::test_play_to_end_starts_playhead() {
   // animation, not just trigger audio playback
   auto& window_body = main_window.window_body;
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& play_menu = main_window.song_menu_bar.play_menu;
 
   select_cell(switch_table, 0, 0);
@@ -120,7 +120,7 @@ void Tester::test_play_to_end() {
   QFETCH(const int, column_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& play_menu = main_window.song_menu_bar.play_menu;
 
   switch_to(main_window, row_type, chord_number);
@@ -194,7 +194,7 @@ void Tester::test_play_velocity_error() {
   </chords>)");
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& play_menu = main_window.song_menu_bar.play_menu;
 
   open_text(main_window, song_text);
@@ -216,7 +216,7 @@ void Tester::test_play_velocity_error() {
 // than there are MIDI channels leaves the last one with no free channel
 void Tester::test_play_channel_exhausted() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& play_menu = main_window.song_menu_bar.play_menu;
 
   QList<QString> voice_names;
@@ -297,7 +297,7 @@ void Tester::test_play_chord_error() {
             make_voice_song_xml({"A"}, {"D"},
                                 {{QList<int>(number_of_pitched_notes, 0),
                                   QList<int>(number_of_unpitched_notes, 0)}}));
-  select_cell(window_body.switch_column.switch_table, 0, 0);
+  select_cell(window_body.table_with_heading.switch_table, 0, 0);
 
   close_message_later(main_window, waiting_for_message,
                       "More notes are sounding at once than there are "

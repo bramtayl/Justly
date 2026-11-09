@@ -4,8 +4,8 @@
 #include "common/helpers.hpp"
 #include "models/NotesModel.hpp"
 #include "models/VoicesModel.hpp"
-#include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
@@ -52,7 +52,7 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
 
 void add_insert_row(WindowBody& window_body, const int row_number) {
   window_body.undo_stack.push(
-      dispatch_row_type(window_body.switch_column.switch_table,
+      apply_to_current_model(window_body.table_with_heading.switch_table,
                         [row_number](auto& rows_model) -> QUndoCommand* {
                           return make_insert_command(rows_model, row_number);
                         }));
@@ -60,7 +60,7 @@ void add_insert_row(WindowBody& window_body, const int row_number) {
 
 void add_default_voices(WindowBody& window_body) {
   auto& undo_stack = window_body.undo_stack;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   undo_stack.push(make_insert_command(switch_table.pitched_voices_model, 0));
   undo_stack.push(make_insert_command(switch_table.unpitched_voices_model, 0));
 }
@@ -75,7 +75,7 @@ InsertMenu::InsertMenu(WindowBody& window_body)
 
   QObject::connect(&insert_after_action, &QAction::triggered, this,
                    [&window_body]() -> auto {
-                     add_insert_row(window_body, get_next_row(window_body));
+                     add_insert_row(window_body, get_row_after_selection(window_body));
                    });
 
   QObject::connect(

@@ -8,7 +8,7 @@
 #include "cell_editors/IntervalEditor.hpp"
 #include "column_numbers/ChordColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 
 namespace {
@@ -40,7 +40,7 @@ template <RowInterface SubRow>
 
 void update_interval(QUndoStack& undo_stack, SwitchTable& switch_table,
                      const Interval& interval) {
-  const auto& range = get_only_range(switch_table);
+  const auto& range = get_selected_range(switch_table);
 
   switch (switch_table.delegate.current_row_type) {
     case RowType::chord_type:

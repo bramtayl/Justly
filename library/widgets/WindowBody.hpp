@@ -7,7 +7,7 @@
 #include "sound/Player.hpp"
 
 struct ControlsColumn;
-struct SwitchColumn;
+struct TableWithHeading;
 
 struct WindowBody : public QWidget {
   Song song;
@@ -16,11 +16,9 @@ struct WindowBody : public QWidget {
   QString current_file;
   QString current_folder;
 
-  // debounced autosave for crash recovery -- restarted on every undo_stack
-  // change; wired up by connect_recovery_timer
-  QTimer& recovery_timer;
+  QTimer& save_backup_timer;
 
-  SwitchColumn& switch_column;
+  TableWithHeading& table_with_heading;
   ControlsColumn& controls_column;
 
   explicit WindowBody();
@@ -32,4 +30,4 @@ struct WindowBody : public QWidget {
   Q_DECLARE_TR_FUNCTIONS(WindowBody)
 };
 
-[[nodiscard]] auto get_next_row(const WindowBody& window_body) -> int;
+[[nodiscard]] auto get_row_after_selection(const WindowBody& window_body) -> int;

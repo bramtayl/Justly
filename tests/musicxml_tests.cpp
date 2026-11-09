@@ -117,7 +117,7 @@ void Tester::test_musicxml_overflowing_divisions() {
 // though they replace song.chords wholesale while that pointer is live
 void Tester::test_import_musicxml_after_editing_chord_notes() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& insert_menu = main_window.song_menu_bar.edit_menu.insert_menu;
 
   select_cell(switch_table, 0, 0);
@@ -139,16 +139,16 @@ void Tester::test_import_musicxml_after_editing_chord_notes() {
 // leaving the label/actions stuck showing whatever was being edited before
 void Tester::test_open_after_editing_chord_notes_resets_menu() {
   auto& window_body = main_window.window_body;
-  auto& switch_column = window_body.switch_column;
+  auto& table_with_heading = window_body.table_with_heading;
   auto& view_menu = main_window.song_menu_bar.view_menu;
 
   switch_to(main_window, RowType::pitched_note_type, 0);
-  QCOMPARE(switch_column.editing_text.text(), "Pitched notes for chord 1");
+  QCOMPARE(table_with_heading.heading.text(), "Pitched notes for chord 1");
   QVERIFY(view_menu.back_to_chords_action.isEnabled());
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 
-  QCOMPARE(switch_column.editing_text.text(), "Chords");
+  QCOMPARE(table_with_heading.heading.text(), "Chords");
   QVERIFY(!view_menu.back_to_chords_action.isEnabled());
   QVERIFY(view_menu.edit_pitched_voices_action.isEnabled());
   QVERIFY(view_menu.edit_unpitched_voices_action.isEnabled());
@@ -181,16 +181,16 @@ void Tester::test_open_action_enabled_outside_chords_view() {
 // rather than silently bouncing them back to the chords view
 void Tester::test_failed_import_does_not_reset_notes_view() {
   auto& window_body = main_window.window_body;
-  auto& switch_column = window_body.switch_column;
+  auto& table_with_heading = window_body.table_with_heading;
 
   switch_to(main_window, RowType::pitched_note_type, 0);
-  QCOMPARE(switch_column.editing_text.text(), "Pitched notes for chord 1");
+  QCOMPARE(table_with_heading.heading.text(), "Pitched notes for chord 1");
 
   close_message_later(main_window, waiting_for_message,
                       get_not_musicxml_message());
   import_musicxml(main_window, test_dir.filePath("not_musicxml.xml"));
 
-  QCOMPARE(switch_column.editing_text.text(), "Pitched notes for chord 1");
+  QCOMPARE(table_with_heading.heading.text(), "Pitched notes for chord 1");
 
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 }

@@ -3,7 +3,7 @@
 #include "common/helpers.hpp"
 #include "io/song_file.hpp"
 #include "sound/playback.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
 auto maybe_choose_file(WindowBody& window_body, const QString& caption,

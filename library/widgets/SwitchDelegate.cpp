@@ -27,7 +27,7 @@ auto create_string_picker(const SwitchDelegate& delegate,
       const_cast<  // NOLINT(cppcoreguidelines-pro-type-const-cast)
           SwitchDelegate&>(delegate);
   QObject::connect(&specific_result, &QComboBox::activated, &mutable_delegate,
-                   [&mutable_delegate, &specific_result]() {
+                   [&mutable_delegate, &specific_result]() -> void {
                      emit mutable_delegate.commitData(&specific_result);
                    });
   return specific_result;

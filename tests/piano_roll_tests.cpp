@@ -109,9 +109,9 @@ void Tester::test_piano_roll_events_total_count() const {
 }
 
 void Tester::test_piano_roll_time_bounds() const {
-  const auto [baseline_milliseconds, end_milliseconds] =
+  const auto [start_milliseconds, end_milliseconds] =
       get_chords_time_bounds(main_window.window_body.song, 1, 1);
-  QCOMPARE(baseline_milliseconds, 600.0);
+  QCOMPARE(start_milliseconds, 600.0);
   QCOMPARE(end_milliseconds, 1200.0);
 
   // selecting every note of each kind spans the whole chord between them
@@ -131,7 +131,7 @@ void Tester::test_piano_roll_time_bounds() const {
       get_notes_bounds(RowType::unpitched_note_type,
                        static_cast<int>(chord.unpitched_notes.size()))
           .second;
-  QCOMPARE(pitched_start_milliseconds, baseline_milliseconds);
+  QCOMPARE(pitched_start_milliseconds, start_milliseconds);
   QCOMPARE(std::max(pitched_end_milliseconds, unpitched_end_milliseconds),
            end_milliseconds);
 }
@@ -154,7 +154,7 @@ void Tester::test_piano_roll_dock_toggle() {
 
 void Tester::test_piano_roll_rebuilds_on_edit() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
   auto& scene = main_window.piano_roll_widget.notes_scene;
 
@@ -186,7 +186,7 @@ void Tester::test_piano_roll_double_click_selects_note() {
   QFETCH(const RowType, expected_row_type);
 
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // chord number 1 (from test_song.justly) has both pitched and unpitched
   // notes, matching the fixture used by the other piano-roll tests above
@@ -238,7 +238,7 @@ void Tester::test_piano_roll_double_click_selects_note() {
 
   QCOMPARE(switch_table.delegate.current_row_type, expected_row_type);
   QCOMPARE(get_parent_chord_number(switch_table), 1);
-  QCOMPARE(get_only_range(switch_table).top(), note_number);
+  QCOMPARE(get_selected_range(switch_table).top(), note_number);
 
   maybe_switch_back_to_chords(main_window, expected_row_type);
 }
@@ -258,7 +258,7 @@ void Tester::test_piano_roll_click_selects_note() {
   QFETCH(const int, note_number);
 
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // enters note mode for chord 1, matching the fixture used by
   // test_piano_roll_double_click_selects_note above, then starts on
@@ -305,7 +305,7 @@ void Tester::test_piano_roll_click_selects_note() {
 
   QCOMPARE(switch_table.delegate.current_row_type, row_type);
   QCOMPARE(get_parent_chord_number(switch_table), 1);
-  QCOMPARE(get_only_range(switch_table).top(), note_number);
+  QCOMPARE(get_selected_range(switch_table).top(), note_number);
 
   QMouseEvent release_event(QEvent::MouseButtonRelease, QPointF(view_pos),
                             QPointF(global_pos), Qt::NoButton, Qt::NoButton,
@@ -316,7 +316,7 @@ void Tester::test_piano_roll_click_selects_note() {
   // clicking the already-selected note again leaves the selection alone
   piano_roll_widget.notes_scene.eventFilter(
       piano_roll_widget.notes_scene.view.viewport(), &press_event);
-  QCOMPARE(get_only_range(switch_table).top(), note_number);
+  QCOMPARE(get_selected_range(switch_table).top(), note_number);
   piano_roll_widget.notes_scene.eventFilter(
       piano_roll_widget.notes_scene.view.viewport(), &release_event);
 
@@ -383,7 +383,7 @@ void Tester::test_piano_roll_notes_mode_axis_starts_at_chord_start() {
 
 void Tester::test_piano_roll_selection_highlights_chord() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // chord number 1 (from test_song.justly) has both pitched and unpitched
   // notes, matching the fixture used by the other piano-roll tests above
@@ -408,7 +408,7 @@ void Tester::test_piano_roll_selection_highlights_note() {
   QFETCH(const int, note_number);
 
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, 1);
   select_cell(switch_table, note_number, 0);
@@ -428,7 +428,7 @@ void Tester::test_piano_roll_selection_highlights_note() {
 
 void Tester::test_piano_roll_selection_ignores_voice_table() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // put a highlight/cursor up first, so switching to a voice table (which
   // has no timeline position) has to actually clear it rather than just
@@ -449,7 +449,7 @@ void Tester::test_piano_roll_selection_ignores_voice_table() {
 }
 
 void Tester::test_piano_roll_selection_preserves_multi_row_range() {
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // selecting a range of chords (e.g. for "Play selection") must not get
   // collapsed down to a single row by the piano roll's cursor-follows-
@@ -461,14 +461,14 @@ void Tester::test_piano_roll_selection_preserves_multi_row_range() {
       .select(QItemSelection(model.index(1, 0), model.index(3, 0)),
               SELECT_AND_CLEAR);
 
-  const auto& range = get_only_range(switch_table);
+  const auto& range = get_selected_range(switch_table);
   QCOMPARE(range.top(), 1);
   QCOMPARE(range.bottom(), 3);
 }
 
 void Tester::test_piano_roll_drag_selects_chord() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // start on chord 1 (600ms-1200ms, per test_piano_roll_time_bounds()
   // above) so the drag below has to actually move the selection rather
@@ -489,7 +489,7 @@ void Tester::test_piano_roll_drag_selects_chord() {
       piano_roll_widget.notes_scene.view.viewport(), &press_event);
 
   QCOMPARE(switch_table.delegate.current_row_type, RowType::chord_type);
-  QCOMPARE(get_only_range(switch_table).top(), 2);
+  QCOMPARE(get_selected_range(switch_table).top(), 2);
 
   QMouseEvent release_event(QEvent::MouseButtonRelease, QPointF(view_pos),
                             QPointF(global_pos), Qt::NoButton, Qt::NoButton,
@@ -500,7 +500,7 @@ void Tester::test_piano_roll_drag_selects_chord() {
 
 void Tester::test_piano_roll_drag_selects_chord_range() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
   auto& view = piano_roll_widget.notes_scene.view;
   const auto& selection_bounds_milliseconds =
       piano_roll_widget.notes_scene.selection_bounds_milliseconds;
@@ -526,8 +526,8 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
                           Qt::LeftButton, Qt::NoModifier);
   piano_roll_widget.notes_scene.eventFilter(view.viewport(), &press_event);
 
-  QCOMPARE(get_only_range(switch_table).top(), 1);
-  QCOMPARE(get_only_range(switch_table).bottom(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).bottom(), 1);
 
   // nothing dragged over yet
   QVERIFY(!selection_bounds_milliseconds.has_value());
@@ -544,8 +544,8 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
 
   // dragging from chord 1 to chord 3 should select the whole range in
   // between, not just reassign the selection to chord 3 alone
-  QCOMPARE(get_only_range(switch_table).top(), 1);
-  QCOMPARE(get_only_range(switch_table).bottom(), 3);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).bottom(), 3);
 
   // the box spans just what was dragged over, from press to now
   QVERIFY(selection_bounds_milliseconds.has_value());
@@ -561,13 +561,13 @@ void Tester::test_piano_roll_drag_selects_chord_range() {
 
   // the box goes away with the drag, but the selection stays
   QVERIFY(!selection_bounds_milliseconds.has_value());
-  QCOMPARE(get_only_range(switch_table).top(), 1);
-  QCOMPARE(get_only_range(switch_table).bottom(), 3);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).bottom(), 3);
 }
 
 void Tester::test_piano_roll_playback_selects_chord() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // start on chord 0; starting playback at chord 2's baseline (1200ms,
   // per test_piano_roll_time_bounds() above) shouldn't itself move the
@@ -577,14 +577,14 @@ void Tester::test_piano_roll_playback_selects_chord() {
   select_cell(switch_table, 0, 0);
 
   start_piano_roll_playhead(piano_roll_widget.notes_scene, 1200.0, 1800.0);
-  QCOMPARE(get_only_range(switch_table).top(), 0);
+  QCOMPARE(get_selected_range(switch_table).top(), 0);
 
   // simulates one playback timer tick without waiting on the real
   // QElapsedTimer -- elapsed() is at least 0, so current_milliseconds is
   // already
   // >= the 1200ms baseline, landing on chord 2
   update_playhead_position(piano_roll_widget.notes_scene);
-  QCOMPARE(get_only_range(switch_table).top(), 2);
+  QCOMPARE(get_selected_range(switch_table).top(), 2);
 
   stop_piano_roll_playhead(piano_roll_widget.notes_scene);
 }
@@ -719,7 +719,7 @@ void Tester::test_piano_roll_ctrl_wheel_zoom() {
 void Tester::test_piano_roll_click_stops_playhead() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
   auto& notes_scene = piano_roll_widget.notes_scene;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   select_cell(switch_table, 0, 0);
   start_piano_roll_playhead(piano_roll_widget.notes_scene, 0.0, 1800.0);
@@ -731,7 +731,7 @@ void Tester::test_piano_roll_click_stops_playhead() {
                                       QEvent::MouseButtonPress, chord_1_pos,
                                       Qt::LeftButton));
   QVERIFY(!notes_scene.playhead_active);
-  QCOMPARE(get_only_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonRelease, chord_1_pos,
                                       Qt::NoButton));
@@ -739,14 +739,14 @@ void Tester::test_piano_roll_click_stops_playhead() {
 
 void Tester::test_piano_roll_right_click_ignored() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   select_cell(switch_table, 0, 0);
   QVERIFY(!send_piano_roll_mouse_event(piano_roll_widget,
                                        QEvent::MouseButtonPress,
                                        QPointF(1200.0, 0), Qt::RightButton));
   QVERIFY(!piano_roll_widget.notes_scene.playhead_dragging);
-  QCOMPARE(get_only_range(switch_table).top(), 0);
+  QCOMPARE(get_selected_range(switch_table).top(), 0);
 }
 
 void Tester::test_piano_roll_click_bar_in_chords_mode_data() {
@@ -764,7 +764,7 @@ void Tester::test_piano_roll_click_bar_in_chords_mode() {
   QFETCH(const int, note_number);
 
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // already on the bar's chord, so the chord selection is left alone too
   select_cell(switch_table, 1, 0);
@@ -777,8 +777,8 @@ void Tester::test_piano_roll_click_bar_in_chords_mode() {
                                       QEvent::MouseButtonPress,
                                       *maybe_bar_center, Qt::LeftButton));
   QCOMPARE(switch_table.delegate.current_row_type, RowType::chord_type);
-  QCOMPARE(get_only_range(switch_table).top(), 1);
-  QCOMPARE(get_only_range(switch_table).bottom(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).bottom(), 1);
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonRelease,
                                       *maybe_bar_center, Qt::NoButton));
@@ -790,7 +790,7 @@ void Tester::test_piano_roll_click_bar_in_chords_mode() {
 void Tester::test_piano_roll_playhead_reaches_end() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
   auto& notes_scene = piano_roll_widget.notes_scene;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   select_cell(switch_table, 0, 0);
   // chord 2 starts at 1200ms, per test_piano_roll_time_bounds() above; an
@@ -798,13 +798,13 @@ void Tester::test_piano_roll_playhead_reaches_end() {
   start_piano_roll_playhead(piano_roll_widget.notes_scene, 1200.0, 1200.0);
   update_playhead_position(piano_roll_widget.notes_scene);
   QVERIFY(!notes_scene.playhead_active);
-  QCOMPARE(get_only_range(switch_table).top(), 2);
+  QCOMPARE(get_selected_range(switch_table).top(), 2);
   QCOMPARE(notes_scene.playhead_milliseconds.value(), 1200.0);
 
   // a stray tick after playback stopped is ignored
   select_cell(switch_table, 0, 0);
   update_playhead_position(piano_roll_widget.notes_scene);
-  QCOMPARE(get_only_range(switch_table).top(), 0);
+  QCOMPARE(get_selected_range(switch_table).top(), 0);
 }
 
 // a clip shorter than the catch-up window scrolls the view toward where
@@ -832,7 +832,7 @@ void Tester::test_piano_roll_short_clip_catch_up() {
 void Tester::test_piano_roll_ignores_other_widgets() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
   auto& notes_scene = piano_roll_widget.notes_scene;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   select_cell(switch_table, 0, 0);
   const QPointF chord_1_pos(600.0, 0);
@@ -851,7 +851,7 @@ void Tester::test_piano_roll_ignores_other_widgets() {
   // hovering the notes viewport without a drag in progress does nothing
   QVERIFY(!send_piano_roll_mouse_event(piano_roll_widget, QEvent::MouseMove,
                                        chord_1_pos, Qt::NoButton));
-  QCOMPARE(get_only_range(switch_table).top(), 0);
+  QCOMPARE(get_selected_range(switch_table).top(), 0);
 
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonPress, chord_1_pos,
@@ -860,7 +860,7 @@ void Tester::test_piano_roll_ignores_other_widgets() {
   QVERIFY(!send_to_widget(QEvent::MouseMove));
   QVERIFY(!send_to_widget(QEvent::MouseButtonRelease));
   QVERIFY(notes_scene.playhead_dragging);
-  QCOMPARE(get_only_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
 
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonRelease, chord_1_pos,
@@ -871,7 +871,7 @@ void Tester::test_piano_roll_ignores_other_widgets() {
 // double-clicking empty space, away from every note bar, opens nothing
 void Tester::test_piano_roll_double_click_empty_space() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   // far below every bar, in the first chord
   const QPointF empty_pos(
@@ -887,13 +887,13 @@ void Tester::test_piano_roll_drag_before_start() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
   auto& notes_scene = piano_roll_widget.notes_scene;
   auto& view = notes_scene.view;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   const QPointF chord_1_pos(600.0, 0);
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonPress, chord_1_pos,
                                       Qt::LeftButton));
-  QCOMPARE(get_only_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
 
   // far enough left of the viewport to be before time 0 in the scene
   const QPoint before_start_view_pos(
@@ -905,8 +905,8 @@ void Tester::test_piano_roll_drag_before_start() {
       Qt::NoButton, Qt::LeftButton, Qt::NoModifier);
   QVERIFY(
       piano_roll_widget.notes_scene.eventFilter(view.viewport(), &move_event));
-  QCOMPARE(get_only_range(switch_table).top(), 0);
-  QCOMPARE(get_only_range(switch_table).bottom(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 0);
+  QCOMPARE(get_selected_range(switch_table).bottom(), 1);
   QCOMPARE(notes_scene.playhead_milliseconds.value(), 0.0);
 
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
@@ -917,14 +917,14 @@ void Tester::test_piano_roll_drag_before_start() {
 // a press with nothing selected yet still selects the chord under it
 void Tester::test_piano_roll_click_without_selection() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   get_selection_model(switch_table).clear();
   const QPointF chord_1_pos(600.0, 0);
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonPress, chord_1_pos,
                                       Qt::LeftButton));
-  QCOMPARE(get_only_range(switch_table).top(), 1);
+  QCOMPARE(get_selected_range(switch_table).top(), 1);
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonRelease, chord_1_pos,
                                       Qt::NoButton));
@@ -933,7 +933,7 @@ void Tester::test_piano_roll_click_without_selection() {
 // clicking a note bar replaces a different whole-row note selection
 void Tester::test_piano_roll_click_replaces_note_row() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   switch_to(main_window, RowType::pitched_note_type, 1);
   get_selection_model(switch_table)
@@ -949,7 +949,7 @@ void Tester::test_piano_roll_click_replaces_note_row() {
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonPress,
                                       *maybe_bar_center, Qt::LeftButton));
-  QCOMPARE(get_only_range(switch_table).top(), 2);
+  QCOMPARE(get_selected_range(switch_table).top(), 2);
   QVERIFY(send_piano_roll_mouse_event(piano_roll_widget,
                                       QEvent::MouseButtonRelease,
                                       *maybe_bar_center, Qt::NoButton));
@@ -960,7 +960,7 @@ void Tester::test_piano_roll_click_replaces_note_row() {
 // a song without chords has nothing for a click to select
 void Tester::test_piano_roll_click_empty_song() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   open_text(main_window, make_voice_song_xml({"A"}, {"D"}));
   QVERIFY(send_piano_roll_mouse_event(

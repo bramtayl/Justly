@@ -6,7 +6,7 @@ target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
     "WindowBody.hpp"
     "SpinBoxes.hpp"
     "MainWindow.hpp"
-    "SwitchColumn.hpp"
+    "TableWithHeading.hpp"
     "SwitchDelegate.hpp"
     "SwitchTable.hpp"
 )
@@ -18,7 +18,7 @@ target_sources(JustlyLibrary PRIVATE
     "WindowBody.cpp"
     "SpinBoxes.cpp"
     "MainWindow.cpp"
-    "SwitchColumn.cpp"
+    "TableWithHeading.cpp"
     "SwitchDelegate.cpp"
     "SwitchTable.cpp"
 )

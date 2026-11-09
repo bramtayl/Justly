@@ -8,18 +8,21 @@
 
 #include "actions/replace_table.hpp"
 #include "column_numbers/ChordColumn.hpp"
-#include "io/musicxml_import.hpp"
+#if !defined(JUSTLY_SYSTEM_PYTHON)
+#include "io/musicxml_import.hpp" // for get_bundled_python
+#endif
 #include "io/song_file.hpp"
 #include "menus/InsertMenu.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/NotesScene.hpp"
+#include "sound/Player.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "rows/PitchedNote.hpp"
 #include "rows/PitchedVoice.hpp"
 #include "rows/UnpitchedNote.hpp"
 #include "rows/UnpitchedVoice.hpp"
-#include "widgets/SwitchColumn.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 
 namespace {
 
@@ -40,14 +43,13 @@ void connect_show_rows(RowsModelBase& rows_model, QObject& context,
                        PianoRollWidget& piano_roll_widget,
                        const RowType row_type) {
   QObject::connect(
-      &rows_model, &RowsModelBase::show_rows_requested, &context,
+      &rows_model, &RowsModelBase::open_table_for_chord_number, &context,
       [&song_menu_bar, &window_body, &piano_roll_widget,
        row_type](const int chord_number) -> auto {
-        const auto& switch_table = window_body.switch_column.switch_table;
+        const auto& switch_table = window_body.table_with_heading.switch_table;
         // don't reset the table, and its selection, if it's already shown
         if (switch_table.delegate.current_row_type != row_type ||
             get_parent_chord_number(switch_table) != chord_number) {
-          // the undo stack redraws the piano roll after the command finishes
           replace_table(song_menu_bar, window_body, row_type, chord_number,
                         piano_roll_widget);
         }
@@ -74,7 +76,7 @@ void connect_navigate_chord_action(QAction& action, QObject& context,
   QObject::connect(
       &action, &QAction::triggered, &context,
       [&song_menu_bar, &window_body, &piano_roll_widget, delta]() -> auto {
-        const auto& switch_table = window_body.switch_column.switch_table;
+        const auto& switch_table = window_body.table_with_heading.switch_table;
         show_table(
             song_menu_bar, window_body, switch_table.delegate.current_row_type,
             get_parent_chord_number(switch_table) + delta, piano_roll_widget);
@@ -90,7 +92,7 @@ MainWindow::MainWindow()
       piano_roll_dock(*(new QDockWidget(MainWindow::tr("Piano Roll"), this))) {
   setWindowIcon(QIcon(get_share_file("Justly.svg")));
 
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   get_reference(statusBar()).showMessage("");
@@ -131,16 +133,16 @@ MainWindow::MainWindow()
   QObject::connect(
       &switch_table, &QAbstractItemView::doubleClicked, this,
       [this](const QModelIndex& index) -> auto {
-        if (window_body.switch_column.switch_table.delegate.current_row_type ==
+        if (window_body.table_with_heading.switch_table.delegate.current_row_type ==
             RowType::chord_type) {
           const auto column = index.column();
-          const auto is_pitched =
+          const auto is_pitched_notes =
               column == static_cast<int>(ChordColumn::pitched_notes_column);
-          if (is_pitched ||
-              (column ==
-               static_cast<int>(ChordColumn::unpitched_notes_column))) {
+          const auto is_unpitched_notes =
+              column == static_cast<int>(ChordColumn::unpitched_notes_column);
+          if (is_pitched_notes || is_unpitched_notes) {
             show_table(song_menu_bar, window_body,
-                       (is_pitched ? RowType::pitched_note_type
+                       (is_pitched_notes ? RowType::pitched_note_type
                                    : RowType::unpitched_note_type),
                        index.row(), piano_roll_widget);
           }
@@ -177,10 +179,8 @@ MainWindow::MainWindow()
       &undo_stack, &QUndoStack::indexChanged, this,
       [this]() -> auto { rebuild_piano_roll_scene(piano_roll_widget); });
 
-  connect_recovery_timer(window_body);
+  connect_save_backup_timer(window_body);
 
-  // asks to discard unsaved changes, then opens a song or imports a MusicXML
-  // file by its extension
   QObject::connect(
       &song_menu_bar.file_menu.open_action, &QAction::triggered, this,
       [this]() -> auto {
@@ -198,9 +198,7 @@ MainWindow::MainWindow()
         }
       });
 
-  // double-clicking a note in the piano roll opens the pitched/unpitched
-  // notes table for its chord, scrolled to and highlighting that note --
-  // mirroring the chords table's own double-click-into-notes behavior
+  // when a note is double clicked, open the chords table containing the note
   QObject::connect(&piano_roll_widget.notes_scene,
                    &NotesScene::note_double_clicked, this,
                    [this](const int chord_number, const int note_number,
@@ -211,56 +209,44 @@ MainWindow::MainWindow()
                                 chord_number, piano_roll_widget, note_number);
                    });
 
-  // wires the piano roll's playhead animation to the existing Play/Stop
-  // actions, since playback itself remains fire-and-forget (no
-  // pause/resume, no "now playing" callback from FluidSynth) — the
-  // playhead is driven purely by wall-clock elapsed time against the same
-  // precomputed schedule bounds.
   auto& play_menu = song_menu_bar.play_menu;
   QObject::connect(
       &play_menu.play_action, &QAction::triggered, this, [this]() -> auto {
-        const auto selection = get_play_selection(window_body);
+        play_selection(window_body, false);
+        const auto selection = get_body_table_selection(window_body);
         if (is_voice_type(selection.row_type)) {
-          // voice audition/preview has no timeline position
           stop_piano_roll_playhead(piano_roll_widget.notes_scene);
           return;
         }
-        const auto [baseline_milliseconds, end_milliseconds] =
+        const auto [start_milliseconds, end_milliseconds] =
             get_selection_time_bounds(window_body.song, selection);
         start_piano_roll_playhead(piano_roll_widget.notes_scene,
-                                  baseline_milliseconds, end_milliseconds);
+                                  start_milliseconds, end_milliseconds);
       });
   QObject::connect(
       &play_menu.play_to_end_action, &QAction::triggered, this,
       [this]() -> auto {
+        play_selection(window_body, true);
         const auto& song = window_body.song;
-        const auto selection = get_play_selection(window_body);
-        // play_to_end_action is disabled for voice rows; see
-        // replace_table.cpp's update_actions
+        const auto selection = get_body_table_selection(window_body);
         Q_ASSERT(!is_voice_type(selection.row_type));
         const auto first_chord_number =
             selection.row_type == RowType::chord_type
                 ? selection.first_row_number
                 : selection.chord_number;
-        const auto baseline_milliseconds =
-            get_selection_time_bounds(song, selection).first;
-        // "play to end" always continues through every remaining chord in
-        // full, regardless of note-row selection, so the end bound must
-        // span the whole remaining song rather than just the selected notes
-        const auto end_milliseconds =
+        const auto [start_milliseconds, end_milliseconds] =
             get_chords_time_bounds(
                 song, first_chord_number,
-                static_cast<int>(song.chords.size()) - first_chord_number)
-                .second;
+                static_cast<int>(song.chords.size()) - first_chord_number);
         start_piano_roll_playhead(piano_roll_widget.notes_scene,
-                                  baseline_milliseconds, end_milliseconds);
+                                  start_milliseconds, end_milliseconds);
       });
   QObject::connect(&play_menu.stop_playing_action, &QAction::triggered, this,
                    [this]() -> auto {
+                     stop_playing(window_body.player);
                      stop_piano_roll_playhead(piano_roll_widget.notes_scene);
                    });
 
-  // start with one voice of each kind, for new notes to use
   add_default_voices(window_body);
   show_table(song_menu_bar, window_body, RowType::chord_type, -1,
              piano_roll_widget);
@@ -284,26 +270,23 @@ auto get_required_share_files() -> QList<const char*> {
       PitchedNote::get_clipboard_schema(), PitchedVoice::get_clipboard_schema(),
       UnpitchedNote::get_clipboard_schema(),
       UnpitchedVoice::get_clipboard_schema(), "import_score.py"};
-  const auto* const bundled_python = get_bundled_python();
-  if (bundled_python != nullptr) {
-    file_names.append(bundled_python);
-  }
+#if !defined(JUSTLY_SYSTEM_PYTHON)
+  file_names.append(get_bundled_python());
+#endif
   return file_names;
 }
 
 void set_up() {
   LIBXML_TEST_VERSION
 
-  // needed for QStandardPaths::AppDataLocation (used by the crash-recovery
-  // feature) to resolve to a stable, Justly-specific location
+  // needed for QStandardPaths::AppDataLocation
   QApplication::setOrganizationName("Justly");
   QApplication::setApplicationName("Justly");
   QApplication::setApplicationDisplayName("Justly");
 
   const QPixmap pixmap(get_share_file("Justly.svg"));
-  if (!pixmap.isNull()) {
-    QApplication::setWindowIcon(QIcon(pixmap));
-  }
+  Q_ASSERT(!pixmap.isNull());
+  QApplication::setWindowIcon(QIcon(pixmap));
 
   QMetaType::registerConverter<Rational, QString>(rational_to_qstring);
   QMetaType::registerConverter<Interval, QString>(interval_to_qstring);

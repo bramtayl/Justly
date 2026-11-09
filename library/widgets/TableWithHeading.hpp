@@ -12,13 +12,13 @@ struct Song;
 class QAbstractItemView;
 struct SwitchTable;
 
-struct SwitchColumn : public QWidget {
-  QLabel& editing_text;
+struct TableWithHeading : public QWidget {
+  QLabel& heading;
   SwitchTable& switch_table;
 
-  SwitchColumn(QUndoStack& undo_stack, Song& song);
+  TableWithHeading(QUndoStack& undo_stack, Song& song);
 
-  Q_DECLARE_TR_FUNCTIONS(SwitchColumn)
+  Q_DECLARE_TR_FUNCTIONS(TableWithHeading)
 };
 
 [[nodiscard]] auto get_parent_chord_number(const SwitchTable& switch_table)
@@ -33,20 +33,16 @@ template <typename Iterable>
 [[nodiscard]] auto get_selection_model(const QAbstractItemView& item_view)
     -> QItemSelectionModel&;
 
-[[nodiscard]] auto get_only_range(const QAbstractItemView& table)
+[[nodiscard]] auto get_selected_range(const QAbstractItemView& table)
     -> QItemSelectionRange;
 
-// the switch table's current selection; empty (number_of_rows == 0) if
-// nothing is selected
 [[nodiscard]] auto get_table_selection(const SwitchTable& switch_table)
     -> TableSelection;
 
-// replaces the selection with the whole rows from first_index's through
-// last_index's, then scrolls to scroll_index
-void select_rows_and_scroll(QAbstractItemView& item_view,
+void select_rows_and_scroll_to(QAbstractItemView& item_view,
                             const QModelIndex& first_index,
                             const QModelIndex& last_index,
                             const QModelIndex& scroll_index);
 
-void select_row_and_scroll(QAbstractItemView& item_view,
+void select_row_and_scroll_to(QAbstractItemView& item_view,
                            const QModelIndex& row_index);

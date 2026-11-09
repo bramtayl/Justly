@@ -180,7 +180,7 @@ void Tester::test_save_escapes_text() {
 }
 
 void Tester::test_import_via_dialog() {
-  auto& switch_table = main_window.window_body.switch_column.switch_table;
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   accept_file_dialog_later(main_window,
                            test_dir.filePath("percussion.musicxml"));
@@ -215,7 +215,7 @@ void Tester::test_open_asks_to_discard_changes() {
       });
   QVERIFY(action_iterator != actions.cend());
 
-  select_cell(window_body.switch_column.switch_table, 0, 0);
+  select_cell(window_body.table_with_heading.switch_table, 0, 0);
   main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();
   QVERIFY(!undo_stack.isClean());
   const auto number_of_chords = window_body.song.chords.size();
@@ -263,7 +263,7 @@ void Tester::test_open_or_import() {
   QVERIFY(open_or_import(main_window, song_file));
   QCOMPARE(window_body.current_file, song_file);
 
-  select_cell(window_body.switch_column.switch_table, 0, 0);
+  select_cell(window_body.table_with_heading.switch_table, 0, 0);
   main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();
   QVERIFY(!undo_stack.isClean());
   answer_question_later(main_window, waiting_for_message,

@@ -8,7 +8,7 @@
 #include "actions/SetCells.hpp"
 #include "common/helpers.hpp"
 #include "io/XMLDocument.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
 
@@ -59,11 +59,11 @@ void copy_from_model(QMimeData& mime_data, const RowsModel<SubRow>& rows_model,
 
 void add_delete_cells(WindowBody& window_body) {
   auto& undo_stack = window_body.undo_stack;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
-  const auto& range = get_only_range(switch_table);
+  const auto& range = get_selected_range(switch_table);
 
-  undo_stack.push(dispatch_row_type(
+  undo_stack.push(apply_to_current_model(
       switch_table, [&range](auto& rows_model) -> QUndoCommand* {
         const auto number_of_rows = get_number_of_rows(range);
         auto empty_row = rows_model.make_empty_row();
@@ -75,11 +75,11 @@ void add_delete_cells(WindowBody& window_body) {
 }
 
 void copy_selection(const SwitchTable& switch_table) {
-  const auto& range = get_only_range(switch_table);
+  const auto& range = get_selected_range(switch_table);
   auto& mime_data =  // NOLINT(cppcoreguidelines-owning-memory)
       *(new QMimeData);
 
-  dispatch_row_type(switch_table,
+  apply_to_current_model(switch_table,
                     [&mime_data, &range](const auto& rows_model) -> void {
                       copy_from_model(mime_data, rows_model, range);
                     });
@@ -97,7 +97,7 @@ EditMenu::EditMenu(WindowBody& window_body)
       delete_cells_action(EditMenu::tr("&Delete cells")),
       remove_rows_action(EditMenu::tr("&Remove rows")) {
   auto& undo_stack = window_body.undo_stack;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   auto& undo_action = get_reference(undo_stack.createUndoAction(this));
   undo_action.setShortcuts(QKeySequence::Undo);
@@ -122,7 +122,7 @@ EditMenu::EditMenu(WindowBody& window_body)
 
   QObject::connect(&cut_action, &QAction::triggered, this,
                    [&window_body]() -> auto {
-                     copy_selection(window_body.switch_column.switch_table);
+                     copy_selection(window_body.table_with_heading.switch_table);
                      add_delete_cells(window_body);
                    });
 
@@ -134,10 +134,10 @@ EditMenu::EditMenu(WindowBody& window_body)
 
   QObject::connect(
       &remove_rows_action, &QAction::triggered, this, [&window_body]() -> auto {
-        auto& switch_table = window_body.switch_column.switch_table;
-        const auto& range = get_only_range(switch_table);
+        auto& switch_table = window_body.table_with_heading.switch_table;
+        const auto& range = get_selected_range(switch_table);
 
-        window_body.undo_stack.push(dispatch_row_type(
+        window_body.undo_stack.push(apply_to_current_model(
             switch_table, [&range](auto& rows_model) -> QUndoCommand* {
               return make_remove_command(rows_model, range.top(),
                                          get_number_of_rows(range));

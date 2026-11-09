@@ -7,5 +7,5 @@ struct RowsModelBase : public QAbstractTableModel {
   Q_OBJECT
 
  signals:
-  void show_rows_requested(int chord_number);
+  void open_table_for_chord_number(int chord_number);
 };

@@ -3,7 +3,7 @@
 #include "common/helpers.hpp"
 #include "rows/Chord.hpp"
 #include "sound/playback.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
@@ -28,13 +28,15 @@ void append_selected_note_events(QList<NoteEvent>& events, const Song& song,
                             : selection.number_of_rows);
 }
 
+}  // namespace
+
 void play_selection(WindowBody& window_body, const bool to_end) {
   const auto& song = window_body.song;
   auto& player = window_body.player;
   auto& play_state = player.play_state;
   const auto number_of_chords = static_cast<int>(song.chords.size());
 
-  const auto selection = get_play_selection(window_body);
+  const auto selection = get_body_table_selection(window_body);
   const auto row_type = selection.row_type;
   const auto first_row_number = selection.first_row_number;
   const auto number_of_rows = selection.number_of_rows;
@@ -85,15 +87,13 @@ void play_selection(WindowBody& window_body, const bool to_end) {
   }
 }
 
-}  // namespace
-
-auto get_play_selection(const WindowBody& window_body) -> TableSelection {
-  auto selection = get_table_selection(window_body.switch_column.switch_table);
+auto get_body_table_selection(const WindowBody& window_body) -> TableSelection {
+  auto selection = get_table_selection(window_body.table_with_heading.switch_table);
   Q_ASSERT(selection.number_of_rows > 0);
   return selection;
 }
 
-PlayMenu::PlayMenu(WindowBody& window_body)
+PlayMenu::PlayMenu()
     : QMenu(PlayMenu::tr("&Play")),
       play_action(PlayMenu::tr("&Play selection")),
       play_to_end_action(PlayMenu::tr("Play to &end")),
@@ -103,16 +103,4 @@ PlayMenu::PlayMenu(WindowBody& window_body)
   add_menu_action(*this, play_to_end_action, QKeySequence::UnknownKey, false);
   play_to_end_action.setShortcut(Qt::ShiftModifier | Qt::Key_Space);
   add_menu_action(*this, stop_playing_action, QKeySequence::Cancel);
-
-  const auto& player = window_body.player;
-  QObject::connect(
-      &play_action, &QAction::triggered, this,
-      [&window_body]() -> auto { play_selection(window_body, false); });
-
-  QObject::connect(
-      &play_to_end_action, &QAction::triggered, this,
-      [&window_body]() -> auto { play_selection(window_body, true); });
-
-  QObject::connect(&stop_playing_action, &QAction::triggered, this,
-                   [&player]() -> auto { stop_playing(player); });
 }

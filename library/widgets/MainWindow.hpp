@@ -21,7 +21,6 @@ struct MainWindow : public QMainWindow {
   Q_DECLARE_TR_FUNCTIONS(MainWindow)
 };
 
-// the bundled files Justly can't run without, relative to the share folder
 [[nodiscard]] auto get_required_share_files() -> QList<const char*>;
 
 void set_up();

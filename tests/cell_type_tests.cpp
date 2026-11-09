@@ -43,7 +43,7 @@ void Tester::test_editable() {
   const auto uneditable_flags = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, row_type, chord_number);
   QCOMPARE(
@@ -73,7 +73,7 @@ void Tester::test_frequency_bound() {
   auto& button = get_reference(button_pointer);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
 
   switch_to(main_window, RowType::pitched_note_type, 1);
   select_cell(switch_table, 0, 0);
@@ -146,7 +146,7 @@ void Tester::test_frequency_in_status() {
 
   window_body.controls_column.spin_boxes.starting_key_editor.setValue(
       frequency);
-  QCOMPARE(get_model(window_body.switch_column.switch_table)
+  QCOMPARE(get_model(window_body.table_with_heading.switch_table)
                .index(0, 0)
                .data(Qt::StatusTipRole),
            text);
@@ -272,7 +272,7 @@ void Tester::test_interval_button() {
   QFETCH(const int, chord_number);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, row_type, chord_number);
@@ -356,7 +356,7 @@ void Tester::test_unreduced_ratio_from_xml() {
   QFETCH(const QString, expected_text);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   open_text(main_window, text);
@@ -404,7 +404,7 @@ void Tester::test_string_to_maybe_int() {
 
 void Tester::test_octave_bound() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, RowType::pitched_note_type, 1);
@@ -420,7 +420,7 @@ void Tester::test_octave_bound() {
 
 void Tester::test_octave_bound_chord() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   select_cell(switch_table, 0, 0);
@@ -457,7 +457,7 @@ void Tester::test_ratio_bound() {
   auto& octave_button = get_reference(octave_button_pointer);
 
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
   switch_to(main_window, RowType::pitched_note_type, 1);

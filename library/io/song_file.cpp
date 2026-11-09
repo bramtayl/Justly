@@ -13,7 +13,7 @@
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/MainWindow.hpp"
 #include "widgets/SpinBoxes.hpp"
-#include "widgets/SwitchColumn.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
 
@@ -118,7 +118,7 @@ void replace_song(MainWindow& main_window, QList<Chord> chords,
                   const std::optional<double> starting_velocity = {},
                   const std::optional<double> starting_tempo = {}) {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.switch_column.switch_table;
+  auto& switch_table = window_body.table_with_heading.switch_table;
   get_selection_model(switch_table).clear();
   switch_table.pitched_notes_model.set_rows_pointer();
   switch_table.unpitched_notes_model.set_rows_pointer();
@@ -305,19 +305,19 @@ auto maybe_restore_recovery(MainWindow& main_window) -> bool {
   return true;
 }
 
-void connect_recovery_timer(WindowBody& window_body) {
+void connect_save_backup_timer(WindowBody& window_body) {
   static const auto RECOVERY_DEBOUNCE_MILLISECONDS = 5000;
 
-  auto& recovery_timer = window_body.recovery_timer;
+  auto& save_backup_timer = window_body.save_backup_timer;
   auto& undo_stack = window_body.undo_stack;
 
-  recovery_timer.setSingleShot(true);
+  save_backup_timer.setSingleShot(true);
 
-  QObject::connect(&undo_stack, &QUndoStack::indexChanged, &recovery_timer,
-                   [&recovery_timer]() -> auto {
-                     recovery_timer.start(RECOVERY_DEBOUNCE_MILLISECONDS);
+  QObject::connect(&undo_stack, &QUndoStack::indexChanged, &save_backup_timer,
+                   [&save_backup_timer]() -> auto {
+                     save_backup_timer.start(RECOVERY_DEBOUNCE_MILLISECONDS);
                    });
-  QObject::connect(&recovery_timer, &QTimer::timeout, &window_body,
+  QObject::connect(&save_backup_timer, &QTimer::timeout, &window_body,
                    [&window_body]() -> auto {
                      if (window_body.undo_stack.isClean()) {
                        remove_recovery_file();

@@ -46,4 +46,5 @@ auto SwitchTable::sizeHint() const -> QSize {
                                              : 0)};
 }
 
+// so when the table has no rows, nothing is shown
 auto SwitchTable::minimumSizeHint() const -> QSize { return {0, 0}; }
