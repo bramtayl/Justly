@@ -1,24 +1,14 @@
 #include "io/musicxml_import.hpp"
 
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
 #include <QtCore/QMap>
-#include <QtCore/QProcess>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QMessageBox>
+#include <limits>
 #include <numeric>
 
 #include "common/helpers.hpp"
+#include "io/musicxml_reader.hpp"
 #include "song/Song.hpp"
-
-auto get_bundled_python() -> const char* {
-#if defined(Q_OS_WIN)
-  return "python/python.exe";
-#else
-  return "python/bin/python3";
-#endif
-}
 
 namespace {
 
@@ -34,10 +24,9 @@ struct ParsedChord {
   QList<ParsedNote> unpitched_notes;
 };
 
-const auto CONVERTER_TIMEOUT_MILLISECONDS = 5 * 60 * 1000;
-
-auto get_most_recent(const QMap<int, int>& changes, const int time)
-    -> std::optional<int> {
+template <typename Value>
+auto get_most_recent(const QMap<int, Value>& changes, const int time)
+    -> std::optional<Value> {
   auto iterator = changes.upperBound(time);
   if (iterator == changes.cbegin()) {
     return std::nullopt;
@@ -47,25 +36,6 @@ auto get_most_recent(const QMap<int, int>& changes, const int time)
 
 void warn_import_error(QWidget& parent, const QString& message) {
   QMessageBox::warning(&parent, ImportedScore::tr("Import error"), message);
-}
-
-auto get_denominator(const QJsonValue& time_value) -> int {
-  return time_value.toArray().at(1).toInt(1);
-}
-
-auto to_divisions(const int divisions, const QJsonValue& time_value) -> int {
-  return time_value.toArray().at(0).toInt() *
-         (divisions / get_denominator(time_value));
-}
-
-auto get_changes(const int divisions, const QJsonValue& changes_value)
-    -> QMap<int, double> {
-  QMap<int, double> changes;
-  for (const auto& change_value : changes_value.toArray()) {
-    const auto change = change_value.toArray();
-    changes[to_divisions(divisions, change.at(0))] = change.at(1).toDouble();
-  }
-  return changes;
 }
 
 auto get_interval(const int midi_interval, const int septimal_quartertones = 0)
@@ -162,92 +132,71 @@ void add_default_voice_if_empty(QList<MusicXMLVoice>& voices) {
 
 auto import_score(QWidget& parent, const QString& filename)
     -> std::optional<ImportedScore> {
-  static const auto FIFTH_HALFSTEPS = 7;
   static const auto MAX_MIDI_NUMBER = 127;
 
-#if defined(JUSTLY_SYSTEM_PYTHON)
-  const auto python_program = QStringLiteral(JUSTLY_SYSTEM_PYTHON);
-#else
-  const auto python_program = get_share_file(get_bundled_python());
-#endif
-  QProcess process;
   QApplication::setOverrideCursor(Qt::WaitCursor);
-  process.start(python_program, {get_share_file("import_score.py"), filename});
-  const auto started = process.waitForStarted();
-  const auto finished =
-      started && process.waitForFinished(CONVERTER_TIMEOUT_MILLISECONDS);
-  if (started && !finished) {
-    process.kill();
-    process.waitForFinished();
-  }
+  const auto read = read_musicxml(filename);
   QApplication::restoreOverrideCursor();
-  if (!started) {
-    QMessageBox::warning(
-        &parent, ImportedScore::tr("Python error"),
-        ImportedScore::tr("Couldn't run %1").arg(python_program));
-    return std::nullopt;
-  }
-  if (!finished) {
-    QMessageBox::warning(&parent, ImportedScore::tr("Python error"),
-                         ImportedScore::tr("Reading the score took too long"));
-    return std::nullopt;
-  }
-  if (process.exitStatus() != QProcess::NormalExit || process.exitCode() != 0) {
-    // e.g. music21 isn't installed
-    QMessageBox::warning(
-        &parent, ImportedScore::tr("Python error"),
-        ImportedScore::tr("Couldn't read the score with music21:\n%1")
-            .arg(QString::fromUtf8(process.readAllStandardError()).trimmed()));
-    return std::nullopt;
-  }
-  const auto document =
-      QJsonDocument::fromJson(process.readAllStandardOutput());
-  Q_ASSERT(document.isObject());
-  const auto result = document.object();
-  if (result.contains("error")) {
-    QMessageBox::warning(&parent, ImportedScore::tr("Import error"),
-                         result.value("error").toString());
+  if (!read.error.isEmpty()) {
+    warn_import_error(parent, read.error);
     return std::nullopt;
   }
 
-  auto song_divisions = 1;
-  const auto add_time =
-      [&song_divisions](const QJsonValue& time_value) -> void {
-    song_divisions = std::lcm(song_divisions, get_denominator(time_value));
+  // every time as a whole number of song divisions per quarter note
+  static const qint64 MAX_INT = std::numeric_limits<int>::max();
+  qint64 song_divisions = 1;
+  const auto add_time = [&song_divisions](const Quarters& time) -> void {
+    song_divisions = std::min(MAX_INT + 1,
+                              std::lcm(song_divisions, time.denominator));
   };
-  const auto add_change_times =
-      [&add_time](const QJsonValue& changes_value) -> void {
-    for (const auto& change_value : changes_value.toArray()) {
-      add_time(change_value.toArray().at(0));
+  for (const auto& note : read.notes) {
+    add_time(note.time);
+    add_time(note.duration);
+  }
+  for (const auto& change : read.keys) {
+    add_time(change.time);
+  }
+  for (const auto& change : read.measure_numbers) {
+    add_time(change.time);
+  }
+  for (const auto& change : read.tempos) {
+    add_time(change.time);
+  }
+  const auto too_fine_error = ImportedScore::tr(
+      "The score's rhythms are too long or too fine to write as ratios");
+  if (song_divisions > MAX_INT) {
+    warn_import_error(parent, too_fine_error);
+    return std::nullopt;
+  }
+  const auto quarter_divisions = static_cast<int>(song_divisions);
+  auto fits = true;
+  const auto to_divisions = [song_divisions,
+                             &fits](const Quarters& time) -> int {
+    const auto divisions =
+        time.numerator * (song_divisions / time.denominator);
+    if (divisions > MAX_INT || divisions < -MAX_INT) {
+      fits = false;
+      return 0;
     }
+    return static_cast<int>(divisions);
   };
-  for (const auto& note_value : result.value("notes").toArray()) {
-    const auto note_object = note_value.toObject();
-    add_time(note_object.value("time"));
-    add_time(note_object.value("duration"));
-  }
-  add_change_times(result.value("key_signatures"));
-  add_change_times(result.value("measure_numbers"));
-  add_change_times(result.value("tempos"));
 
-  QMap<int, int> measure_numbers;
-  const auto measure_number_changes =
-      get_changes(song_divisions, result.value("measure_numbers"));
-  for (auto iterator = measure_number_changes.cbegin();
-       iterator != measure_number_changes.cend(); ++iterator) {
-    measure_numbers[iterator.key()] = to_int(iterator.value());
+  QMap<int, QString> measure_numbers;
+  for (const auto& change : read.measure_numbers) {
+    measure_numbers[to_divisions(change.time)] = change.value;
   }
+  const auto get_measure_number = [&measure_numbers](const int time) -> QString {
+    return get_most_recent(measure_numbers, time).value_or("1");
+  };
   QMap<int, int> tempos;
-  const auto tempo_changes =
-      get_changes(song_divisions, result.value("tempos"));
-  for (auto iterator = tempo_changes.cbegin(); iterator != tempo_changes.cend();
-       ++iterator) {
-    const auto tempo = to_int(iterator.value());
+  for (const auto& change : read.tempos) {
+    const auto time = to_divisions(change.time);
+    const auto tempo = to_int(change.value);
     if (tempo > MAX_TEMPO) {
       warn_import_error(
           parent,
           ImportedScore::tr("The tempo in measure %1 is faster than %2 bpm")
-              .arg(get_most_recent(measure_numbers, iterator.key()).value_or(1))
+              .arg(get_measure_number(time))
               .arg(MAX_TEMPO));
       return std::nullopt;
     }
@@ -255,45 +204,36 @@ auto import_score(QWidget& parent, const QString& filename)
       warn_import_error(
           parent,
           ImportedScore::tr("The tempo in measure %1 is slower than 1 bpm")
-              .arg(get_most_recent(measure_numbers, iterator.key()).value_or(1)));
+              .arg(get_measure_number(time)));
       return std::nullopt;
     }
-    tempos[iterator.key()] = tempo;
+    tempos[time] = tempo;
   }
 
   QMap<int, int> midi_keys;
-  const auto sharps_changes =
-      get_changes(song_divisions, result.value("key_signatures"));
-  for (auto iterator = sharps_changes.cbegin();
-       iterator != sharps_changes.cend(); ++iterator) {
-    midi_keys[iterator.key()] =
-        MIDDLE_C_MIDI +
-        std::get<1>(get_octave_degree(FIFTH_HALFSTEPS * to_int(iterator.value())));
+  for (const auto& change : read.keys) {
+    midi_keys[to_divisions(change.time)] = MIDDLE_C_MIDI + change.value;
   }
 
-  const auto staves = result.value("staves").toArray();
   QMap<int, ParsedChord> chords_dict;
   MusicXMLVoices voices;
   QMap<std::pair<int, QString>, int> pitched_voice_numbers;
   QMap<std::pair<int, QString>, int> unpitched_voice_numbers;
-  for (const auto& note_value : result.value("notes").toArray()) {
-    const auto note_object = note_value.toObject();
-    const auto time = to_divisions(song_divisions, note_object.value("time"));
-    const auto staff_number = note_object.value("staff").toInt();
-    const auto is_pitched = note_object.value("is_pitched").toBool();
+  for (const auto& score_note : read.notes) {
+    const auto time = to_divisions(score_note.time);
+    const auto is_pitched = score_note.is_pitched;
     ParsedNote note;
-    note.duration = to_divisions(song_divisions, note_object.value("duration"));
+    note.duration = to_divisions(score_note.duration);
 
     // make voices and assign notes to voices
     auto& kind_voices = is_pitched ? voices.pitched : voices.unpitched;
     auto& voice_numbers =
         is_pitched ? pitched_voice_numbers : unpitched_voice_numbers;
-    const auto staff_object = staves.at(staff_number).toObject();
-    const auto part_name = staff_object.value("part_name").toString();
-    const auto instrument_name =
-        note_object.value("instrument_name").toString();
-    const auto part_instrument = std::make_pair(
-        staff_object.value("part_number").toInt(), instrument_name);
+    const auto& staff = read.staves.at(score_note.staff);
+    const auto& part_name = staff.part_name;
+    const auto& instrument_name = score_note.instrument_name;
+    const auto part_instrument =
+        std::make_pair(staff.part_number, instrument_name);
     const auto voice_iterator = voice_numbers.constFind(part_instrument);
     if (voice_iterator != voice_numbers.cend()) {
       note.voice_number = voice_iterator.value();
@@ -310,31 +250,30 @@ auto import_score(QWidget& parent, const QString& filename)
                            part_name == instrument_name
                        ? voice.program_name
                        : QString("%1: %2").arg(part_name, instrument_name);
-      const auto midi_program_value = note_object.value("midi_program");
-      if (midi_program_value.isDouble()) {
-        voice.midi_program = static_cast<short>(midi_program_value.toInt());
-      }
+      voice.midi_program = score_note.midi_program;
       kind_voices.push_back(std::move(voice));
     }
 
     auto& chord = chords_dict[time];
     if (is_pitched) {
-      // checked as a double, since toInt is 0 for anything too big for an int
-      const auto midi_number = note_object.value("midi_number").toDouble();
-      if (midi_number < 0 || midi_number > MAX_MIDI_NUMBER) {
+      if (score_note.midi_number < 0 ||
+          score_note.midi_number > MAX_MIDI_NUMBER) {
         warn_import_error(
             parent,
             ImportedScore::tr("A note in measure %1 is outside the midi range")
-                .arg(get_most_recent(measure_numbers, time).value_or(1)));
+                .arg(get_measure_number(time)));
         return std::nullopt;
       }
-      note.midi_number = static_cast<int>(midi_number);
-      note.septimal_quartertones =
-          note_object.value("septimal_quartertones").toInt();
+      note.midi_number = score_note.midi_number;
+      note.septimal_quartertones = score_note.septimal_quartertones;
       chord.pitched_notes.push_back(std::move(note));
     } else {
       chord.unpitched_notes.push_back(std::move(note));
     }
+  }
+  if (!fits) {
+    warn_import_error(parent, too_fine_error);
+    return std::nullopt;
   }
 
   if (chords_dict.empty()) {
@@ -366,23 +305,22 @@ auto import_score(QWidget& parent, const QString& filename)
         get_most_recent(midi_keys, time).value_or(DEFAULT_STARTING_MIDI);
     const auto tempo =
         get_most_recent(tempos, time).value_or(DEFAULT_STARTING_TEMPO);
-    const auto measure_number =
-        get_most_recent(measure_numbers, time).value_or(1);
+    const auto measure_number = get_measure_number(time);
     const auto time_delta =
         next_iterator == chords_dict.cend()
             ? std::max(get_max_duration(chord.pitched_notes),
                        get_max_duration(chord.unpitched_notes))
             : next_iterator.key() - time;
     Chord new_chord;
-    new_chord.beats = Rational(time_delta, song_divisions);
+    new_chord.beats = Rational(time_delta, quarter_divisions);
     new_chord.interval = get_interval(midi_key - last_midi_key);
     new_chord.tempo_ratio = Rational(tempo, last_tempo);
-    new_chord.words = QString::number(measure_number);
+    new_chord.words = measure_number;
     new_chord.pitched_notes = make_notes<PitchedNote>(
-        chord.pitched_notes, score.voices.pitched, midi_key, song_divisions);
+        chord.pitched_notes, score.voices.pitched, midi_key, quarter_divisions);
     new_chord.unpitched_notes =
         make_notes<UnpitchedNote>(chord.unpitched_notes, score.voices.unpitched,
-                                  midi_key, song_divisions);
+                                  midi_key, quarter_divisions);
     // tempos and intervals will already fit by the checks above
     if (!rational_fits(new_chord.beats) ||
         !notes_fit(new_chord.pitched_notes) ||

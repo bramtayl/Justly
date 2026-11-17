@@ -24,6 +24,16 @@ auto get_qstring_content(const xmlNode& node) -> QString {
   return QString::fromStdString(get_content(node));
 }
 
+auto get_maybe_attribute(const xmlNode& node, const char* const attribute_name)
+    -> std::optional<std::string> {
+  const XMLString value{
+      xmlGetProp(&node, c_string_to_xml_string(attribute_name))};
+  if (value == nullptr) {
+    return std::nullopt;
+  }
+  return xml_string_to_string(value.get());
+}
+
 auto string_to_maybe_int(const std::string& content) -> std::optional<int> {
   try {
     return std::stoi(content);

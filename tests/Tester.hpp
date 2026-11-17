@@ -104,9 +104,9 @@ struct Tester : public QObject {
   void test_musicxml();
   static void test_musicxml_error_data();
   void test_musicxml_error();
-  void test_musicxml_overflowing_divisions();
   static void test_musicxml_inline_error_data();
   void test_musicxml_inline_error();
+  void test_musicxml_schema_error();
   void test_musicxml_repeat_times();
   void test_musicxml_octave_change();
   void test_musicxml_transposed_key();
@@ -125,6 +125,10 @@ struct Tester : public QObject {
   void test_import_musicxml_unnamed_voice();
   void test_import_musicxml_duplicate_voice_names();
   void test_musicxml_endings();
+  static void test_measure_order_data();
+  static void test_measure_order();
+  void test_measure_marks_data() const;
+  static void test_measure_marks();
   static void test_xml_bytes_size_is_safe_data();
   static void test_xml_bytes_size_is_safe();
   static void test_string_to_maybe_int_data();

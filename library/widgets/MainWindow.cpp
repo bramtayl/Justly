@@ -8,9 +8,6 @@
 
 #include "actions/replace_table.hpp"
 #include "column_numbers/ChordColumn.hpp"
-#if !defined(JUSTLY_SYSTEM_PYTHON)
-#include "io/musicxml_import.hpp" // for get_bundled_python
-#endif
 #include "io/song_file.hpp"
 #include "menus/InsertMenu.hpp"
 #include "menus/SongMenuBar.hpp"
@@ -263,17 +260,16 @@ void MainWindow::closeEvent(QCloseEvent* close_event_pointer) {
 }
 
 auto get_required_share_files() -> QList<const char*> {
-  QList<const char*> file_names = {
-      "Justly.svg", "MS_Basic.sf3", "song.xsd",
-      // the other schemas include it
-      "common.xsd", Chord::get_clipboard_schema(),
-      PitchedNote::get_clipboard_schema(), PitchedVoice::get_clipboard_schema(),
-      UnpitchedNote::get_clipboard_schema(),
-      UnpitchedVoice::get_clipboard_schema(), "import_score.py"};
-#if !defined(JUSTLY_SYSTEM_PYTHON)
-  file_names.append(get_bundled_python());
-#endif
-  return file_names;
+  return {"Justly.svg", "MS_Basic.sf3", "song.xsd",
+          // the other schemas include it
+          "common.xsd", Chord::get_clipboard_schema(),
+          PitchedNote::get_clipboard_schema(),
+          PitchedVoice::get_clipboard_schema(),
+          UnpitchedNote::get_clipboard_schema(),
+          UnpitchedVoice::get_clipboard_schema(),
+          // musicxml.xsd imports xml.xsd and xlink.xsd
+          "musicxml/musicxml.xsd", "musicxml/xml.xsd", "musicxml/xlink.xsd",
+          "musicxml/container.xsd"};
 }
 
 void set_up() {

@@ -22,99 +22,15 @@ if (NOT soundfont_hash STREQUAL "5ea2375e8bd7d8e71def1036978c1621e85b66934169b6a
     message(FATAL_ERROR "${soundfont_file} isn't ${soundfont_url}")
 endif()
 
-# on Linux, the package manager (or Flatpak) provides Qt, FluidSynth, and a
-# python with music21, so Justly bundles none of them, and its share folder
-# goes in share/Justly alongside other apps'. On MacOS and Windows, Justly
-# bundles them all
+# on Linux, the package manager (or Flatpak) provides Qt and FluidSynth, so
+# Justly bundles neither, and its share folder goes in share/Justly alongside
+# other apps'. On MacOS and Windows, Justly bundles them
 if (APPLE)
     set(share_sub_folder "Resources")
 elseif (LINUX)
     set(share_sub_folder "share/Justly")
 else()
     set(share_sub_folder "share")
-endif()
-
-set(music21_version "10.5.0")
-
-# importing a score runs share/import_score.py, which reads it with music21
-if (LINUX)
-    # prefers the python in .venv, so it doesn't need activating, unless one
-    # is passed with -DPython3_EXECUTABLE
-    set(venv_python "${Justly_SOURCE_DIR}/.venv/bin/python")
-    if (NOT DEFINED Python3_EXECUTABLE AND EXISTS "${venv_python}")
-        set(Python3_EXECUTABLE "${venv_python}")
-    endif()
-    find_package(Python3 REQUIRED COMPONENTS Interpreter)
-    execute_process(
-        COMMAND "${Python3_EXECUTABLE}" -c "import music21; print(music21.__version__)"
-        OUTPUT_VARIABLE system_music21_version
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        RESULT_VARIABLE music21_missing
-    )
-    if (music21_missing OR NOT system_music21_version STREQUAL music21_version)
-        message(FATAL_ERROR "${Python3_EXECUTABLE} needs music21 ${music21_version}. See BUILDING.md")
-    endif()
-else()
-    # a python bundled with Justly. It has to be a python-build-standalone
-    # build, which works from wherever it's copied. Users install one with uv
-    # into the python folder, apart from any other python, and music21 into it
-    set(python_install_folder "${Justly_SOURCE_DIR}/python")
-    set(python_instructions "See BUILDING.md for how to install it")
-    # uv also adds a cpython-3.13-<platform> link to the newest 3.13, which this
-    # leaves out
-    file(GLOB python_source_folders LIST_DIRECTORIES true
-        "${python_install_folder}/cpython-3.13.*")
-    list(LENGTH python_source_folders python_count)
-    if (NOT python_count EQUAL 1)
-        message(FATAL_ERROR "Expected one python 3.13 in ${python_install_folder}, found ${python_count}. ${python_instructions}")
-    endif()
-    if (WIN32)
-        set(python_source "${python_source_folders}/python.exe")
-    else()
-        set(python_source "${python_source_folders}/bin/python3")
-    endif()
-
-    # packages no other package needs. Everything else is one of music21's
-    # dependencies
-    execute_process(
-        COMMAND "${python_source}" -m pip list
-            --not-required --format=freeze --disable-pip-version-check
-        OUTPUT_VARIABLE top_level_packages
-        COMMAND_ERROR_IS_FATAL ANY
-    )
-    string(REPLACE "\r" "" top_level_packages "${top_level_packages}")
-    # pip itself comes with python
-    string(REGEX REPLACE "(^|\n)pip==[^\n]*" "" top_level_packages "${top_level_packages}")
-    string(STRIP "${top_level_packages}" top_level_packages)
-    if (NOT top_level_packages STREQUAL "music21==${music21_version}")
-        string(REPLACE "\n" ", " top_level_packages "${top_level_packages}")
-        message(FATAL_ERROR "The python in ${python_install_folder} needs music21 ${music21_version} and nothing else, but has: ${top_level_packages}. ${python_instructions}")
-    endif()
-
-    # on Windows, straight into the build tree's share folder, where the
-    # targets find it. Mac bundles have their own share folders, so each
-    # target copies it in after it builds
-    if (APPLE)
-        set(python_folder "${CMAKE_BINARY_DIR}/python")
-    else()
-        set(python_folder "${CMAKE_BINARY_DIR}/share/python")
-    endif()
-    if (WIN32)
-        set(bundled_python "${python_folder}/python.exe")
-    else()
-        set(bundled_python "${python_folder}/bin/python3")
-    endif()
-
-    # copied again, over the whole folder, only when it's a different python or
-    # music21
-    set(python_copy "${python_source_folders} music21 ${music21_version}")
-    if (NOT python_copy STREQUAL last_python_copy
-        OR NOT EXISTS "${bundled_python}")
-        message(STATUS "Copying ${python_source_folders}")
-        file(REMOVE_RECURSE "${python_folder}")
-        file(COPY "${python_source_folders}/" DESTINATION "${python_folder}")
-        set(last_python_copy "${python_copy}" CACHE INTERNAL "")
-    endif()
 endif()
 
 include(InstallRequiredSystemLibraries)
@@ -126,6 +42,8 @@ option(TRACK_COVERAGE "Track coverage" OFF)
 
 find_package(FluidSynth REQUIRED)
 find_package(LibXml2 REQUIRED)
+# reads compressed .mxl scores
+find_package(ZLIB REQUIRED)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg Widgets)
 if (BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
@@ -192,19 +110,6 @@ function(justly_install_share share_folder bundle_target)
         DESTINATION "${install_sub_folder}${share_sub_folder}/licenses"
         RENAME "Justly.md"
     )
-    if (NOT LINUX)
-        install(DIRECTORY "${python_folder}/"
-            DESTINATION "${install_sub_folder}${share_sub_folder}/python"
-            USE_SOURCE_PERMISSIONS
-        )
-    endif()
-    if (APPLE)
-        add_custom_command(TARGET ${bundle_target} POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${python_folder}" "$<TARGET_FILE_DIR:${bundle_target}>/../${share_sub_folder}/python"
-        )
-    endif()
-
     add_custom_command(TARGET ${bundle_target} POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_directory
             "${share_folder}" "$<TARGET_FILE_DIR:${bundle_target}>/../${share_sub_folder}"

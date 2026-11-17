@@ -7,6 +7,7 @@ target_sources(JustlyTests PRIVATE
     "cell_type_tests.cpp"
     "export_tests.cpp"
     "io_tests.cpp"
+    "measure_order_tests.cpp"
     "musicxml_tests.cpp"
     "paste_tests.cpp"
     "piano_roll_tests.cpp"

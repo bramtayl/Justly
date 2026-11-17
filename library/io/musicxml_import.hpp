@@ -35,12 +35,7 @@ struct ImportedScore {
   Q_DECLARE_TR_FUNCTIONS(ImportedScore)
 };
 
-// the python bundled with Justly, relative to the share folder, or nullptr
-// if Justly uses the system's python instead
-[[nodiscard]] auto get_bundled_python() -> const char*;
-
-// reads a .musicxml file, or a compressed .mxl file, by running
-// import_score.py, which reads it with music21, in the python bundled with
-// Justly; warns and returns nullopt if the score can't be imported
+// reads a .musicxml file, or a compressed .mxl file; warns and returns nullopt
+// if the score can't be imported
 [[nodiscard]] auto import_score(QWidget& parent, const QString& filename)
     -> std::optional<ImportedScore>;

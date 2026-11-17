@@ -43,12 +43,6 @@ modules:
         tag: v2.6.1
         commit: 71e85b2ca6bf48641ba7e2261d8f2640ae473773
 
-  # generated with flatpak-builder-tools' flatpak-pip-generator:
-  # flatpak-pip-generator --runtime org.kde.Sdk//6.11 --yaml --cleanup=scripts
-  #   --prefer-wheels numpy,matplotlib,contourpy,kiwisolver,pillow
-  #   -o python3-music21 music21==10.5.0
-  - python3-music21.yaml
-
   - name: Justly
     buildsystem: cmake-ninja
     # otherwise the build copies the share folder into the source's share
@@ -59,7 +53,7 @@ modules:
     sources:
       # builds this folder, for testing. To submit to Flathub, make a pull
       # request to the new-pr branch of github.com/flathub/flathub with this
-      # manifest and python3-music21.yaml, but with this source instead:
+      # manifest, but with this source instead:
       #
       #   - type: git
       #     url: https://github.com/bramtayl/Justly.git
@@ -79,7 +73,6 @@ modules:
           - .venv
           - build
           - coverage
-          - python
           - test_install
           - .flatpak-builder
           - flatpak-build

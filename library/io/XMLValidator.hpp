@@ -2,7 +2,9 @@
 
 #include <libxml/xmlschemas.h>
 
+#include <QtCore/QString>
 #include <memory>
+#include <optional>
 
 #include "io/XMLDocument.hpp"
 
@@ -35,3 +37,9 @@ struct XMLValidator {
 // 0 if document matches the validator's schema
 [[nodiscard]] auto validate_against_schema(XMLValidator& validator,
                                            XMLDocument& document) -> int;
+
+// the first way document doesn't match the validator's schema, with its line,
+// or nullopt if it matches
+[[nodiscard]] auto get_schema_error(XMLValidator& validator,
+                                    XMLDocument& document)
+    -> std::optional<QString>;

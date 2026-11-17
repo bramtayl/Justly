@@ -3,6 +3,7 @@ target_compile_features(JustlyLibrary PUBLIC cxx_std_20)
 target_link_libraries(JustlyLibrary PUBLIC
     FluidSynth::libfluidsynth
     LibXml2::LibXml2
+    ZLIB::ZLIB
     Qt6::Core
     Qt6::Gui
     Qt6::Svg
@@ -16,11 +17,6 @@ endif()
 target_compile_definitions(JustlyLibrary PRIVATE
     "JUSTLY_SHARE_SUB_FOLDER=\"${share_sub_folder}\""
 )
-if (LINUX)
-    target_compile_definitions(JustlyLibrary PRIVATE
-        "JUSTLY_SYSTEM_PYTHON=\"${Python3_EXECUTABLE}\""
-    )
-endif()
 
 target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers TYPE HEADERS)
 

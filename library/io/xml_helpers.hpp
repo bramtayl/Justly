@@ -23,6 +23,11 @@ using XMLString = std::unique_ptr<xmlChar, CDeleter<free_xml_string>>;
 
 [[nodiscard]] auto get_qstring_content(const xmlNode& node) -> QString;
 
+// nullopt if node doesn't have the attribute
+[[nodiscard]] auto get_maybe_attribute(const xmlNode& node,
+                                       const char* attribute_name)
+    -> std::optional<std::string>;
+
 // nullopt if content overflows int, rather than letting std::stoi throw
 [[nodiscard]] auto string_to_maybe_int(const std::string& content)
     -> std::optional<int>;

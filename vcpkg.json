@@ -9,6 +9,7 @@
                 "sndfile"
             ]
         },
-        "libxml2"
+        "libxml2",
+        "zlib"
     ]
 }
