@@ -60,8 +60,11 @@ void warn_frequency(QWidget& parent, const QString& message,
                                    QString::number(limit, 'g', 3)));
 }
 
-[[nodiscard]] auto round_velocity(const double velocity) -> short {
-  return static_cast<short>(std::round(velocity));
+// still a double, since compounded velocity ratios can far exceed what a short
+// holds; only narrow to the short FluidSynth takes after checking
+// MAX_VELOCITY
+[[nodiscard]] auto round_velocity(const double velocity) -> double {
+  return std::round(velocity);
 }
 
 // the nearest MIDI key to the event's exact pitch, and the bend to reach it;
@@ -146,7 +149,7 @@ void warn_frequency(QWidget& parent, const QString& message,
       .program_pointer =
           &get_voice_program(get_some_programs(is_pitched), voice),
       .pitch = *maybe_pitch,
-      .velocity = velocity,
+      .velocity = static_cast<short>(velocity),
       .start_time = event.start_time_milliseconds,
       .end_time = event.start_time_milliseconds + event.duration_milliseconds};
 }
@@ -225,7 +228,7 @@ auto plan_voice(const Player& player, const Voice& voice,
       .program_pointer =
           &get_voice_program(get_some_programs(is_pitched), voice),
       .pitch = MidiPitch{.midi_number = midi_number},
-      .velocity = velocity,
+      .velocity = static_cast<short>(velocity),
       .start_time = current_time,
       .end_time = current_time + VOICE_PREVIEW_MILLISECONDS};
 }

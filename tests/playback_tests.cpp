@@ -134,44 +134,54 @@ void Tester::test_play_to_end() {
 }
 
 // starting velocity 100 with a 2x note and/or voice velocity ratio exceeds
-// MAX_VELOCITY (127), so playback must warn and abort instead of clamping
+// MAX_VELOCITY (127), so playback must warn and abort instead of clamping. A
+// 999x ratio gives 99900, past what a short holds, so the check has to happen
+// before narrowing to the short FluidSynth takes
 void Tester::test_play_velocity_error_data() {
   add_table_columns();
+  QTest::addColumn<int>("velocity_numerator");
   QTest::addColumn<bool>("play_to_end");
   QTest::addColumn<QString>("error_message");
 
   QTest::newRow("play pitched note")
-      << RowType::pitched_note_type << 0 << false
+      << RowType::pitched_note_type << 0 << 2 << false
       << "Velocity 200 exceeds 127 for chord 1, pitched note 1";
   QTest::newRow("play unpitched note")
-      << RowType::unpitched_note_type << 0 << false
+      << RowType::unpitched_note_type << 0 << 2 << false
       << "Velocity 200 exceeds 127 for chord 1, unpitched note 1";
   QTest::newRow("play pitched voice")
-      << RowType::pitched_voice_type << -1 << false
+      << RowType::pitched_voice_type << -1 << 2 << false
       << "Velocity 200 exceeds 127 for pitched voice \"A\"";
   QTest::newRow("play unpitched voice")
-      << RowType::unpitched_voice_type << -1 << false
+      << RowType::unpitched_voice_type << -1 << 2 << false
       << "Velocity 200 exceeds 127 for unpitched voice \"D\"";
   QTest::newRow("play pitched note to end")
-      << RowType::pitched_note_type << 0 << true
+      << RowType::pitched_note_type << 0 << 2 << true
       << "Velocity 200 exceeds 127 for chord 1, pitched note 1";
   QTest::newRow("play unpitched note to end")
-      << RowType::unpitched_note_type << 0 << true
+      << RowType::unpitched_note_type << 0 << 2 << true
       << "Velocity 200 exceeds 127 for chord 1, unpitched note 1";
+  QTest::newRow("play pitched note past short")
+      << RowType::pitched_note_type << 0 << 999 << false
+      << "Velocity 99900 exceeds 127 for chord 1, pitched note 1";
+  QTest::newRow("play unpitched voice past short")
+      << RowType::unpitched_voice_type << -1 << 999 << false
+      << "Velocity 99900 exceeds 127 for unpitched voice \"D\"";
 }
 
 void Tester::test_play_velocity_error() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
+  QFETCH(const int, velocity_numerator);
   QFETCH(const bool, play_to_end);
   QFETCH(const QString, error_message);
 
-  static const auto song_text = make_song_xml(100, R"(
+  const auto song_text = make_song_xml(100, QString(R"(
   <pitched_voices>
     <pitched_voice>
       <name>A</name>
       <instrument>Marimba</instrument>
-      <velocity_ratio><numerator>2</numerator></velocity_ratio>
+      <velocity_ratio><numerator>%1</numerator></velocity_ratio>
     </pitched_voice>
   </pitched_voices>
   <unpitched_voices>
@@ -179,7 +189,7 @@ void Tester::test_play_velocity_error() {
       <name>D</name>
       <percussion_set>Room</percussion_set>
       <midi_number>36</midi_number>
-      <velocity_ratio><numerator>2</numerator></velocity_ratio>
+      <velocity_ratio><numerator>%1</numerator></velocity_ratio>
     </unpitched_voice>
   </unpitched_voices>
   <chords>
@@ -191,7 +201,8 @@ void Tester::test_play_velocity_error() {
         <unpitched_note><voice_name>D</voice_name></unpitched_note>
       </unpitched_notes>
     </chord>
-  </chords>)");
+  </chords>)")
+                                                .arg(velocity_numerator));
 
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;

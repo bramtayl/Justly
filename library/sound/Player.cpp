@@ -58,7 +58,9 @@ Player::Player(QWidget& parent_input)
                ),
       synth(settings),
       sequencer(synth),
-      soundfont_id(get_soundfont_id(synth)),
+      // fluid_synth_sfload's ids are non-negative ints, but
+      // fluid_event_program_select takes them unsigned
+      soundfont_id(static_cast<unsigned int>(get_soundfont_id(synth))),
       driver(make_audio_driver(parent, settings, synth)) {
   set_destination(event, sequencer.sequencer_id);
 }

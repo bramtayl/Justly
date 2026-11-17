@@ -5,9 +5,10 @@
 #include <QtCore/QCoreApplication>
 #include <QtCore/QList>
 #include <QtCore/QString>
+#include <cstdint>
 #include <optional>
 
-enum class Jump : char { none, da_capo, dal_segno };
+enum class Jump : std::uint8_t { none, da_capo, dal_segno };
 
 // the repeat, ending, and jump marks of one measure, gathered from every part,
 // since jumps are often only written in the top part but every part follows
