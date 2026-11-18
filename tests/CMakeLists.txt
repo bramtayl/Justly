@@ -23,4 +23,5 @@ target_sources(JustlyTests PRIVATE
 target_link_libraries(JustlyTests PRIVATE
     JustlyLibrary
     Qt6::Test
+    ${sndfile_target}
 )

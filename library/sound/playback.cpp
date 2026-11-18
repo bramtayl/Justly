@@ -267,7 +267,6 @@ auto play_chords(Player& player, const Song& song, const int first_chord_number,
 
 void export_to_file(Player& player, const Song& song,
                     const QString& output_file) {
-  static const auto START_END_MILLISECONDS = 500;
   Q_ASSERT(output_file.isValidUtf16());
 
   auto& settings = player.settings;
@@ -297,11 +296,11 @@ void export_to_file(Player& player, const Song& song,
   initialize_play(player, song);
   // nothing to write if a note can't play, which has already warned about it
   if (play_chords(player, song, 0, static_cast<int>(song.chords.size()),
-                  START_END_MILLISECONDS)) {
+                  EXPORT_PADDING_MILLISECONDS)) {
     set_destination(event, finished_timer_id);
     fluid_event_timer(event.get(), nullptr);
     send_event_at(sequencer, event,
-                  player.final_time + START_END_MILLISECONDS);
+                  player.final_time + EXPORT_PADDING_MILLISECONDS);
 
     auto* const renderer_pointer = new_fluid_file_renderer(player.synth.get());
     if (renderer_pointer == nullptr) {

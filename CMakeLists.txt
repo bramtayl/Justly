@@ -47,6 +47,16 @@ find_package(ZLIB REQUIRED)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg Widgets)
 if (BUILD_TESTS)
     find_package(Qt6 REQUIRED COMPONENTS Test)
+    # reads exported audio back in. vcpkg and Homebrew provide a CMake
+    # config, but Linux distributions usually only ship a pkg-config file
+    find_package(SndFile CONFIG QUIET)
+    if (SndFile_FOUND)
+        set(sndfile_target SndFile::sndfile)
+    else()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(sndfile REQUIRED IMPORTED_TARGET sndfile)
+        set(sndfile_target PkgConfig::sndfile)
+    endif()
 endif()
 
 qt_standard_project_setup()

@@ -4,7 +4,7 @@ env:
   VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_archives,readwrite"
   # build dependencies, removed before testing so the tests only see what
   # the deploy script bundled
-  BREW_DEPS: fluid-synth qt libxml2
+  BREW_DEPS: fluid-synth qt libxml2 pkgconf
 jobs:
   main_job:
     strategy:

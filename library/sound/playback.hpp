@@ -7,6 +7,9 @@
 
 void initialize_play(Player& player, const Song& song);
 
+// silence an export adds before the first chord and after the last one
+static const auto EXPORT_PADDING_MILLISECONDS = 500;
+
 // the pitch wheel's center, for notes that play their key's own pitch
 static const auto ZERO_PITCH_BEND = 8192;
 
