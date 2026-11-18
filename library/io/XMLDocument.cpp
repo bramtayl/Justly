@@ -15,7 +15,8 @@ auto make_root(XMLDocument& document, const char* field_name) -> xmlNode& {
 auto document_to_byte_array(const XMLDocument& document) -> QByteArray {
   xmlChar* char_buffer_pointer = nullptr;
   auto buffer_size = 0;
-  xmlDocDumpMemory(document.get(), &char_buffer_pointer, &buffer_size);
+  xmlDocDumpFormatMemory(document.get(), &char_buffer_pointer, &buffer_size,
+                         1);
   const XMLString char_buffer(char_buffer_pointer);
   return {
       reinterpret_cast<  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)

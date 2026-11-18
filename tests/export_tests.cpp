@@ -6,20 +6,8 @@
 
 #include "Tester.hpp"
 
-void Tester::test_export() {
-  auto& window_body = main_window.window_body;
-
-  QTemporaryFile temp_export_file;
-  QVERIFY(temp_export_file.open());
-  temp_export_file.close();
-  export_to_file(window_body.player, window_body.song,
-                 temp_export_file.fileName());
-}
-
-// regression test: test_export calls export_to_file directly, which never
-// exercises FileMenu's export_action lambda (maybe_choose_file
-// and the call to export_to_file itself) -- drive it
-// through the actual dialog instead
+// drive export through the actual dialog so FileMenu's export_action lambda
+// (maybe_choose_file and the call to export_to_file itself) is exercised too
 void Tester::test_export_via_dialog() {
   auto& song_menu_bar = main_window.song_menu_bar;
 

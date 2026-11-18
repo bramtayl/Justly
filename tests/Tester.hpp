@@ -62,7 +62,6 @@ struct Tester : public QObject {
   void test_cut();
   static void test_delete_data();
   void test_delete();
-  void test_export();
   void test_export_via_dialog();
   void test_export_unwritable_path();
   void test_export_write_error();

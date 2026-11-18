@@ -1,6 +1,7 @@
 
 
 #include <QtCore/QMimeData>
+#include <QtCore/QRegularExpression>
 
 #include "Tester.hpp"
 
@@ -569,7 +570,9 @@ void Tester::test_voice_velocity_ratio() {
   QVERIFY(temp_save_file.open());
   temp_save_file.close();
   save_as_file(window_body, temp_save_file.fileName());
+  // strip the pretty-printing whitespace before matching
   QVERIFY(get_file_text(temp_save_file.fileName())
+              .remove(QRegularExpression(R"(\s)"))
               .contains("<velocity_ratio><numerator>2</numerator>"
                         "</velocity_ratio>"));
   QFile(temp_save_file.fileName()).remove();

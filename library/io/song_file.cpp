@@ -62,8 +62,8 @@ void remove_recovery_file() { QFile::remove(get_recovery_file_path()); }
 void write_recovery_file(WindowBody& window_body) {
   XMLDocument document;
   populate_song_document(window_body, document);
-  xmlSaveFile(get_recovery_file_path().toStdString().c_str(),
-              document.get());
+  xmlSaveFormatFile(get_recovery_file_path().toStdString().c_str(),
+                    document.get(), 1);
 }
 
 void save_as_file(WindowBody& window_body, const QString& filename) {
@@ -72,7 +72,7 @@ void save_as_file(WindowBody& window_body, const QString& filename) {
   XMLDocument document;
   populate_song_document(window_body, document);
 
-  if (xmlSaveFile(filename.toStdString().c_str(), document.get()) <
+  if (xmlSaveFormatFile(filename.toStdString().c_str(), document.get(), 1) <
       0) {
     QMessageBox::warning(&window_body, WindowBody::tr("Save error"),
                          WindowBody::tr("Failed to save file"));
