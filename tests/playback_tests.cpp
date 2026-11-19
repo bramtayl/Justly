@@ -176,33 +176,14 @@ void Tester::test_play_velocity_error() {
   QFETCH(const bool, play_to_end);
   QFETCH(const QString, error_message);
 
-  const auto song_text = make_song_xml(100, QString(R"(
-  <pitched_voices>
-    <pitched_voice>
-      <name>A</name>
-      <instrument>Marimba</instrument>
-      <velocity_ratio><numerator>%1</numerator></velocity_ratio>
-    </pitched_voice>
-  </pitched_voices>
-  <unpitched_voices>
-    <unpitched_voice>
-      <name>D</name>
-      <percussion_set>Room</percussion_set>
-      <midi_number>36</midi_number>
-      <velocity_ratio><numerator>%1</numerator></velocity_ratio>
-    </unpitched_voice>
-  </unpitched_voices>
-  <chords>
-    <chord>
-      <pitched_notes>
-        <pitched_note><voice_name>A</voice_name></pitched_note>
-      </pitched_notes>
-      <unpitched_notes>
-        <unpitched_note><voice_name>D</voice_name></unpitched_note>
-      </unpitched_notes>
-    </chord>
-  </chords>)")
-                                                .arg(velocity_numerator));
+  const auto document =
+      make_voice_song_document({"A"}, {"D"}, {{{0}, {0}}}, 100);
+  add_velocity_ratio(get_first_row(document, "pitched_voices", "pitched_voice"),
+                     velocity_numerator);
+  add_velocity_ratio(
+      get_first_row(document, "unpitched_voices", "unpitched_voice"),
+      velocity_numerator);
+  const auto song_text = document_to_qstring(document);
 
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;

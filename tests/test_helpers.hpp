@@ -15,6 +15,9 @@
 #include "sound/playback.hpp"
 #include "widgets/MainWindow.hpp"
 #include "io/song_file.hpp"
+#include "io/XMLChildren.hpp"
+#include "io/XMLDocument.hpp"
+#include "io/xml_helpers.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/WindowBody.hpp"
@@ -120,109 +123,132 @@ inline void open_text(MainWindow& main_window, const QString& song_text) {
   open_file(main_window, temp_file.fileName());
 }
 
-// wraps the given voices and chords in a <song> with a fixed gain, key, and
-// tempo, so each fixture only spells out the parts its test cares about
-inline auto make_song_xml(const int starting_velocity, const QString& body)
-    -> QString {
-  return QString(R"(
-<song>
-  <gain>1</gain>
-  <starting_key>220</starting_key>
-  <starting_tempo>100</starting_tempo>
-  <starting_velocity>%1</starting_velocity>)")
-             .arg(starting_velocity) +
-         body + "\n</song>";
-}
-
-inline auto make_song_xml(const QString& body) -> QString {
-  return make_song_xml(10, body);
-}
-
 // the name of voice_number in voice_names, or, past the end, a name no
 // fixture voice has
 inline auto get_fixture_voice_name(const QList<QString>& voice_names,
-                                   const int voice_number) -> QString {
-  return voice_number < voice_names.size() ? voice_names.at(voice_number)
-                                           : QString("Missing");
+                                   const int voice_number) -> std::string {
+  return voice_number < voice_names.size()
+             ? voice_names.at(voice_number).toStdString()
+             : "Missing";
+}
+
+// the first element child of node named field_name
+inline auto get_xml_child(xmlNode& node, const char* const field_name)
+    -> xmlNode& {
+  xmlNode* found_pointer = nullptr;
+  for (auto& child : get_xml_children(node)) {
+    if (get_xml_name(child) == field_name) {
+      found_pointer = &child;
+      break;
+    }
+  }
+  return get_reference(found_pointer);
+}
+
+// adds one <note_name> per voice number, each referencing a voice by name
+inline void add_fixture_notes(xmlNode& chord_node, const char* const notes_name,
+                              const char* const note_name,
+                              const QList<QString>& voice_names,
+                              const QList<int>& voice_numbers) {
+  // an empty list omits that note type from the chord
+  if (voice_numbers.isEmpty()) {
+    return;
+  }
+  auto& notes_node = get_new_child(chord_node, notes_name);
+  for (const auto voice_number : voice_numbers) {
+    set_xml_string(get_new_child(notes_node, note_name), "voice_name",
+                   get_fixture_voice_name(voice_names, voice_number));
+  }
+}
+
+// a <song> with a fixed gain, key, and tempo, so each fixture only spells out
+// the parts its test cares about
+inline auto make_song_document(const int starting_velocity) -> XMLDocument {
+  XMLDocument document;
+  auto& song_node = make_root(document, "song");
+  set_xml_int(song_node, "gain", 1);
+  set_xml_int(song_node, "starting_key", 220);
+  set_xml_int(song_node, "starting_tempo", 100);
+  set_xml_int(song_node, "starting_velocity", starting_velocity);
+  return document;
 }
 
 // builds a minimal <song> fixture with one pitched/unpitched voice per given
 // name and, optionally, one <chord> per entry in chord_voice_numbers whose
 // pitched/unpitched notes reference voices by number (first/second of the
-// pair respectively; an empty list omits that note type from the chord),
-// written out as that voice's name.
+// pair respectively), written out as that voice's name.
+// Names are plain text; libxml2 escapes them.
 // Instrument/percussion_set/midi_number are arbitrary, since no voice test
 // asserts on them -- only on voice names, counts, and voice_numbers.
+inline auto make_voice_song_document(
+    const QList<QString>& pitched_voice_names,
+    const QList<QString>& unpitched_voice_names,
+    const QList<std::pair<QList<int>, QList<int>>>& chord_voice_numbers = {},
+    const int starting_velocity = 10) -> XMLDocument {
+  auto document = make_song_document(starting_velocity);
+  auto& song_node = get_root(document);
+
+  auto& pitched_voices_node = get_new_child(song_node, "pitched_voices");
+  for (const auto& name : pitched_voice_names) {
+    auto& voice_node = get_new_child(pitched_voices_node, "pitched_voice");
+    set_xml_string(voice_node, "name", name.toStdString());
+    set_xml_string(voice_node, "instrument", "Marimba");
+  }
+
+  auto& unpitched_voices_node = get_new_child(song_node, "unpitched_voices");
+  auto midi_number = 36;
+  for (const auto& name : unpitched_voice_names) {
+    auto& voice_node = get_new_child(unpitched_voices_node, "unpitched_voice");
+    set_xml_string(voice_node, "name", name.toStdString());
+    set_xml_string(voice_node, "percussion_set", "Room");
+    set_xml_int(voice_node, "midi_number", midi_number);
+    midi_number += 1;
+  }
+
+  if (!chord_voice_numbers.isEmpty()) {
+    auto& chords_node = get_new_child(song_node, "chords");
+    for (const auto& [pitched_numbers, unpitched_numbers] :
+         chord_voice_numbers) {
+      auto& chord_node = get_new_child(chords_node, "chord");
+      add_fixture_notes(chord_node, "pitched_notes", "pitched_note",
+                        pitched_voice_names, pitched_numbers);
+      add_fixture_notes(chord_node, "unpitched_notes", "unpitched_note",
+                        unpitched_voice_names, unpitched_numbers);
+    }
+  }
+  return document;
+}
+
+// the first <row_name> in the song's <rows_name>, for tests that add fields
+// to it
+inline auto get_first_row(const XMLDocument& document,
+                          const char* const rows_name,
+                          const char* const row_name) -> xmlNode& {
+  return get_xml_child(get_xml_child(get_root(document), rows_name), row_name);
+}
+
+// the first chord's first pitched note, for tests that add fields to it
+inline auto get_first_pitched_note(const XMLDocument& document) -> xmlNode& {
+  auto& chord_node = get_first_row(document, "chords", "chord");
+  return get_xml_child(get_xml_child(chord_node, "pitched_notes"),
+                       "pitched_note");
+}
+
+inline void add_velocity_ratio(xmlNode& node, const int numerator) {
+  set_xml_int(get_new_child(node, "velocity_ratio"), "numerator", numerator);
+}
+
+inline auto document_to_qstring(const XMLDocument& document) -> QString {
+  return QString::fromUtf8(document_to_byte_array(document));
+}
+
 inline auto make_voice_song_xml(
     const QList<QString>& pitched_voice_names,
     const QList<QString>& unpitched_voice_names,
     const QList<std::pair<QList<int>, QList<int>>>& chord_voice_numbers = {})
     -> QString {
-  QString body = R"(
-  <pitched_voices>)";
-  for (const auto& name : pitched_voice_names) {
-    body += QString(R"(
-    <pitched_voice>
-      <name>%1</name>
-      <instrument>Marimba</instrument>
-    </pitched_voice>)")
-                .arg(name);
-  }
-  body += R"(
-  </pitched_voices>
-  <unpitched_voices>)";
-  auto midi_number = 36;
-  for (const auto& name : unpitched_voice_names) {
-    body += QString(R"(
-    <unpitched_voice>
-      <name>%1</name>
-      <percussion_set>Room</percussion_set>
-      <midi_number>%2</midi_number>
-    </unpitched_voice>)")
-                .arg(name)
-                .arg(midi_number);
-    midi_number += 1;
-  }
-  body += R"(
-  </unpitched_voices>)";
-  if (!chord_voice_numbers.isEmpty()) {
-    body += R"(
-  <chords>)";
-    for (const auto& [pitched_numbers, unpitched_numbers] :
-         chord_voice_numbers) {
-      body += R"(
-    <chord>)";
-      if (!pitched_numbers.isEmpty()) {
-        body += R"(
-      <pitched_notes>)";
-        for (const auto voice_number : pitched_numbers) {
-          body += QString(R"(
-        <pitched_note><voice_name>%1</voice_name></pitched_note>)")
-                      .arg(get_fixture_voice_name(pitched_voice_names,
-                                                  voice_number));
-        }
-        body += R"(
-      </pitched_notes>)";
-      }
-      if (!unpitched_numbers.isEmpty()) {
-        body += R"(
-      <unpitched_notes>)";
-        for (const auto voice_number : unpitched_numbers) {
-          body += QString(R"(
-        <unpitched_note><voice_name>%1</voice_name></unpitched_note>)")
-                      .arg(get_fixture_voice_name(unpitched_voice_names,
-                                                  voice_number));
-        }
-        body += R"(
-      </unpitched_notes>)";
-      }
-      body += R"(
-    </chord>)";
-    }
-    body += R"(
-  </chords>)";
-  }
-  return make_song_xml(body);
+  return document_to_qstring(make_voice_song_document(
+      pitched_voice_names, unpitched_voice_names, chord_voice_numbers));
 }
 
 [[nodiscard]] inline auto find_top_level_message_box() -> QMessageBox* {

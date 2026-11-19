@@ -297,48 +297,32 @@ void Tester::test_unreduced_ratio_from_xml_data() {
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("expected_text");
 
-  // a song with one chord holding the given fields
-  const auto make_chord_song_xml = [](const QString& chord_fields) -> QString {
-    return make_song_xml(R"(
-  <pitched_voices>
-    <pitched_voice>
-      <name>A</name>
-      <instrument>Marimba</instrument>
-    </pitched_voice>
-  </pitched_voices>
-  <unpitched_voices>
-    <unpitched_voice>
-      <name>B</name>
-      <percussion_set>Room</percussion_set>
-      <midi_number>36</midi_number>
-    </unpitched_voice>
-  </unpitched_voices>
-  <chords>
-    <chord>)" + chord_fields +
-                         R"(
-    </chord>
-  </chords>)");
+  // a song with one empty chord, which add_ratio fills in
+  const auto make_chord_song_xml = [](const auto& add_ratio) -> QString {
+    const auto document = make_voice_song_document({"A"}, {"B"}, {{{}, {}}});
+    add_ratio(get_first_row(document, "chords", "chord"));
+    return document_to_qstring(document);
   };
 
   QTest::newRow("unreduced ratio folds to default")
-      << make_chord_song_xml(R"(
-      <velocity_ratio>
-        <numerator>2</numerator>
-        <denominator>2</denominator>
-      </velocity_ratio>)")
+      << make_chord_song_xml([](xmlNode& chord_node) -> void {
+           auto& ratio_node = get_new_child(chord_node, "velocity_ratio");
+           set_xml_int(ratio_node, "numerator", 2);
+           set_xml_int(ratio_node, "denominator", 2);
+         })
       << static_cast<int>(ChordColumn::velocity_ratio_column) << "";
   QTest::newRow("unreduced ratio folds by gcd")
-      << make_chord_song_xml(R"(
-      <velocity_ratio>
-        <numerator>4</numerator>
-        <denominator>6</denominator>
-      </velocity_ratio>)")
+      << make_chord_song_xml([](xmlNode& chord_node) -> void {
+           auto& ratio_node = get_new_child(chord_node, "velocity_ratio");
+           set_xml_int(ratio_node, "numerator", 4);
+           set_xml_int(ratio_node, "denominator", 6);
+         })
       << static_cast<int>(ChordColumn::velocity_ratio_column) << "2/3";
   QTest::newRow("unreduced interval ratio folds into octave")
-      << make_chord_song_xml(R"(
-      <interval>
-        <ratio><numerator>4</numerator></ratio>
-      </interval>)")
+      << make_chord_song_xml([](xmlNode& chord_node) -> void {
+           auto& interval_node = get_new_child(chord_node, "interval");
+           set_xml_int(get_new_child(interval_node, "ratio"), "numerator", 4);
+         })
       << static_cast<int>(ChordColumn::interval_column) << "o2";
 }
 

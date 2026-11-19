@@ -496,55 +496,21 @@ void Tester::test_voice_velocity_ratio_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<QString>("status");
 
+  const auto pitched_document =
+      make_voice_song_document({"A"}, {"D"}, {{{0}, {}}});
+  add_velocity_ratio(
+      get_first_row(pitched_document, "pitched_voices", "pitched_voice"), 2);
   QTest::newRow("pitched voice velocity ratio")
-      << make_song_xml(R"(
-  <pitched_voices>
-    <pitched_voice>
-      <name>A</name>
-      <instrument>Marimba</instrument>
-      <velocity_ratio><numerator>2</numerator></velocity_ratio>
-    </pitched_voice>
-  </pitched_voices>
-  <unpitched_voices>
-    <unpitched_voice>
-      <name>D</name>
-      <percussion_set>Room</percussion_set>
-      <midi_number>36</midi_number>
-    </unpitched_voice>
-  </unpitched_voices>
-  <chords>
-    <chord>
-      <pitched_notes>
-        <pitched_note><voice_name>A</voice_name></pitched_note>
-      </pitched_notes>
-    </chord>
-  </chords>)")
-      << RowType::pitched_note_type
+      << document_to_qstring(pitched_document) << RowType::pitched_note_type
       << "220 Hz ≈ A3; Velocity 20; 100 bpm; Start at 0 ms; Duration 600 ms";
+
+  const auto unpitched_document =
+      make_voice_song_document({"A"}, {"D"}, {{{}, {0}}});
+  add_velocity_ratio(
+      get_first_row(unpitched_document, "unpitched_voices", "unpitched_voice"),
+      2);
   QTest::newRow("unpitched voice velocity ratio")
-      << make_song_xml(R"(
-  <pitched_voices>
-    <pitched_voice>
-      <name>A</name>
-      <instrument>Marimba</instrument>
-    </pitched_voice>
-  </pitched_voices>
-  <unpitched_voices>
-    <unpitched_voice>
-      <name>D</name>
-      <percussion_set>Room</percussion_set>
-      <midi_number>36</midi_number>
-      <velocity_ratio><numerator>2</numerator></velocity_ratio>
-    </unpitched_voice>
-  </unpitched_voices>
-  <chords>
-    <chord>
-      <unpitched_notes>
-        <unpitched_note><voice_name>D</voice_name></unpitched_note>
-      </unpitched_notes>
-    </chord>
-  </chords>)")
-      << RowType::unpitched_note_type
+      << document_to_qstring(unpitched_document) << RowType::unpitched_note_type
       << "Velocity 20; 100 bpm; Start at 0 ms; Duration 600 ms";
 }
 

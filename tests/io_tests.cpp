@@ -158,11 +158,10 @@ void Tester::test_save_escapes_text() {
   auto& window_body = main_window.window_body;
   auto& song = window_body.song;
 
-  open_text(main_window,
-            make_voice_song_xml({"R&amp;B &lt;1&gt;"}, {"D"}, {{{0}, {}}})
-                .replace("</voice_name></pitched_note>",
-                         "</voice_name><words>a &amp; b &lt; c</words>"
-                         "</pitched_note>"));
+  const auto document =
+      make_voice_song_document({"R&B <1>"}, {"D"}, {{{0}, {}}});
+  set_xml_string(get_first_pitched_note(document), "words", "a & b < c");
+  open_text(main_window, document_to_qstring(document));
 
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());

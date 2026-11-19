@@ -978,12 +978,11 @@ void Tester::test_piano_roll_minimum_bar_width() {
   auto& piano_roll_widget = main_window.piano_roll_widget;
 
   // 1/100 of a beat at 100 bpm is 6ms, well under a pixel wide
-  open_text(main_window,
-            make_voice_song_xml({"A"}, {"D"}, {{{0}, {}}})
-                .replace("</voice_name></pitched_note>",
-                         "</voice_name><beats><numerator>1</numerator>"
-                         "<denominator>100</denominator></beats>"
-                         "</pitched_note>"));
+  const auto document = make_voice_song_document({"A"}, {"D"}, {{{0}, {}}});
+  auto& beats_node = get_new_child(get_first_pitched_note(document), "beats");
+  set_xml_int(beats_node, "numerator", 1);
+  set_xml_int(beats_node, "denominator", 100);
+  open_text(main_window, document_to_qstring(document));
   const auto& notes_scene = piano_roll_widget.notes_scene;
   const auto& note_bars = notes_scene.note_bars;
   QCOMPARE(note_bars.size(), 1);
