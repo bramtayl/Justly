@@ -1,8 +1,19 @@
-#include "Tester.hpp"
+#include "PlaybackTests.hpp"
+#include "column_numbers/ChordColumn.hpp"
+#include "column_numbers/PitchedNoteColumn.hpp"
+#include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/UnpitchedNoteColumn.hpp"
+#include "column_numbers/UnpitchedVoiceColumn.hpp"
+#include "io/song_file.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
 #include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
+#include "sound/playback.hpp"
 
-void Tester::test_play_data() {
+void PlaybackTests::test_play_data() {
   add_table_columns();
   QTest::addColumn<int>("first_row_number");
   QTest::addColumn<int>("second_row_number");
@@ -44,7 +55,7 @@ void Tester::test_play_data() {
              UnpitchedVoiceColumn::midi_number_column);
 }
 
-void Tester::test_play() {
+void PlaybackTests::test_play() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, first_row_number);
@@ -73,7 +84,7 @@ void Tester::test_play() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_play_to_end_starts_playhead() {
+void PlaybackTests::test_play_to_end_starts_playhead() {
   // regression test: "Play to end" is a separate action from "Play
   // selection" and must independently start the piano roll playhead
   // animation, not just trigger audio playback
@@ -96,7 +107,7 @@ void Tester::test_play_to_end_starts_playhead() {
 // unlike test_play, only exercises chord_type/pitched_note_type/
 // unpitched_note_type -- play_to_end_action has no voice_type branch, it
 // Q_ASSERTs false for anything else
-void Tester::test_play_to_end_data() {
+void PlaybackTests::test_play_to_end_data() {
   add_table_columns();
   QTest::addColumn<int>("row_number");
   QTest::addColumn<int>("column_number");
@@ -113,7 +124,7 @@ void Tester::test_play_to_end_data() {
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
 }
 
-void Tester::test_play_to_end() {
+void PlaybackTests::test_play_to_end() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, row_number);
@@ -137,7 +148,7 @@ void Tester::test_play_to_end() {
 // MAX_VELOCITY (127), so playback must warn and abort instead of clamping. A
 // 999x ratio gives 99900, past what a short holds, so the check has to happen
 // before narrowing to the short FluidSynth takes
-void Tester::test_play_velocity_error_data() {
+void PlaybackTests::test_play_velocity_error_data() {
   add_table_columns();
   QTest::addColumn<int>("velocity_numerator");
   QTest::addColumn<bool>("play_to_end");
@@ -169,7 +180,7 @@ void Tester::test_play_velocity_error_data() {
       << "Velocity 99900 exceeds 127 for unpitched voice \"D\"";
 }
 
-void Tester::test_play_velocity_error() {
+void PlaybackTests::test_play_velocity_error() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, velocity_numerator);
@@ -206,7 +217,7 @@ void Tester::test_play_velocity_error() {
 
 // every voice preview sounds for a second, so previewing more voices at once
 // than there are MIDI channels leaves the last one with no free channel
-void Tester::test_play_channel_exhausted() {
+void PlaybackTests::test_play_channel_exhausted() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& play_menu = main_window.song_menu_bar.play_menu;
@@ -239,7 +250,7 @@ void Tester::test_play_channel_exhausted() {
 
 // overlapping notes share a channel when program and pitch bend match, unless
 // they're on the same key
-void Tester::test_play_shares_channels() {
+void PlaybackTests::test_play_shares_channels() {
   static const auto NOTE_MILLISECONDS = 1000;
   static const auto SHARP_BEND = ZERO_PITCH_BEND + 100;
   static const auto MIDDLE_C = 60;
@@ -270,7 +281,7 @@ void Tester::test_play_shares_channels() {
 
 // playing chords plays nothing if any note can't get a MIDI channel, whether
 // it's pitched or unpitched
-void Tester::test_play_chord_error_data() {
+void PlaybackTests::test_play_chord_error_data() {
   QTest::addColumn<int>("number_of_pitched_notes");
   QTest::addColumn<int>("number_of_unpitched_notes");
 
@@ -278,7 +289,7 @@ void Tester::test_play_chord_error_data() {
   QTest::newRow("unpitched") << NUMBER_OF_MIDI_CHANNELS << 1;
 }
 
-void Tester::test_play_chord_error() {
+void PlaybackTests::test_play_chord_error() {
   QFETCH(const int, number_of_pitched_notes);
   QFETCH(const int, number_of_unpitched_notes);
 
@@ -306,3 +317,5 @@ void Tester::test_play_chord_error() {
   // restore the shared fixture
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
+
+QTEST_MAIN(PlaybackTests)

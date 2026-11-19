@@ -1,87 +1,45 @@
-#pragma once
-
-#include <QtCore/QTemporaryFile>
-#include <QtCore/QTimer>
-#include <QtTest/QTest>
-#include <QtWidgets/QLineEdit>
-#include <QtWidgets/QPushButton>
+#include "test_helpers.hpp"
 
 #include "column_numbers/ChordColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/PitchedVoiceColumn.hpp"
 #include "column_numbers/UnpitchedNoteColumn.hpp"
 #include "column_numbers/UnpitchedVoiceColumn.hpp"
-#include "menus/SongMenuBar.hpp"
-#include "sound/playback.hpp"
-#include "widgets/MainWindow.hpp"
-#include "io/song_file.hpp"
 #include "io/XMLChildren.hpp"
-#include "io/XMLDocument.hpp"
+#include "io/song_file.hpp"
 #include "io/xml_helpers.hpp"
-#include "widgets/TableWithHeading.hpp"
+#include "menus/SongMenuBar.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
+#include <QtCore/QTemporaryFile>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QPushButton>
+#include <QtGui/QUndoStack>
 
-static const auto BIG_VELOCITY = 126;
-static const auto PERCUSSION_ROWS = 16;
-static const auto SALTARELLO_ROWS = 184;
-static const auto MUSIC_XML_ROWS = 545;
-static const auto NEW_GAIN_1 = 2;
-static const auto NEW_GAIN_2 = 3;
-static const auto RATIO_SHIFT_TIMES = 6;
+#include <memory>
 
-static const auto SELECT_AND_CLEAR =
-    QItemSelectionModel::Select | QItemSelectionModel::Clear;
-static const auto STARTING_KEY_1 = 401.0;
-static const auto STARTING_KEY_2 = 402.0;
-static const auto STARTING_TEMPO_1 = 150.0;
-static const auto STARTING_TEMPO_2 = 125.0;
-static const auto STARTING_VELOCITY_1 = 70.0;
-static const auto STARTING_VELOCITY_2 = 80.0;
-static const auto WAIT_TIME = 500;
-
-static const auto RECOVERY_PROMPT_TEXT =
-    "Justly didn't close properly last time. Restore the unsaved work "
-    "from your last session?";
-
-static const auto A_MINUS_FREQUENCY = 217;
-static const auto A_PLUS_FREQUENCY = 223;
-static const auto A_FREQUENCY = 220;
-static const auto B_FLAT_FREQUENCY = 233;
-static const auto B_FREQUENCY = 247;
-static const auto C_FREQUENCY = 262;
-static const auto C_SHARP_FREQUENCY = 277;
-static const auto D_FREQUENCY = 294;
-static const auto E_FLAT_FREQUENCY = 311;
-static const auto E_FREQUENCY = 330;
-static const auto F_FREQUENCY = 349;
-static const auto F_SHARP_FREQUENCY = 370;
-static const auto G_FREQUENCY = 392;
-static const auto A_FLAT_FREQUENCY = 415;
-
-static const auto FIVE = 5;
-static const auto SIX = 6;
-static const auto SEVEN = 7;
-static const auto EIGHT = 8;
-
-inline auto get_model(QAbstractItemView& table) -> auto& {
+auto get_model(QAbstractItemView& table) -> QAbstractItemModel& {
   return get_reference(table.model());
 }
 
-inline void double_click_cell(QAbstractItemView& table, const int row_number,
+void double_click_cell(QAbstractItemView& table, const int row_number,
                               const int column_number) {
   table.doubleClicked(get_model(table).index(row_number, column_number));
 }
 
-inline void select_cell(QAbstractItemView& table, const int row,
+void select_cell(QAbstractItemView& table, const int row,
                         const int column) {
   get_selection_model(table).select(get_model(table).index(row, column),
                                     SELECT_AND_CLEAR);
 }
 
-inline void switch_to(MainWindow& main_window, const RowType row_type,
+void switch_to(MainWindow& main_window, const RowType row_type,
                       const int chord_number) {
-  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  // not auto& to avoid unused include warning
+  SwitchTable& switch_table = main_window.window_body.table_with_heading.switch_table;
   switch (row_type) {
     case RowType::chord_type:
       QVERIFY(chord_number == -1);
@@ -108,14 +66,14 @@ inline void switch_to(MainWindow& main_window, const RowType row_type,
   }
 }
 
-inline void maybe_switch_back_to_chords(MainWindow& main_window,
+void maybe_switch_back_to_chords(MainWindow& main_window,
                                         const RowType row_type) {
   if (row_type != RowType::chord_type) {
     main_window.song_menu_bar.view_menu.back_to_chords_action.trigger();
   }
 }
 
-inline void open_text(MainWindow& main_window, const QString& song_text) {
+void open_text(MainWindow& main_window, const QString& song_text) {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(song_text.toStdString().c_str());
@@ -125,7 +83,7 @@ inline void open_text(MainWindow& main_window, const QString& song_text) {
 
 // the name of voice_number in voice_names, or, past the end, a name no
 // fixture voice has
-inline auto get_fixture_voice_name(const QList<QString>& voice_names,
+auto get_fixture_voice_name(const QList<QString>& voice_names,
                                    const int voice_number) -> std::string {
   return voice_number < voice_names.size()
              ? voice_names.at(voice_number).toStdString()
@@ -133,7 +91,7 @@ inline auto get_fixture_voice_name(const QList<QString>& voice_names,
 }
 
 // the first element child of node named field_name
-inline auto get_xml_child(xmlNode& node, const char* const field_name)
+auto get_xml_child(xmlNode& node, const char* const field_name)
     -> xmlNode& {
   xmlNode* found_pointer = nullptr;
   for (auto& child : get_xml_children(node)) {
@@ -146,7 +104,7 @@ inline auto get_xml_child(xmlNode& node, const char* const field_name)
 }
 
 // adds one <note_name> per voice number, each referencing a voice by name
-inline void add_fixture_notes(xmlNode& chord_node, const char* const notes_name,
+void add_fixture_notes(xmlNode& chord_node, const char* const notes_name,
                               const char* const note_name,
                               const QList<QString>& voice_names,
                               const QList<int>& voice_numbers) {
@@ -163,7 +121,7 @@ inline void add_fixture_notes(xmlNode& chord_node, const char* const notes_name,
 
 // a <song> with a fixed gain, key, and tempo, so each fixture only spells out
 // the parts its test cares about
-inline auto make_song_document(const int starting_velocity) -> XMLDocument {
+auto make_song_document(const int starting_velocity) -> XMLDocument {
   XMLDocument document;
   auto& song_node = make_root(document, "song");
   set_xml_int(song_node, "gain", 1);
@@ -180,11 +138,11 @@ inline auto make_song_document(const int starting_velocity) -> XMLDocument {
 // Names are plain text; libxml2 escapes them.
 // Instrument/percussion_set/midi_number are arbitrary, since no voice test
 // asserts on them -- only on voice names, counts, and voice_numbers.
-inline auto make_voice_song_document(
+auto make_voice_song_document(
     const QList<QString>& pitched_voice_names,
     const QList<QString>& unpitched_voice_names,
-    const QList<std::pair<QList<int>, QList<int>>>& chord_voice_numbers = {},
-    const int starting_velocity = 10) -> XMLDocument {
+    const QList<std::pair<QList<int>, QList<int>>>& chord_voice_numbers,
+    const int starting_velocity) -> XMLDocument {
   auto document = make_song_document(starting_velocity);
   auto& song_node = get_root(document);
 
@@ -221,37 +179,37 @@ inline auto make_voice_song_document(
 
 // the first <row_name> in the song's <rows_name>, for tests that add fields
 // to it
-inline auto get_first_row(const XMLDocument& document,
+auto get_first_row(const XMLDocument& document,
                           const char* const rows_name,
                           const char* const row_name) -> xmlNode& {
   return get_xml_child(get_xml_child(get_root(document), rows_name), row_name);
 }
 
 // the first chord's first pitched note, for tests that add fields to it
-inline auto get_first_pitched_note(const XMLDocument& document) -> xmlNode& {
+auto get_first_pitched_note(const XMLDocument& document) -> xmlNode& {
   auto& chord_node = get_first_row(document, "chords", "chord");
   return get_xml_child(get_xml_child(chord_node, "pitched_notes"),
                        "pitched_note");
 }
 
-inline void add_velocity_ratio(xmlNode& node, const int numerator) {
+void add_velocity_ratio(xmlNode& node, const int numerator) {
   set_xml_int(get_new_child(node, "velocity_ratio"), "numerator", numerator);
 }
 
-inline auto document_to_qstring(const XMLDocument& document) -> QString {
+auto document_to_qstring(const XMLDocument& document) -> QString {
   return QString::fromUtf8(document_to_byte_array(document));
 }
 
-inline auto make_voice_song_xml(
+auto make_voice_song_xml(
     const QList<QString>& pitched_voice_names,
     const QList<QString>& unpitched_voice_names,
-    const QList<std::pair<QList<int>, QList<int>>>& chord_voice_numbers = {})
+    const QList<std::pair<QList<int>, QList<int>>>& chord_voice_numbers)
     -> QString {
   return document_to_qstring(make_voice_song_document(
       pitched_voice_names, unpitched_voice_names, chord_voice_numbers));
 }
 
-[[nodiscard]] inline auto find_top_level_message_box() -> QMessageBox* {
+auto find_top_level_message_box() -> QMessageBox* {
   for (auto* const widget_pointer : QApplication::topLevelWidgets()) {
     auto* const box_pointer = dynamic_cast<QMessageBox*>(widget_pointer);
     if (box_pointer != nullptr && box_pointer->isVisible()) {
@@ -261,7 +219,7 @@ inline auto make_voice_song_xml(
   return nullptr;
 }
 
-[[nodiscard]] inline auto find_top_level_file_dialog() -> QFileDialog* {
+auto find_top_level_file_dialog() -> QFileDialog* {
   for (auto* const widget_pointer : QApplication::topLevelWidgets()) {
     auto* const dialog_pointer = dynamic_cast<QFileDialog*>(widget_pointer);
     if (dialog_pointer != nullptr && dialog_pointer->isVisible()) {
@@ -275,7 +233,7 @@ inline auto make_voice_song_xml(
 // exercising FileMenu's dialog-accept lambdas (maybe_choose_file and
 // whatever it hands the selected path to) instead of only the reject path
 // test_file_dialog_cleanup drives
-inline void accept_file_dialog_later(QWidget& parent,
+void accept_file_dialog_later(QWidget& parent,
                                      const QString& file_path) {
   auto& timer =  // NOLINT(cppcoreguidelines-owning-memory)
       *(new QTimer(&parent));
@@ -298,43 +256,20 @@ inline void accept_file_dialog_later(QWidget& parent,
   timer.start(WAIT_TIME);
 }
 
-// closes the next message box, then passes its text to check_text
-template <typename CheckText>
-inline void check_message_later(QWidget& parent, bool& waiting_for_message,
-                                CheckText check_text) {
-  const auto waiting_before = waiting_for_message;
-  waiting_for_message = true;
-  auto& timer =  // NOLINT(cppcoreguidelines-owning-memory)
-      *(new QTimer(&parent));
-  timer.setSingleShot(true);
-  QObject::connect(&timer, &QTimer::timeout, &parent,
-                   [check_text, &waiting_for_message]() -> auto {
-                     auto* const box_pointer = find_top_level_message_box();
-                     if (box_pointer != nullptr) {
-                       auto actual_text = box_pointer->text();
-                       waiting_for_message = false;
-                       QTest::keyEvent(QTest::Press, box_pointer,
-                                       Qt::Key_Enter);
-                       check_text(actual_text);
-                     }
-                   });
-  timer.start(WAIT_TIME);
-  QVERIFY(!waiting_before);
-};
 
-inline void close_message_later(QWidget& parent, bool& waiting_for_message,
+void close_message_later(QWidget& parent, bool& waiting_for_message,
                                 const QString& expected_text) {
   check_message_later(parent, waiting_for_message,
                       [expected_text](const QString& actual_text) -> auto {
                         QCOMPARE(actual_text, expected_text);
                       });
-};
+}
 
 // like close_message_later, but for an action that pops up several message
 // boxes in a row (e.g. pasting a chord whose pitched and unpitched notes
 // both need reassigning to the first voice); re-arms the
 // timer after each box closes so every expected text gets matched in order
-inline void close_messages_later(QWidget& parent, bool& waiting_for_message,
+void close_messages_later(QWidget& parent, bool& waiting_for_message,
                                  const QList<QString>& expected_texts) {
   const auto waiting_before = waiting_for_message;
   waiting_for_message = true;
@@ -360,12 +295,12 @@ inline void close_messages_later(QWidget& parent, bool& waiting_for_message,
                    });
   timer.start(WAIT_TIME);
   QVERIFY(!waiting_before);
-};
+}
 
 // like close_message_later, but for a Yes/No QMessageBox::question -- clicks
 // the given standard button instead of always accepting via Enter, so tests
 // can drive either branch (e.g. the recovery-restore prompt)
-inline void answer_question_later(QWidget& parent, bool& waiting_for_message,
+void answer_question_later(QWidget& parent, bool& waiting_for_message,
                                   const QString& expected_text,
                                   QMessageBox::StandardButton answer) {
   const auto waiting_before = waiting_for_message;
@@ -385,26 +320,26 @@ inline void answer_question_later(QWidget& parent, bool& waiting_for_message,
                    });
   timer.start(WAIT_TIME);
   QVERIFY(!waiting_before);
-};
+}
 
-inline void press_times(QPushButton& plus_button, const int count) {
+void press_times(QPushButton& plus_button, const int count) {
   for (auto counter = 0; counter < count; counter++) {
     plus_button.click();
   }
 }
 
-inline void undo_times(QUndoStack& undo_stack, const int count) {
+void undo_times(QUndoStack& undo_stack, const int count) {
   for (auto counter = 0; counter < count; counter++) {
     undo_stack.undo();
   }
 }
 
-inline void add_table_columns() {
+void add_table_columns() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<int>("chord_number");
 }
 
-inline void add_tables() {
+void add_tables() {
   add_table_columns();
 
   QTest::newRow("chord") << RowType::chord_type << -1;
@@ -414,7 +349,7 @@ inline void add_tables() {
   QTest::newRow("unpitched voice") << RowType::unpitched_voice_type << -1;
 }
 
-inline void add_cells() {
+void add_cells() {
   add_table_columns();
   QTest::addColumn<int>("row_number");
   QTest::addColumn<int>("column_number");
@@ -477,7 +412,7 @@ inline void add_cells() {
   // deleting a voice's non-name columns doesn't create a new row.
 }
 
-inline void add_editable_cell_pairs() {
+void add_editable_cell_pairs() {
   add_table_columns();
   QTest::addColumn<int>("first_row_number");
   QTest::addColumn<int>("second_row_number");
@@ -538,7 +473,7 @@ inline void add_editable_cell_pairs() {
 // compile-time default value, so these can't be shared with test_cut (which
 // checks that cutting produces the default) -- only with tests that just
 // need two distinct existing values (test_copy, test_set_value)
-inline void add_voice_column_pairs() {
+void add_voice_column_pairs() {
   QTest::newRow("pitched voice instrument")
       << RowType::pitched_voice_type << -1 << 0 << 1
       << static_cast<int>(PitchedVoiceColumn::instrument_column);
@@ -552,7 +487,7 @@ inline void add_voice_column_pairs() {
              UnpitchedVoiceColumn::midi_number_column);
 }
 
-inline void add_cell_pairs() {
+void add_cell_pairs() {
   add_editable_cell_pairs();
   QTest::newRow("chord pitched notes")
       << RowType::chord_type << -1 << 0 << 1
@@ -562,7 +497,7 @@ inline void add_cell_pairs() {
       << static_cast<int>(ChordColumn::unpitched_notes_column);
 }
 
-inline auto get_file_text(const QString& filename) {
+auto get_file_text(const QString& filename) -> QString {
   QFile file(filename);
   auto opened = file.open(QIODevice::ReadOnly);
   Q_ASSERT(opened);

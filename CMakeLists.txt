@@ -45,19 +45,6 @@ find_package(LibXml2 REQUIRED)
 # reads compressed .mxl scores
 find_package(ZLIB REQUIRED)
 find_package(Qt6 REQUIRED COMPONENTS Core Gui Svg Widgets)
-if (BUILD_TESTS)
-    find_package(Qt6 REQUIRED COMPONENTS Test)
-    # reads exported audio back in. vcpkg and Homebrew provide a CMake
-    # config, but Linux distributions usually only ship a pkg-config file
-    find_package(SndFile CONFIG QUIET)
-    if (SndFile_FOUND)
-        set(sndfile_target SndFile::sndfile)
-    else()
-        find_package(PkgConfig REQUIRED)
-        pkg_check_modules(sndfile REQUIRED IMPORTED_TARGET sndfile)
-        set(sndfile_target PkgConfig::sndfile)
-    endif()
-endif()
 
 qt_standard_project_setup()
 
@@ -92,213 +79,98 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin")
 
 qt_add_library(JustlyLibrary STATIC)
 qt_add_executable(Justly)
-set(app_targets Justly)
-if (BUILD_TESTS)
-    enable_testing()
-    qt_add_executable(JustlyTests)
-    list(APPEND app_targets JustlyTests)
-    if (APPLE)
-        # need to call before qt_generate_deploy_app_script()
-        set_target_properties(JustlyTests PROPERTIES MACOSX_BUNDLE ON)
-    endif()
-endif()
 
 add_subdirectory("library")
 add_subdirectory("executable")
 
-# install the share folder, and also put it into the build dir so the target works there too
-function(justly_install_share share_folder bundle_target)
-    if (APPLE)
-        set(install_sub_folder "${bundle_target}.app/Contents/")
-    else()
-        set(install_sub_folder "")
-    endif()
-
-    install(DIRECTORY "${share_folder}" DESTINATION "${install_sub_folder}${share_sub_folder}")
-    # next to the third-party licenses in share/licenses
-    install(FILES "${Justly_SOURCE_DIR}/LICENSE.md"
-        DESTINATION "${install_sub_folder}${share_sub_folder}/licenses"
-        RENAME "Justly.md"
-    )
-    add_custom_command(TARGET ${bundle_target} POST_BUILD
-        COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${share_folder}" "$<TARGET_FILE_DIR:${bundle_target}>/../${share_sub_folder}"
-    )
-endfunction()
-
-foreach(app_target ${app_targets})
-    # need to call before qt_generate_deploy_app_script
-    install(TARGETS ${app_target}
-        RUNTIME DESTINATION bin
-        BUNDLE DESTINATION .
-    )
-
-    # on Linux, the installed targets use the system's libraries where they
-    # are, so there's nothing to deploy
-    if (NOT LINUX)
-        qt_generate_deploy_app_script(
-            TARGET ${app_target}
-            OUTPUT_SCRIPT deploy_script
-            NO_TRANSLATIONS
-        )
-        install(SCRIPT ${deploy_script})
-    endif()
-
-    justly_install_share("${Justly_SOURCE_DIR}/share/" ${app_target})
-endforeach()
-
-# so desktops can find and launch Justly
-if (LINUX)
-    set(app_id "io.github.bramtayl.Justly")
-    install(FILES "${Justly_SOURCE_DIR}/linux/${app_id}.desktop"
-        DESTINATION "share/applications")
-    install(FILES "${Justly_SOURCE_DIR}/linux/${app_id}.metainfo.xml"
-        DESTINATION "share/metainfo")
-    # file types, so desktops can open songs and scores with Justly
-    install(FILES "${Justly_SOURCE_DIR}/linux/${app_id}.mime.xml"
-        DESTINATION "share/mime/packages"
-        RENAME "${app_id}.xml")
-    install(FILES "${Justly_SOURCE_DIR}/share/Justly.svg"
-        DESTINATION "share/icons/hicolor/scalable/apps"
-        RENAME "${app_id}.svg")
+if (APPLE)
+    set(justly_contents_folder "Justly.app/Contents/")
+else()
+    set(justly_contents_folder "")
 endif()
 
-if (WIN32)
-    # normalize path separators
-    cmake_policy(SET CMP0207 NEW)
+# need to call before the deploy script
+install(TARGETS Justly
+    RUNTIME DESTINATION bin
+    BUNDLE DESTINATION .
+)
 
-    set(runtime_dep_executables)
-    foreach(app_target ${app_targets})
-        list(APPEND runtime_dep_executables "$<TARGET_FILE:${app_target}>")
-    endforeach()
+# install the share folder, and also put it into the build dir so Justly works there too
+install(DIRECTORY "${Justly_SOURCE_DIR}/share/"
+    DESTINATION "${justly_contents_folder}${share_sub_folder}")
+# next to the third-party licenses in share/licenses
+install(FILES "${Justly_SOURCE_DIR}/LICENSE.md"
+    DESTINATION "${justly_contents_folder}${share_sub_folder}/licenses"
+    RENAME "Justly.md"
+)
+add_custom_command(TARGET Justly POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${Justly_SOURCE_DIR}/share/" "$<TARGET_FILE_DIR:Justly>/../${share_sub_folder}"
+)
 
-    # this is done by hand with file(GET_RUNTIME_DEPENDENCIES) rather than
-    # install(RUNTIME_DEPENDENCY_SET), because some optional Windows OS
-    # components (attestation, performance-diagnostics, trust-decision
-    # sensors -- e.g. AzureAttestManager.dll, PdmUtilities.dll) show up as
-    # dependencies but aren't necessarily present as real files on any
-    # given machine, including the CI runner, no matter how the exclude
-    # regexes are written; install(RUNTIME_DEPENDENCY_SET) treats any
-    # unresolved dependency as an unconditional hard error with no way to
-    # opt out, so it can't tolerate that. Doing it by hand lets us just
-    # warn and move on instead, which is fine since those aren't ones we
-    # could bundle even if we wanted to.
-    install(CODE "
-        # cmake_policy() at configure time doesn't carry into this script --
-        # it runs as its own separate invocation at install time -- so it
-        # has to be set again here, otherwise file(GET_RUNTIME_DEPENDENCIES)
-        # matches POST_EXCLUDE_REGEXES against paths with mixed slash
-        # direction and case, which can dodge the regex below entirely
-        cmake_policy(SET CMP0207 NEW)
-        file(GET_RUNTIME_DEPENDENCIES
-            RESOLVED_DEPENDENCIES_VAR resolved_deps
-            UNRESOLVED_DEPENDENCIES_VAR unresolved_deps
-            EXECUTABLES ${runtime_dep_executables}
-            DIRECTORIES \"${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}$<$<CONFIG:Debug>:/debug>/bin\"
-            PRE_EXCLUDE_REGEXES \"^api-ms-\" \"^ext-ms-\" \"^qt6\"
-            POST_EXCLUDE_REGEXES \".*/[Ss]ystem32/.*[.]dll\"
-        )
-        if(unresolved_deps)
-            message(WARNING \"Skipping unresolved runtime dependencies (assumed to be optional Windows OS components not bundled anyway): \${unresolved_deps}\")
-        endif()
-        file(INSTALL \${resolved_deps} DESTINATION \"\${CMAKE_INSTALL_PREFIX}/bin\")
-    ")
-endif()
-
+# the test executables install next to Justly, inside its bundle on MacOS
+# (see tests/CMakeLists.txt), so they have to exist before the deploy script
+set(test_targets "")
 if (BUILD_TESTS)
-    # qt_import_plugins won't work for platform plugins, so where Qt is
-    # bundled, the offscreen plugin needs to be deployed manually. On Linux,
-    # the system's Qt finds its own
-    if (APPLE)
-        set(platform_plugin_subfolder "JustlyTests.app/Contents/PlugIns/platforms")
-    elseif (WIN32)
-        set(platform_plugin_subfolder "bin/platforms")
-    endif()
-
-    if (NOT LINUX)
-        set(platform_plugin_folder "\${CMAKE_INSTALL_PREFIX}/${platform_plugin_subfolder}")
-        set(platform_plugin_path "${platform_plugin_folder}/$<TARGET_FILE_NAME:Qt6::QOffscreenIntegrationPlugin>")
-
-        # install(IMPORTED_RUNTIME_ARTIFACTS) doesn't reliably resolve this
-        # plugin's location, so copy it manually via $<TARGET_FILE:...>
-        install(CODE "
-            file(MAKE_DIRECTORY \"${platform_plugin_folder}\")
-            file(COPY_FILE
-                \"$<TARGET_FILE:Qt6::QOffscreenIntegrationPlugin>\"
-                \"${platform_plugin_path}\"
-            )
-        ")
-    endif()
-
-    if (APPLE)
-        # set the rpath for the platform plugin
-        install(CODE "
-            execute_process(COMMAND install_name_tool -add_rpath
-                \"@loader_path/../../Frameworks\"
-                \"${platform_plugin_path}\"
-            )
-        ")
-    endif()
-
+    # has to be in the top-level directory so ctest finds the tests there
+    enable_testing()
     add_subdirectory("tests")
-
-
-    justly_install_share("${Justly_SOURCE_DIR}/tests/share/" JustlyTests)
-
-    # one per build dir, so separate builds can't see each other's leftover files
-    set(test_install_folder "${CMAKE_BINARY_DIR}/test_install")
-
-    add_custom_target(install_tests ALL
-        COMMAND ${CMAKE_COMMAND} --install ${CMAKE_CURRENT_BINARY_DIR}
-        --prefix ${test_install_folder}
-        --config $<CONFIG>
-    )
-
-    add_dependencies(install_tests Justly JustlyTests)
-
-    set(run_tests_subfolder "bin")
-    set(run_tests_args "")
-    if (APPLE)
-        set(run_tests_subfolder "JustlyTests.app/Contents/MacOS")
-    elseif (WIN32)
-        # test output doesn't get piped to stdout on windows
-        set(run_tests_args -o test_output.txt,txt)
-    endif()
-
-    add_test(NAME run_tests COMMAND "${test_install_folder}/${run_tests_subfolder}/JustlyTests" ${run_tests_args})
-    # JustlyTests creates real widgets, which needs a display -- CI runners
-    # don't have one, so force Qt's software-rendered offscreen backend
-    # (see the Qt6QOffscreenIntegrationPlugin find_package() call above)
-    set_tests_properties(run_tests PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-
-    if (APPLE)
-        # make sure the bundle can open
-        add_test(NAME bundle_opens
-            COMMAND open -W -a "${test_install_folder}/JustlyTests.app")
-    endif()
 endif()
 
-# an installer, with the WIX generator, that adds Justly to the start menu
-# and opens songs and scores with it. Needs the wix .NET tool and its UI
-# extension, see .github/workflows/workflow.yaml
-if (WIN32)
-    set(CPACK_PACKAGE_VENDOR "Brandon Taylor")
-    set(CPACK_PACKAGE_INSTALL_DIRECTORY "Justly")
-    set(CPACK_PACKAGE_EXECUTABLES "Justly" "Justly")
-    set(CPACK_WIX_VERSION 4)
-    # stays the same across versions, so new versions replace old ones
-    set(CPACK_WIX_UPGRADE_GUID "05B4C9B0-F007-43F4-8F67-D06D49B6E20A")
-    set(CPACK_WIX_PRODUCT_ICON "${Justly_SOURCE_DIR}/windows/Justly.ico")
-    set(CPACK_WIX_PROGRAM_MENU_FOLDER ".")
-    set(CPACK_WIX_PATCH_FILE "${Justly_SOURCE_DIR}/windows/file_types.xml")
-    # WIX takes a .txt or .rtf license
-    configure_file("${Justly_SOURCE_DIR}/LICENSE.md"
-        "${CMAKE_BINARY_DIR}/LICENSE.txt" COPYONLY)
-    set(CPACK_RESOURCE_FILE_LICENSE "${CMAKE_BINARY_DIR}/LICENSE.txt")
-    # otherwise x64
-    if (CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "ARM64")
-        set(CPACK_WIX_ARCHITECTURE "arm64")
+# on Linux, the installed targets use the system's libraries where they
+# are, so there's nothing to deploy
+if (NOT LINUX)
+    # like qt_generate_deploy_app_script, but also deploys what the test
+    # executables need (e.g. QtTest), and fixes them up to use what's
+    # bundled. Paths are relative to the install prefix on MacOS; on Windows,
+    # windeployqt reads the build tree's executables and copies to bin
+    set(deploy_executables "")
+    foreach(test_target ${test_targets})
+        if (APPLE)
+            list(APPEND deploy_executables
+                "\"${test_runtime_folder}/$<TARGET_FILE_NAME:${test_target}>\"")
+        else()
+            list(APPEND deploy_executables "\"$<TARGET_FILE:${test_target}>\"")
+        endif()
+    endforeach()
+    list(JOIN deploy_executables " " deploy_executables)
+    if (deploy_executables)
+        set(additional_executables "ADDITIONAL_EXECUTABLES ${deploy_executables}")
+    else()
+        set(additional_executables "")
     endif()
+
+    if (APPLE)
+        set(deploy_executable "\"$<TARGET_FILE_NAME:Justly>.app\"")
+        set(generate_qt_conf "")
+    else()
+        set(deploy_executable "\"$<TARGET_FILE:Justly>\"")
+        set(generate_qt_conf "GENERATE_QT_CONF")
+    endif()
+
+    qt_generate_deploy_script(
+        TARGET Justly
+        OUTPUT_SCRIPT deploy_script
+        CONTENT "
+qt_deploy_runtime_dependencies(
+    EXECUTABLE ${deploy_executable}
+    ${additional_executables}
+    ${generate_qt_conf}
+    NO_TRANSLATIONS
+)
+")
+    install(SCRIPT ${deploy_script})
+endif()
+
+if (LINUX)
+    add_subdirectory("linux")
+elseif (WIN32)
+    add_subdirectory("windows")
+endif()
+
+# after deploying, see tests/CMakeLists.txt
+if (BUILD_TESTS)
+    justly_install_offscreen_plugin()
 endif()
 
 include(CPack)

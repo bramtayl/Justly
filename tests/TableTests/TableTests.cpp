@@ -1,13 +1,24 @@
 #include <QtTest/QSignalSpy>
 #include <QtWidgets/QSpinBox>
 
-#include "Tester.hpp"
+#include "TableTests.hpp"
+#include "column_numbers/ChordColumn.hpp"
+#include "column_numbers/PitchedNoteColumn.hpp"
+#include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/UnpitchedNoteColumn.hpp"
+#include "column_numbers/UnpitchedVoiceColumn.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtGui/QUndoStack>
+#include <QtWidgets/QLineEdit>
 #include "cell_editors/RationalEditor.hpp"
 #include "cell_editors/StringPicker.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/SpinBoxes.hpp"
 
-void Tester::test_column_count_data() {
+void TableTests::test_column_count_data() {
   add_table_columns();
   QTest::addColumn<int>("number_of_columns");
 
@@ -30,7 +41,7 @@ void Tester::test_column_count_data() {
              UnpitchedVoiceColumn::number_of_columns);
 }
 
-void Tester::test_column_count() {
+void TableTests::test_column_count() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, number_of_columns);
@@ -43,7 +54,7 @@ void Tester::test_column_count() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_column_header_data() {
+void TableTests::test_column_header_data() {
   add_table_columns();
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("column_name");
@@ -144,7 +155,7 @@ void Tester::test_column_header_data() {
       << "Velocity ratio";
 }
 
-void Tester::test_column_header() {
+void TableTests::test_column_header() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, column_number);
@@ -159,12 +170,12 @@ void Tester::test_column_header() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_copy_data() {
+void TableTests::test_copy_data() {
   add_cell_pairs();
   add_voice_column_pairs();
 }
 
-void Tester::test_copy() {
+void TableTests::test_copy() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, first_row_number);
@@ -202,9 +213,9 @@ void Tester::test_copy() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_cut_data() { add_cell_pairs(); }
+void TableTests::test_cut_data() { add_cell_pairs(); }
 
-void Tester::test_cut() {
+void TableTests::test_cut() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, first_row_number);
@@ -246,7 +257,7 @@ void Tester::test_cut() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_delete_data() {
+void TableTests::test_delete_data() {
   add_cells();
   // voice names can't be deleted; see test_voice_name_delete_disabled
   QTest::newRow("pitched voice instrument")
@@ -262,7 +273,7 @@ void Tester::test_delete_data() {
              UnpitchedVoiceColumn::midi_number_column);
 }
 
-void Tester::test_delete() {
+void TableTests::test_delete() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -288,14 +299,14 @@ void Tester::test_delete() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_next_previous_data() {
+void TableTests::test_next_previous_data() {
   add_table_columns();
 
   QTest::newRow("pitched note") << RowType::pitched_note_type << 1;
   QTest::newRow("unpitched note") << RowType::unpitched_note_type << 1;
 }
 
-void Tester::test_next_previous() {
+void TableTests::test_next_previous() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
 
@@ -322,7 +333,7 @@ void Tester::test_next_previous() {
 // pattern against the real selection model object used by the switch
 // table, using a private receiver so it can't disturb replace_table's own
 // connection to that same model.
-void Tester::
+void TableTests::
     test_reconnecting_selection_model_does_not_duplicate_connections() {
   auto& switch_table = main_window.window_body.table_with_heading.switch_table;
   auto& selection_model = get_selection_model(switch_table);
@@ -361,7 +372,7 @@ void Tester::
 }
 
 // switching tables doesn't change the song, so there's nothing to undo
-void Tester::test_switching_tables_not_undoable() {
+void TableTests::test_switching_tables_not_undoable() {
   auto& undo_stack = main_window.window_body.undo_stack;
   switch_to(main_window, RowType::unpitched_note_type, 1);
   main_window.song_menu_bar.view_menu.next_chord_action.trigger();
@@ -370,7 +381,7 @@ void Tester::test_switching_tables_not_undoable() {
   QVERIFY(undo_stack.isClean());
 }
 
-void Tester::test_row_count_data() {
+void TableTests::test_row_count_data() {
   add_table_columns();
   QTest::addColumn<int>("number_of_rows");
 
@@ -411,7 +422,7 @@ void Tester::test_row_count_data() {
   QTest::newRow("unpitched voices") << RowType::unpitched_voice_type << -1 << 3;
 }
 
-void Tester::test_row_count() {
+void TableTests::test_row_count() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, number_of_rows);
@@ -424,7 +435,7 @@ void Tester::test_row_count() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_row_header_data() {
+void TableTests::test_row_header_data() {
   QTest::addColumn<Qt::ItemDataRole>("role");
   QTest::addColumn<QVariant>("data");
 
@@ -432,7 +443,7 @@ void Tester::test_row_header_data() {
   QTest::newRow("unused role") << Qt::DecorationRole << QVariant();
 }
 
-void Tester::test_row_header() {
+void TableTests::test_row_header() {
   QFETCH(const Qt::ItemDataRole, role);
   QFETCH(const QVariant, data);
 
@@ -441,7 +452,7 @@ void Tester::test_row_header() {
            data);
 }
 
-void Tester::test_starting_control_data() {
+void TableTests::test_starting_control_data() {
   QTest::addColumn<QDoubleSpinBox*>("spin_box_pointer");
   QTest::addColumn<double*>("value_pointer");
   QTest::addColumn<double>("first_value");
@@ -461,7 +472,7 @@ void Tester::test_starting_control_data() {
                          << STARTING_TEMPO_2;
 }
 
-void Tester::test_starting_control() {
+void TableTests::test_starting_control() {
   QFETCH(QDoubleSpinBox*, spin_box_pointer);
   QFETCH(double*, value_pointer);
   QFETCH(const double, first_value);
@@ -483,7 +494,7 @@ void Tester::test_starting_control() {
   QCOMPARE(value, old_value);
 }
 
-void Tester::test_status_data() {
+void TableTests::test_status_data() {
   add_table_columns();
   QTest::addColumn<QString>("status");
 
@@ -499,7 +510,7 @@ void Tester::test_status_data() {
   QTest::newRow("unpitched voice") << RowType::unpitched_voice_type << -1 << "";
 }
 
-void Tester::test_status() {
+void TableTests::test_status() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const QString, status);
@@ -512,12 +523,12 @@ void Tester::test_status() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_set_value_data() {
+void TableTests::test_set_value_data() {
   add_editable_cell_pairs();
   add_voice_column_pairs();
 }
 
-void Tester::test_set_value() {
+void TableTests::test_set_value() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -559,7 +570,7 @@ void Tester::test_set_value() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_to_string_data() {
+void TableTests::test_to_string_data() {
   QTest::addColumn<int>("row_number");
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("text");
@@ -591,7 +602,7 @@ void Tester::test_to_string_data() {
       << 3 << static_cast<int>(ChordColumn::beats_column) << "3/5";
 }
 
-void Tester::test_to_string() {
+void TableTests::test_to_string() {
   QFETCH(const int, row_number);
   QFETCH(const int, column_number);
   QFETCH(const QString, text);
@@ -603,9 +614,9 @@ void Tester::test_to_string() {
            text);
 }
 
-void Tester::test_unused_role_data() { add_tables(); }
+void TableTests::test_unused_role_data() { add_tables(); }
 
-void Tester::test_unused_role() {
+void TableTests::test_unused_role() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
 
@@ -620,7 +631,7 @@ void Tester::test_unused_role() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_voice_cell_editors_data() {
+void TableTests::test_voice_cell_editors_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("editor_kind");
@@ -660,7 +671,7 @@ void Tester::test_voice_cell_editors_data() {
 }
 
 // each voice column gets the editor suited to its values
-void Tester::test_voice_cell_editors() {
+void TableTests::test_voice_cell_editors() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, column_number);
   QFETCH(const QString, editor_kind);
@@ -710,7 +721,7 @@ void Tester::test_voice_cell_editors() {
 
 // undoing and redoing an edit shows the rows it changes, even after
 // switching to another chord's notes, which share the same model
-void Tester::test_undo_shows_changed_rows() {
+void TableTests::test_undo_shows_changed_rows() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -742,7 +753,7 @@ void Tester::test_undo_shows_changed_rows() {
 }
 
 // double-clicking only opens notes from a chord's notes columns
-void Tester::test_double_click_outside_notes_columns() {
+void TableTests::test_double_click_outside_notes_columns() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
 
@@ -756,3 +767,5 @@ void Tester::test_double_click_outside_notes_columns() {
   QCOMPARE(get_parent_chord_number(switch_table), 1);
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 }
+
+QTEST_MAIN(TableTests)

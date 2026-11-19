@@ -1,4 +1,4 @@
-#include "Tester.hpp"
+#include "MeasureOrderTests.hpp"
 #include "io/measure_order.hpp"
 
 Q_DECLARE_METATYPE(QList<MeasureMarks>)
@@ -63,7 +63,7 @@ auto fine() -> MeasureMarks {
 }  // namespace
 
 // an empty expected order means the measures can't be followed
-void Tester::test_measure_order_data() {
+void MeasureOrderTests::test_measure_order_data() {
   QTest::addColumn<QList<MeasureMarks>>("measures");
   QTest::addColumn<QList<int>>("expected_order");
 
@@ -119,9 +119,11 @@ void Tester::test_measure_order_data() {
       << QList({to_coda(), jump(Jump::da_capo)}) << QList<int>();
 }
 
-void Tester::test_measure_order() {
+void MeasureOrderTests::test_measure_order() {
   QFETCH(const QList<MeasureMarks>, measures);
   QFETCH(const QList<int>, expected_order);
 
   QCOMPARE(get_measure_order(measures).value_or(QList<int>()), expected_order);
 }
+
+QTEST_MAIN(MeasureOrderTests)

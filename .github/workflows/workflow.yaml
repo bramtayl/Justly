@@ -186,7 +186,7 @@ jobs:
     - name: Show QTest output on Windows
       if: always() && matrix.family == 'windows'
       shell: pwsh
-      run: Get-Content build/debug-tests/test_output.txt
+      run: Get-Content build/debug-tests/*_output.txt
 
     - name: Test release build for coverage on Ubuntu
       if: matrix.family == 'ubuntu'

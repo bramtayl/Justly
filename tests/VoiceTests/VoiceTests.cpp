@@ -1,11 +1,24 @@
 
 
 #include <QtCore/QMimeData>
+#include <QtGui/QClipboard>
 #include <QtCore/QRegularExpression>
 
-#include "Tester.hpp"
+#include "VoiceTests.hpp"
+#include "column_numbers/ChordColumn.hpp"
+#include "column_numbers/PitchedNoteColumn.hpp"
+#include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/UnpitchedNoteColumn.hpp"
+#include "column_numbers/UnpitchedVoiceColumn.hpp"
+#include "io/song_file.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtCore/QTemporaryFile>
+#include <QtGui/QUndoStack>
 
-void Tester::test_voice_error_data() {
+void VoiceTests::test_voice_error_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<QString>("error_message");
 
@@ -36,7 +49,7 @@ void Tester::test_voice_error_data() {
       << make_voice_song_xml({"A"}, {""}) << "Voice name is empty!";
 }
 
-void Tester::test_voice_error() {
+void VoiceTests::test_voice_error() {
   QFETCH(const QString, text);
   QFETCH(const QString, error_message);
 
@@ -57,7 +70,7 @@ void Tester::test_voice_error() {
   QCOMPARE(chords_model.rowCount(QModelIndex()), old_chord_count);
 }
 
-void Tester::test_edit_rejected_data() {
+void VoiceTests::test_edit_rejected_data() {
   add_table_columns();
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QVariant>("new_value");
@@ -92,7 +105,7 @@ void Tester::test_edit_rejected_data() {
       << "Octave -21 (absolutely) greater than maximum 20";
 }
 
-void Tester::test_edit_rejected() {
+void VoiceTests::test_edit_rejected() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, column_number);
@@ -115,7 +128,7 @@ void Tester::test_edit_rejected() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_remove_voice_reassigns_notes_data() {
+void VoiceTests::test_remove_voice_reassigns_notes_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<bool>("is_pitched");
   QTest::addColumn<QString>("warning_message");
@@ -135,7 +148,7 @@ void Tester::test_remove_voice_reassigns_notes_data() {
          "\"D\"";
 }
 
-void Tester::test_remove_voice_reassigns_notes() {
+void VoiceTests::test_remove_voice_reassigns_notes() {
   // removing voice 1 of 3 should: leave notes on voice 0 or 2 alone, and
   // reassign (and warn about) the note on the removed voice 1 to voice 0
   QFETCH(const QString, text);
@@ -201,7 +214,7 @@ void Tester::test_remove_voice_reassigns_notes() {
 // gone (or about to be) -- a transient mismatch. This checks that by the
 // time the warning dialog appears, song.pitched_voices and every note's
 // voice_name already agree with each other.
-void Tester::test_remove_voice_row_consistent_during_warning() {
+void VoiceTests::test_remove_voice_row_consistent_during_warning() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -249,7 +262,7 @@ void Tester::test_remove_voice_row_consistent_during_warning() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_remove_last_voice_disables_action_data() {
+void VoiceTests::test_remove_last_voice_disables_action_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<bool>("is_pitched");
 
@@ -260,7 +273,7 @@ void Tester::test_remove_last_voice_disables_action_data() {
   QTest::newRow("unpitched voice") << song_with_one_of_each_voice << false;
 }
 
-void Tester::test_remove_last_voice_disables_action() {
+void VoiceTests::test_remove_last_voice_disables_action() {
   // selecting the only remaining voice of a type should disable
   // remove_rows_action, since at least one voice must always remain
   QFETCH(const QString, text);
@@ -286,7 +299,7 @@ void Tester::test_remove_last_voice_disables_action() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_paste_stale_voice_data() {
+void VoiceTests::test_paste_stale_voice_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<bool>("is_pitched");
 
@@ -299,7 +312,7 @@ void Tester::test_paste_stale_voice_data() {
   QTest::newRow("unpitched voice") << unpitched_song << false;
 }
 
-void Tester::test_paste_stale_voice() {
+void VoiceTests::test_paste_stale_voice() {
   // if the clipboard holds a note referencing a voice, and that voice gets
   // deleted before the paste happens, pasting reassigns it to the first
   // remaining voice the same way removing the voice reassigned the live note
@@ -365,7 +378,7 @@ void Tester::test_paste_stale_voice() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_paste_voice_after_insert_data() {
+void VoiceTests::test_paste_voice_after_insert_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<bool>("is_pitched");
 
@@ -378,7 +391,7 @@ void Tester::test_paste_voice_after_insert_data() {
   QTest::newRow("unpitched voice") << unpitched_song << false;
 }
 
-void Tester::test_paste_voice_after_insert() {
+void VoiceTests::test_paste_voice_after_insert() {
   // copied notes name their voice, so inserting a voice before it doesn't
   // change which voice pasting lands on
   QFETCH(const QString, text);
@@ -427,7 +440,7 @@ void Tester::test_paste_voice_after_insert() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_paste_chord_voice_after_insert_data() {
+void VoiceTests::test_paste_chord_voice_after_insert_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<bool>("is_pitched");
 
@@ -440,7 +453,7 @@ void Tester::test_paste_chord_voice_after_insert_data() {
   QTest::newRow("unpitched voice") << unpitched_song << false;
 }
 
-void Tester::test_paste_chord_voice_after_insert() {
+void VoiceTests::test_paste_chord_voice_after_insert() {
   // a copied chord's nested notes also name their voices, so inserting a
   // voice doesn't change which voices pasting the chord back lands on
   QFETCH(const QString, text);
@@ -491,7 +504,7 @@ void Tester::test_paste_chord_voice_after_insert() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_voice_velocity_ratio_data() {
+void VoiceTests::test_voice_velocity_ratio_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<QString>("status");
@@ -514,7 +527,7 @@ void Tester::test_voice_velocity_ratio_data() {
       << "Velocity 20; 100 bpm; Start at 0 ms; Duration 600 ms";
 }
 
-void Tester::test_voice_velocity_ratio() {
+void VoiceTests::test_voice_velocity_ratio() {
   // a voice's velocity ratio multiplies into the velocity of every note
   // that uses it, on top of the note's own separate velocity ratio
   QFETCH(const QString, text);
@@ -547,7 +560,7 @@ void Tester::test_voice_velocity_ratio() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_set_voice_name_data() {
+void VoiceTests::test_set_voice_name_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("new_name");
@@ -562,7 +575,7 @@ void Tester::test_set_voice_name_data() {
       << "New Unpitched Voice Name";
 }
 
-void Tester::test_set_voice_name() {
+void VoiceTests::test_set_voice_name() {
   // unlike other voice columns, names must stay unique (see
   // check_voice_name in Voice.hpp), so this can't share test_set_value's
   // swap-two-existing-values pattern: setting a second row's name to a
@@ -598,14 +611,14 @@ void Tester::test_set_voice_name() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_rename_voice_renames_notes_data() {
+void VoiceTests::test_rename_voice_renames_notes_data() {
   QTest::addColumn<bool>("is_pitched");
 
   QTest::newRow("pitched voice") << true;
   QTest::newRow("unpitched voice") << false;
 }
 
-void Tester::test_rename_voice_renames_notes() {
+void VoiceTests::test_rename_voice_renames_notes() {
   // notes name their voice, so renaming a voice must rename its notes too,
   // and undo must rename them back
   QFETCH(const bool, is_pitched);
@@ -661,7 +674,7 @@ void Tester::test_rename_voice_renames_notes() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_voice_paste_insert_disabled_data() {
+void VoiceTests::test_voice_paste_insert_disabled_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<int>("column_number");
 
@@ -673,7 +686,7 @@ void Tester::test_voice_paste_insert_disabled_data() {
       << static_cast<int>(UnpitchedVoiceColumn::percussion_set_column);
 }
 
-void Tester::test_voice_paste_insert_disabled() {
+void VoiceTests::test_voice_paste_insert_disabled() {
   // pasting after/into always inserts a brand new row built only from the
   // pasted column(s), which for voices would create one with an empty
   // (invalid) name -- see replace_table.hpp
@@ -693,7 +706,7 @@ void Tester::test_voice_paste_insert_disabled() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_voice_velocity_ratio_cells_data() {
+void VoiceTests::test_voice_velocity_ratio_cells_data() {
   add_table_columns();
   QTest::addColumn<int>("column_number");
 
@@ -705,7 +718,7 @@ void Tester::test_voice_velocity_ratio_cells_data() {
       << static_cast<int>(UnpitchedVoiceColumn::velocity_ratio_column);
 }
 
-void Tester::test_voice_velocity_ratio_cells() {
+void VoiceTests::test_voice_velocity_ratio_cells() {
   // the shared fixture's voices all have the default velocity ratio, so the
   // generic set_value/copy tests (which need two distinct values) can't
   // cover this column -- set one voice's ratio, then copy/paste it onto the
@@ -746,7 +759,7 @@ void Tester::test_voice_velocity_ratio_cells() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_paste_voice_after_remove_data() {
+void VoiceTests::test_paste_voice_after_remove_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<bool>("is_pitched");
 
@@ -759,7 +772,7 @@ void Tester::test_paste_voice_after_remove_data() {
   QTest::newRow("unpitched voice") << unpitched_song << false;
 }
 
-void Tester::test_paste_voice_after_remove() {
+void VoiceTests::test_paste_voice_after_remove() {
   // copied notes name their voice, so removing an earlier voice doesn't
   // change which voice pasting lands on
   QFETCH(const QString, text);
@@ -808,7 +821,7 @@ void Tester::test_paste_voice_after_remove() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_paste_unknown_voice_data() {
+void VoiceTests::test_paste_unknown_voice_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<int>("chord_number");
   QTest::addColumn<QString>("copied");
@@ -851,7 +864,7 @@ void Tester::test_paste_unknown_voice_data() {
 
 // pasted notes whose voice the song doesn't have land on the first voice,
 // with a warning
-void Tester::test_paste_unknown_voice() {
+void VoiceTests::test_paste_unknown_voice() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const QString, copied);
@@ -891,7 +904,7 @@ void Tester::test_paste_unknown_voice() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_voice_name_delete_disabled_data() {
+void VoiceTests::test_voice_name_delete_disabled_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<int>("column_number");
 
@@ -904,7 +917,7 @@ void Tester::test_voice_name_delete_disabled_data() {
 }
 
 // deleting a voice name would leave it empty
-void Tester::test_voice_name_delete_disabled() {
+void VoiceTests::test_voice_name_delete_disabled() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, column_number);
 
@@ -922,7 +935,7 @@ void Tester::test_voice_name_delete_disabled() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_insert_voice_unique_name_data() {
+void VoiceTests::test_insert_voice_unique_name_data() {
   QTest::addColumn<bool>("is_pitched");
 
   QTest::newRow("pitched voice") << true;
@@ -931,7 +944,7 @@ void Tester::test_insert_voice_unique_name_data() {
 
 // a new voice skips generated names that are already taken, e.g. by a voice
 // loaded from a file
-void Tester::test_insert_voice_unique_name() {
+void VoiceTests::test_insert_voice_unique_name() {
   QFETCH(const bool, is_pitched);
 
   auto& window_body = main_window.window_body;
@@ -957,7 +970,7 @@ void Tester::test_insert_voice_unique_name() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_paste_voice_name_rejected_data() {
+void VoiceTests::test_paste_voice_name_rejected_data() {
   QTest::addColumn<RowType>("row_type");
   QTest::addColumn<QString>("copied");
   QTest::addColumn<QString>("mime_type");
@@ -978,7 +991,7 @@ void Tester::test_paste_voice_name_rejected_data() {
 }
 
 // pasting voice names could leave them empty or duplicated
-void Tester::test_paste_voice_name_rejected() {
+void VoiceTests::test_paste_voice_name_rejected() {
   QFETCH(const RowType, row_type);
   QFETCH(const QString, copied);
   QFETCH(const QString, mime_type);
@@ -1007,3 +1020,5 @@ void Tester::test_paste_voice_name_rejected() {
 
   maybe_switch_back_to_chords(main_window, row_type);
 }
+
+QTEST_MAIN(VoiceTests)

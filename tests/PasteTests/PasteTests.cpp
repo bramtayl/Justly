@@ -1,10 +1,16 @@
 #include <QtCore/QMimeData>
+#include <QtGui/QClipboard>
 
-#include "Tester.hpp"
+#include "PasteTests.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtGui/QUndoStack>
 
-void Tester::test_insert_after_data() { add_tables(); }
+void PasteTests::test_insert_after_data() { add_tables(); }
 
-void Tester::test_insert_after() {
+void PasteTests::test_insert_after() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
 
@@ -28,9 +34,9 @@ void Tester::test_insert_after() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_insert_into_data() { add_tables(); }
+void PasteTests::test_insert_into_data() { add_tables(); }
 
-void Tester::test_insert_into() {
+void PasteTests::test_insert_into() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
 
@@ -54,9 +60,9 @@ void Tester::test_insert_into() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_paste_after_data() { add_cells(); }
+void PasteTests::test_paste_after_data() { add_cells(); }
 
-void Tester::test_paste_after() {
+void PasteTests::test_paste_after() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, row_number);
@@ -82,7 +88,7 @@ void Tester::test_paste_after() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_paste_error_data() {
+void PasteTests::test_paste_error_data() {
   add_table_columns();
   QTest::addColumn<QString>("copied");
   QTest::addColumn<QString>("mime_type");
@@ -160,7 +166,7 @@ void Tester::test_paste_error_data() {
       << get_cells_mime<UnpitchedNote>() << "Invalid clipboard";
 }
 
-void Tester::test_paste_error() {
+void PasteTests::test_paste_error() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const QString, copied);
@@ -192,9 +198,9 @@ void Tester::test_paste_error() {
 
 // inserting pasted rows rejects the same clipboards that pasting over does,
 // without inserting anything
-void Tester::test_paste_after_error_data() { test_paste_error_data(); }
+void PasteTests::test_paste_after_error_data() { test_paste_error_data(); }
 
-void Tester::test_paste_after_error() {
+void PasteTests::test_paste_after_error() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const QString, copied);
@@ -222,9 +228,9 @@ void Tester::test_paste_after_error() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_paste_into_data() { add_cells(); }
+void PasteTests::test_paste_into_data() { add_cells(); }
 
-void Tester::test_paste_into() {
+void PasteTests::test_paste_into() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, row_number);
@@ -251,9 +257,9 @@ void Tester::test_paste_into() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_remove_row_data() { add_tables(); }
+void PasteTests::test_remove_row_data() { add_tables(); }
 
-void Tester::test_remove_row() {
+void PasteTests::test_remove_row() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
 
@@ -298,13 +304,13 @@ void Tester::test_remove_row() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_remove_rows_inside_selection_data() { add_tables(); }
+void PasteTests::test_remove_rows_inside_selection_data() { add_tables(); }
 
 // removing rows strictly inside a selected range makes Qt split it in two
 // and emit selectionChanged, which would trip every get_selected_range caller
 // (e.g. update_piano_roll_selection); RowsModel::remove_rows clears the
 // selection first so it's only ever empty or a single range
-void Tester::test_remove_rows_inside_selection() {
+void PasteTests::test_remove_rows_inside_selection() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
 
@@ -345,3 +351,5 @@ void Tester::test_remove_rows_inside_selection() {
 
   maybe_switch_back_to_chords(main_window, row_type);
 }
+
+QTEST_MAIN(PasteTests)

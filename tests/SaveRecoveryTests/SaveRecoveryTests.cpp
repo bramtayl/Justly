@@ -2,11 +2,18 @@
 #include <QtGui/QCloseEvent>
 #include <QtTest/QSignalSpy>
 
-#include "Tester.hpp"
+#include "SaveRecoveryTests.hpp"
+#include "io/song_file.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "sound/Player.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtGui/QUndoStack>
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/SpinBoxes.hpp"
 
-void Tester::test_save() {
+void SaveRecoveryTests::test_save() {
   auto& window_body = main_window.window_body;
   auto& song_menu_bar = main_window.song_menu_bar;
 
@@ -37,7 +44,7 @@ void Tester::test_save() {
   QFile(save_filename).remove();
 }
 
-void Tester::test_save_error_does_not_lose_work() {
+void SaveRecoveryTests::test_save_error_does_not_lose_work() {
   auto& window_body = main_window.window_body;
   auto& undo_stack = window_body.undo_stack;
 
@@ -71,7 +78,7 @@ void Tester::test_save_error_does_not_lose_work() {
   remove_recovery_file();
 }
 
-void Tester::test_recovery_removed_on_save_and_open() {
+void SaveRecoveryTests::test_recovery_removed_on_save_and_open() {
   auto& window_body = main_window.window_body;
   auto fixture_file = test_dir.filePath("test_song.justly");
 
@@ -91,7 +98,7 @@ void Tester::test_recovery_removed_on_save_and_open() {
   QVERIFY(!QFile::exists(get_recovery_file_path()));
 }
 
-void Tester::test_save_backup_timer_debounce() {
+void SaveRecoveryTests::test_save_backup_timer_debounce() {
   auto& window_body = main_window.window_body;
   auto& gain_editor = window_body.controls_column.spin_boxes.gain_editor;
   auto& save_backup_timer = window_body.save_backup_timer;
@@ -125,7 +132,7 @@ void Tester::test_save_backup_timer_debounce() {
   QVERIFY(!QFile::exists(get_recovery_file_path()));
 }
 
-void Tester::test_recovery_restore_accepted() {
+void SaveRecoveryTests::test_recovery_restore_accepted() {
   auto& window_body = main_window.window_body;
   auto fixture_file = test_dir.filePath("test_song.justly");
 
@@ -154,7 +161,7 @@ void Tester::test_recovery_restore_accepted() {
   open_file(main_window, fixture_file);
 }
 
-void Tester::test_recovery_restore_declined() {
+void SaveRecoveryTests::test_recovery_restore_declined() {
   auto& window_body = main_window.window_body;
   auto fixture_file = test_dir.filePath("test_song.justly");
 
@@ -176,7 +183,7 @@ void Tester::test_recovery_restore_declined() {
   QVERIFY(!QFile::exists(get_recovery_file_path()));
 }
 
-void Tester::test_recovery_no_prompt_when_missing() {
+void SaveRecoveryTests::test_recovery_no_prompt_when_missing() {
   remove_recovery_file();
   QVERIFY(!QFile::exists(get_recovery_file_path()));
   // the class-wide unexpected_message_timer watchdog fails the test if a
@@ -186,7 +193,7 @@ void Tester::test_recovery_no_prompt_when_missing() {
 
 // closing with unsaved changes asks first; declining must keep the window
 // open (event ignored) and leave any recovery file in place
-void Tester::test_close_event_discard_declined() {
+void SaveRecoveryTests::test_close_event_discard_declined() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
 
@@ -209,7 +216,7 @@ void Tester::test_close_event_discard_declined() {
 
 // a clean shutdown must delete the crash-recovery file, since its presence
 // is what tells the next launch that the last session crashed
-void Tester::test_close_event_removes_recovery_file() {
+void SaveRecoveryTests::test_close_event_removes_recovery_file() {
   auto& window_body = main_window.window_body;
 
   QVERIFY(window_body.undo_stack.isClean());
@@ -225,7 +232,7 @@ void Tester::test_close_event_removes_recovery_file() {
 
 // accepting a recovery file that can't be opened reports the error, deletes
 // the file, and leaves the current song as it was
-void Tester::test_recovery_restore_invalid_file() {
+void SaveRecoveryTests::test_recovery_restore_invalid_file() {
   auto& window_body = main_window.window_body;
   const auto old_current_file = window_body.current_file;
 
@@ -245,3 +252,5 @@ void Tester::test_recovery_restore_invalid_file() {
   // deleted, so the next launch doesn't prompt again
   QVERIFY(!QFile::exists(get_recovery_file_path()));
 }
+
+QTEST_MAIN(SaveRecoveryTests)

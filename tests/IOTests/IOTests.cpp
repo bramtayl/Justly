@@ -1,6 +1,15 @@
 #include <QtGui/QFileOpenEvent>
 
-#include "Tester.hpp"
+#include "IOTests.hpp"
+#include "io/song_file.hpp"
+#include "io/xml_helpers.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
+#include <QtGui/QUndoStack>
 #include "io/FileOpener.hpp"
 #include "io/XMLDocument.hpp"
 
@@ -10,7 +19,7 @@
 // overwrote its pointer unconditionally, which would leak a live driver on
 // reassignment and, on self-move specifically, null out the pointer without
 // ever freeing it, losing the handle entirely
-void Tester::test_fluid_driver_move_assign() {
+void IOTests::test_fluid_driver_move_assign() {
   // the "file" audio driver renders to a file instead of a sound card, so
   // this doesn't depend on the environment having an audio backend
   const QTemporaryDir temp_dir;
@@ -53,7 +62,7 @@ void Tester::test_fluid_driver_move_assign() {
 // before handing it to xmlReadMemory, but xmlReadMemory reads however many
 // bytes the (uncast) length claims -- a buffer whose size doesn't fit in an
 // int must be rejected up front instead of under-reporting its length
-void Tester::test_xml_bytes_size_is_safe_data() {
+void IOTests::test_xml_bytes_size_is_safe_data() {
   QTest::addColumn<qsizetype>("size");
   QTest::addColumn<bool>("is_safe");
 
@@ -64,24 +73,24 @@ void Tester::test_xml_bytes_size_is_safe_data() {
       << static_cast<qsizetype>(std::numeric_limits<int>::max()) + 1 << false;
 }
 
-void Tester::test_xml_bytes_size_is_safe() {
+void IOTests::test_xml_bytes_size_is_safe() {
   QFETCH(const qsizetype, size);
   QFETCH(const bool, is_safe);
 
   QCOMPARE(xml_bytes_size_is_safe(size), is_safe);
 }
 
-void Tester::test_get_share_file_existing() const {
+void IOTests::test_get_share_file_existing() const {
   QCOMPARE(get_share_file("Justly.svg"), test_dir.filePath("Justly.svg"));
 }
 
-void Tester::test_get_missing_share_files() const {
+void IOTests::test_get_missing_share_files() const {
   QVERIFY(get_missing_share_files(get_required_share_files()).empty());
   QCOMPARE(get_missing_share_files({"Justly.svg", "missing.xsd"}),
            QStringList({test_dir.filePath("missing.xsd")}));
 }
 
-void Tester::test_open_error_data() {
+void IOTests::test_open_error_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<QString>("error_message");
 
@@ -89,7 +98,7 @@ void Tester::test_open_error_data() {
   QTest::newRow("not Justly") << "<song/>" << "Invalid song file";
 }
 
-void Tester::test_open_error() {
+void IOTests::test_open_error() {
   QFETCH(const QString, text);
   QFETCH(const QString, error_message);
 
@@ -100,14 +109,14 @@ void Tester::test_open_error() {
 // every file dialog leaves the song alone when cancelled -- the complement
 // of the accept paths driven by test_open_via_dialog, test_import_via_dialog
 // and test_export_via_dialog
-void Tester::test_file_dialog_reject_data() {
+void IOTests::test_file_dialog_reject_data() {
   QTest::addColumn<QString>("action_text");
 
   QTest::newRow("open") << "&Open";
   QTest::newRow("export") << "&Export recording";
 }
 
-void Tester::test_file_dialog_reject() {
+void IOTests::test_file_dialog_reject() {
   QFETCH(const QString, action_text);
 
   auto& window_body = main_window.window_body;
@@ -137,7 +146,7 @@ void Tester::test_file_dialog_reject() {
   QCOMPARE(window_body.song.chords.size(), old_number_of_chords);
 }
 
-void Tester::test_open_via_dialog() {
+void IOTests::test_open_via_dialog() {
   auto& window_body = main_window.window_body;
   const auto fixture_file = test_dir.filePath("test_song.justly");
 
@@ -154,7 +163,7 @@ void Tester::test_open_via_dialog() {
 
 // text with XML special characters must be escaped on save, or reopening
 // would lose or reject it
-void Tester::test_save_escapes_text() {
+void IOTests::test_save_escapes_text() {
   auto& window_body = main_window.window_body;
   auto& song = window_body.song;
 
@@ -178,7 +187,7 @@ void Tester::test_save_escapes_text() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_import_via_dialog() {
+void IOTests::test_import_via_dialog() {
   auto& switch_table = main_window.window_body.table_with_heading.switch_table;
 
   accept_file_dialog_later(main_window,
@@ -191,7 +200,7 @@ void Tester::test_import_via_dialog() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_open_asks_to_discard_changes_data() {
+void IOTests::test_open_asks_to_discard_changes_data() {
   QTest::addColumn<QString>("action_text");
   QTest::addColumn<bool>("discard");
 
@@ -201,7 +210,7 @@ void Tester::test_open_asks_to_discard_changes_data() {
 
 // opening or importing over unsaved changes asks first, and only goes on to
 // pick a file once the user agrees to discard them
-void Tester::test_open_asks_to_discard_changes() {
+void IOTests::test_open_asks_to_discard_changes() {
   QFETCH(const QString, action_text);
   QFETCH(const bool, discard);
 
@@ -251,7 +260,7 @@ void Tester::test_open_asks_to_discard_changes() {
 
 // a file from the command line, e.g. a desktop's "Open With", is imported
 // or opened by its extension, after asking about unsaved changes
-void Tester::test_open_or_import() {
+void IOTests::test_open_or_import() {
   auto& window_body = main_window.window_body;
   auto& undo_stack = window_body.undo_stack;
   const auto song_file = test_dir.filePath("test_song.justly");
@@ -276,7 +285,7 @@ void Tester::test_open_or_import() {
 
 // a file the system asks Justly to open waits for the recovery prompt, then
 // opens; on macOS, it comes in a file open event
-void Tester::test_file_opener() {
+void IOTests::test_file_opener() {
   auto& window_body = main_window.window_body;
   const auto song_file = test_dir.filePath("test_song.justly");
 
@@ -296,3 +305,5 @@ void Tester::test_file_opener() {
   QCOMPARE(window_body.current_file, song_file);
   QCoreApplication::instance()->removeEventFilter(&file_opener);
 }
+
+QTEST_MAIN(IOTests)

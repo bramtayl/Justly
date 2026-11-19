@@ -10,7 +10,12 @@
 #include <span>
 #include <vector>
 
-#include "Tester.hpp"
+#include "ExportTests.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
+#include <QtWidgets/QFileDialog>
 #include "song/Song.hpp"
 #include "sound/playback.hpp"
 
@@ -35,7 +40,7 @@ auto get_peak(const std::vector<short>& samples, const int channels,
 
 // drive export through the actual dialog so FileMenu's export_action lambda
 // (maybe_choose_file and the call to export_to_file itself) is exercised too
-void Tester::test_export_via_dialog() {
+void ExportTests::test_export_via_dialog() {
   static const auto STEREO = 2;
   static const auto MILLISECONDS_PER_SECOND = 1000.0;
   // the renderer stops at the end of the block where the finished timer
@@ -115,7 +120,7 @@ void Tester::test_export_via_dialog() {
 // should warn instead of dereferencing the null renderer pointer, and
 // should still restore playback state (synth.lock-memory, audio driver)
 // afterward rather than leaving the app stuck with realtime audio off
-void Tester::test_export_unwritable_path() {
+void ExportTests::test_export_unwritable_path() {
   auto& window_body = main_window.window_body;
 
   const QTemporaryDir temp_export_dir;
@@ -139,7 +144,7 @@ void Tester::test_export_unwritable_path() {
 
 // a file size limit lets the renderer open its output file and then fails
 // its writes partway through the export, which a full disk would do too
-void Tester::test_export_write_error() {
+void ExportTests::test_export_write_error() {
 #ifdef __linux__
   static const rlim_t SMALL_FILE_SIZE_LIMIT = 4096;
 
@@ -171,7 +176,7 @@ void Tester::test_export_write_error() {
 // live QFileDialog parented to window_body for the rest of the process.
 // dialog_was_shown makes sure the dialog actually existed, so a null pointer
 // afterward means it was destroyed rather than never found
-void Tester::test_file_dialog_cleanup() {
+void ExportTests::test_file_dialog_cleanup() {
   auto& file_menu = main_window.song_menu_bar.file_menu;
 
   QPointer<QFileDialog> dialog_pointer;
@@ -200,3 +205,5 @@ void Tester::test_file_dialog_cleanup() {
   QVERIFY(dialog_was_shown);
   QVERIFY(dialog_pointer.isNull());
 }
+
+QTEST_MAIN(ExportTests)

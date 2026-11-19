@@ -1,7 +1,14 @@
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QLabel>
 
-#include "Tester.hpp"
+#include "MusicXMLTests.hpp"
+#include "io/song_file.hpp"
+#include "io/xml_helpers.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtCore/QTemporaryFile>
 #include "io/XMLChildren.hpp"
 #include "io/XMLDocument.hpp"
 #include "io/measure_order.hpp"
@@ -16,7 +23,7 @@ auto get_not_musicxml_message() -> QString {
 
 }  // namespace
 
-void Tester::test_musicxml_data() {
+void MusicXMLTests::test_musicxml_data() {
   QTest::addColumn<QString>("file_name");
   QTest::addColumn<int>("number_of_chords");
 
@@ -35,7 +42,7 @@ void Tester::test_musicxml_data() {
   QTest::newRow("transposing instrument") << "MozartTrio.musicxml" << 147;
 }
 
-void Tester::test_musicxml() {
+void MusicXMLTests::test_musicxml() {
   QFETCH(const QString, file_name);
   QFETCH(const int, number_of_chords);
 
@@ -55,7 +62,7 @@ void Tester::test_musicxml() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-void Tester::test_musicxml_error_data() {
+void MusicXMLTests::test_musicxml_error_data() {
   QTest::addColumn<QString>("file_name");
   QTest::addColumn<QString>("error_message");
 
@@ -84,7 +91,7 @@ void Tester::test_musicxml_error_data() {
       << "A rhythm in measure 1 is too long or too fine to write as a ratio";
 }
 
-void Tester::test_musicxml_error() {
+void MusicXMLTests::test_musicxml_error() {
   QFETCH(const QString, error_message);
   QFETCH(const QString, file_name);
 
@@ -96,7 +103,7 @@ void Tester::test_musicxml_error() {
 // of its notes, leaves the switch table's notes model pointing directly at
 // that Chord's notes QList; import_musicxml/open_file must not crash even
 // though they replace song.chords wholesale while that pointer is live
-void Tester::test_import_musicxml_after_editing_chord_notes() {
+void MusicXMLTests::test_import_musicxml_after_editing_chord_notes() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& insert_menu = main_window.song_menu_bar.edit_menu.insert_menu;
@@ -118,7 +125,7 @@ void Tester::test_import_musicxml_after_editing_chord_notes() {
 // type) never runs for them; open_file/import_musicxml must reapply that
 // same reset explicitly (via finish_loading) instead of
 // leaving the label/actions stuck showing whatever was being edited before
-void Tester::test_open_after_editing_chord_notes_resets_menu() {
+void MusicXMLTests::test_open_after_editing_chord_notes_resets_menu() {
   auto& window_body = main_window.window_body;
   auto& table_with_heading = window_body.table_with_heading;
   auto& view_menu = main_window.song_menu_bar.view_menu;
@@ -141,7 +148,7 @@ void Tester::test_open_after_editing_chord_notes_resets_menu() {
 // other than chords (pitched/unpitched notes or voices), even though
 // there's no reason opening a different file requires navigating back to
 // the chords view first
-void Tester::test_open_action_enabled_outside_chords_view() {
+void MusicXMLTests::test_open_action_enabled_outside_chords_view() {
   auto& open_action = main_window.song_menu_bar.file_menu.open_action;
 
   QVERIFY(open_action.isEnabled());
@@ -160,7 +167,7 @@ void Tester::test_open_action_enabled_outside_chords_view() {
 // import_musicxml actually succeed -- a rejected file must leave whatever
 // view the user was on (including mid-note-editing) completely alone
 // rather than silently bouncing them back to the chords view
-void Tester::test_failed_import_does_not_reset_notes_view() {
+void MusicXMLTests::test_failed_import_does_not_reset_notes_view() {
   auto& window_body = main_window.window_body;
   auto& table_with_heading = window_body.table_with_heading;
 
@@ -178,7 +185,7 @@ void Tester::test_failed_import_does_not_reset_notes_view() {
 
 // an imported voice whose name exactly matches a built-in program (here, the
 // part is named "Marimba") should use that program instead of the default
-void Tester::test_import_musicxml_voice_named_like_program() {
+void MusicXMLTests::test_import_musicxml_voice_named_like_program() {
   auto& window_body = main_window.window_body;
 
   import_musicxml(main_window,
@@ -194,7 +201,7 @@ void Tester::test_import_musicxml_voice_named_like_program() {
 
 // a part's midi-program picks its voice's program, here for a voice named
 // "Violin II", which doesn't match a program by name
-void Tester::test_import_musicxml_midi_program() {
+void MusicXMLTests::test_import_musicxml_midi_program() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(R"(
@@ -233,7 +240,7 @@ void Tester::test_import_musicxml_midi_program() {
 // earlier tempo. A sound's tempo, which is how fast the score plays, wins
 // over the metronome mark next to it, and a metronome mark without a number,
 // like "c. 40", is skipped
-void Tester::test_import_musicxml_tempo() {
+void MusicXMLTests::test_import_musicxml_tempo() {
   auto& window_body = main_window.window_body;
 
   import_musicxml(main_window, test_dir.filePath("tempo.musicxml"));
@@ -327,7 +334,7 @@ auto get_words(const QString& words) -> QString {
 }  // namespace
 
 // scores that can't be imported
-void Tester::test_musicxml_inline_error_data() {
+void MusicXMLTests::test_musicxml_inline_error_data() {
   QTest::addColumn<QString>("attributes");
   QTest::addColumn<QString>("body");
   QTest::addColumn<QString>("error_message");
@@ -400,7 +407,7 @@ void Tester::test_musicxml_inline_error_data() {
 // scores have to follow the MusicXML schema, which says, e.g., that tempos
 // aren't negative. The rest of the message comes from libxml2, so it can
 // change with its version
-void Tester::test_musicxml_schema_error() {
+void MusicXMLTests::test_musicxml_schema_error() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(make_musicxml(get_divisions(),
@@ -418,7 +425,7 @@ void Tester::test_musicxml_schema_error() {
   import_musicxml(main_window, temp_file.fileName());
 }
 
-void Tester::test_musicxml_inline_error() {
+void MusicXMLTests::test_musicxml_inline_error() {
   QFETCH(const QString, attributes);
   QFETCH(const QString, body);
   QFETCH(const QString, error_message);
@@ -434,7 +441,7 @@ void Tester::test_musicxml_inline_error() {
 
 // a backward repeat's explicit "times" attribute sets how many passes the
 // repeated measure plays (the default, without it, is two)
-void Tester::test_musicxml_repeat_times() {
+void MusicXMLTests::test_musicxml_repeat_times() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(
@@ -455,7 +462,7 @@ void Tester::test_musicxml_repeat_times() {
 
 // a transposing part's <octave-change> shifts every pitched note by that many
 // octaves, on top of its chromatic transposition
-void Tester::test_musicxml_octave_change() {
+void MusicXMLTests::test_musicxml_octave_change() {
   auto& window_body = main_window.window_body;
 
   auto import_first_note_octave = [this, &window_body](const QString& transpose,
@@ -485,7 +492,7 @@ void Tester::test_musicxml_octave_change() {
 
 // a transposing part's key sounds transposed, like its notes: an A clarinet
 // written in C plays in A
-void Tester::test_musicxml_transposed_key() {
+void MusicXMLTests::test_musicxml_transposed_key() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(
@@ -513,7 +520,7 @@ void Tester::test_musicxml_transposed_key() {
 // each note's pitch comes from its alter, and arrows on its accidental are
 // read as Johnston's 7 (down, 35/36) and el (up, 36/35); the
 // checked note is the first in the last chord, measured from the key
-void Tester::test_musicxml_accidentals_data() {
+void MusicXMLTests::test_musicxml_accidentals_data() {
   QTest::addColumn<QString>("attributes");
   QTest::addColumn<QString>("body");
   QTest::addColumn<Interval>("expected_interval");
@@ -609,7 +616,7 @@ void Tester::test_musicxml_accidentals_data() {
       << Interval(Rational(7, 4));
 }
 
-void Tester::test_musicxml_accidentals() {
+void MusicXMLTests::test_musicxml_accidentals() {
   QFETCH(const QString, attributes);
   QFETCH(const QString, body);
   QFETCH(const Interval, expected_interval);
@@ -634,7 +641,7 @@ void Tester::test_musicxml_accidentals() {
 }
 
 // a pitched note's words are its sounding pitch, with + for an el or - for a 7
-void Tester::test_musicxml_note_words_data() {
+void MusicXMLTests::test_musicxml_note_words_data() {
   QTest::addColumn<QString>("body");
   QTest::addColumn<QString>("expected_words");
 
@@ -646,7 +653,7 @@ void Tester::test_musicxml_note_words_data() {
                       << "F4+";
 }
 
-void Tester::test_musicxml_note_words() {
+void MusicXMLTests::test_musicxml_note_words() {
   QFETCH(const QString, body);
   QFETCH(const QString, expected_words);
 
@@ -699,7 +706,7 @@ auto make_named_parts(const QList<QString>& part_names) -> QString {
 
 // every imported voice needs a non-empty name, so an unnamed part gets a
 // default name
-void Tester::test_import_musicxml_unnamed_voice() {
+void MusicXMLTests::test_import_musicxml_unnamed_voice() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(make_named_parts({"", "Flute"}).toStdString().c_str());
@@ -717,7 +724,7 @@ void Tester::test_import_musicxml_unnamed_voice() {
 
 // voices are looked up by name, so a repeated part name gets a numbered
 // suffix, and each unnamed part the next default name
-void Tester::test_import_musicxml_duplicate_voice_names() {
+void MusicXMLTests::test_import_musicxml_duplicate_voice_names() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
   temp_file.write(
@@ -738,7 +745,7 @@ void Tester::test_import_musicxml_duplicate_voice_names() {
 
 // a first ending plays only on the first pass and a second ending only on
 // the second
-void Tester::test_musicxml_endings() {
+void MusicXMLTests::test_musicxml_endings() {
   // every %1 is the same plain note
   const auto body = QString(R"(
       <barline location="left"><repeat direction="forward"/></barline>
@@ -802,7 +809,7 @@ auto get_backward_repeat() -> QString {
 // jumps, and the segnos, codas, and fines they go to, are read from their
 // words and symbols, and taken at the end of their measure.
 // Chords keep their written measure numbers through jumps
-void Tester::test_musicxml_jumps_data() {
+void MusicXMLTests::test_musicxml_jumps_data() {
   QTest::addColumn<QString>("body");
   QTest::addColumn<QList<int>>("expected_measures");
 
@@ -829,7 +836,7 @@ void Tester::test_musicxml_jumps_data() {
       << QList<int>({1, 2, 1, 2, 3, 1, 2, 3});
 }
 
-void Tester::test_musicxml_jumps() {
+void MusicXMLTests::test_musicxml_jumps() {
   QFETCH(const QString, body);
   QFETCH(const QList<int>, expected_measures);
 
@@ -850,7 +857,7 @@ void Tester::test_musicxml_jumps() {
 }
 
 // jumps are often only written in the top part, but every part follows them
-void Tester::test_musicxml_jump_in_one_part() {
+void MusicXMLTests::test_musicxml_jump_in_one_part() {
   const auto make_part = [](const QString& part_id,
                             const QString& last_measure_extras) -> QString {
     return QString(R"(
@@ -891,7 +898,7 @@ void Tester::test_musicxml_jump_in_one_part() {
 
 // ties are followed in the order the measures are played, so a note tied
 // into both endings is held into each of them
-void Tester::test_musicxml_tie_into_endings() {
+void MusicXMLTests::test_musicxml_tie_into_endings() {
   const auto body =
       get_forward_repeat() + make_spelled_note("C", "4", "", "", "start") +
       get_next_measure() +
@@ -929,7 +936,7 @@ void Tester::test_musicxml_tie_into_endings() {
 
 // regression test: ties are combined within each voice, so the low C's
 // second half isn't left out, and the end of the tied B isn't played again
-void Tester::test_musicxml_ties_in_voices() {
+void MusicXMLTests::test_musicxml_ties_in_voices() {
   const auto make_note = [](const QString& step, const QString& duration,
                             const QString& tie_types,
                             const QString& voice) -> QString {
@@ -985,7 +992,7 @@ auto to_strings(const QList<int>& numbers) -> QStringList {
 
 }  // namespace
 
-void Tester::test_measure_marks_data() const {
+void MusicXMLTests::test_measure_marks_data() const {
   QTest::addColumn<QString>("musicxml");
   QTest::addColumn<QStringList>("expected_measures");
   QTest::addColumn<QString>("error_message");
@@ -1088,7 +1095,7 @@ void Tester::test_measure_marks_data() const {
   add_file_row("prelude.musicxml", to_strings(prelude_measures));
 }
 
-void Tester::test_measure_marks() {
+void MusicXMLTests::test_measure_marks() {
   QFETCH(const QString, musicxml);
   QFETCH(const QStringList, expected_measures);
   QFETCH(const QString, error_message);
@@ -1118,3 +1125,5 @@ void Tester::test_measure_marks() {
   }
   QCOMPARE(measures, expected_measures);
 }
+
+QTEST_MAIN(MusicXMLTests)

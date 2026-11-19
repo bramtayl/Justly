@@ -1,7 +1,17 @@
 #include <QComboBox>
 #include <QDoubleSpinBox>
 
-#include "Tester.hpp"
+#include "CellTypeTests.hpp"
+#include "column_numbers/ChordColumn.hpp"
+#include "column_numbers/PitchedNoteColumn.hpp"
+#include "io/song_file.hpp"
+#include "io/xml_helpers.hpp"
+#include "menus/SongMenuBar.hpp"
+#include "sound/Player.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
+#include <QtGui/QUndoStack>
+#include <QtWidgets/QPushButton>
 #include "cell_editors/IntervalEditor.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/CustomIntervalRow.hpp"
@@ -11,7 +21,7 @@
 
 static const auto OCTAVE_SHIFT_TIMES = 9;
 
-void Tester::test_editable_data() {
+void CellTypeTests::test_editable_data() {
   add_table_columns();
   QTest::addColumn<int>("column_number");
   QTest::addColumn<bool>("is_editable");
@@ -34,7 +44,7 @@ void Tester::test_editable_data() {
       << RowType::unpitched_voice_type << -1 << 0 << true;
 }
 
-void Tester::test_editable() {
+void CellTypeTests::test_editable() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
   QFETCH(const int, column_number);
@@ -52,7 +62,7 @@ void Tester::test_editable() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_frequency_bound_data() {
+void CellTypeTests::test_frequency_bound_data() {
   QTest::addColumn<QPushButton*>("button_pointer");
   QTest::addColumn<QString>("error_message");
 
@@ -67,7 +77,7 @@ void Tester::test_frequency_bound_data() {
                               "less than minimum frequency 7.94";
 }
 
-void Tester::test_frequency_bound() {
+void CellTypeTests::test_frequency_bound() {
   QFETCH(QPushButton*, button_pointer);
   QFETCH(const QString, error_message);
   auto& button = get_reference(button_pointer);
@@ -84,7 +94,7 @@ void Tester::test_frequency_bound() {
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 }
 
-void Tester::test_frequency_in_status_data() {
+void CellTypeTests::test_frequency_in_status_data() {
   QTest::addColumn<int>("frequency");
   QTest::addColumn<QString>("text");
 
@@ -138,7 +148,7 @@ void Tester::test_frequency_in_status_data() {
          "Duration 600 ms";
 }
 
-void Tester::test_frequency_in_status() {
+void CellTypeTests::test_frequency_in_status() {
   QFETCH(const int, frequency);
   QFETCH(const QString, text);
 
@@ -153,7 +163,7 @@ void Tester::test_frequency_in_status() {
   window_body.undo_stack.undo();
 }
 
-void Tester::test_gain() {
+void CellTypeTests::test_gain() {
   auto& window_body = main_window.window_body;
   auto& gain_editor = window_body.controls_column.spin_boxes.gain_editor;
 
@@ -170,7 +180,7 @@ void Tester::test_gain() {
   QCOMPARE(get_gain(window_body.player), old_gain);
 }
 
-void Tester::test_interval_button_data() {
+void CellTypeTests::test_interval_button_data() {
   auto& controls_column = main_window.window_body.controls_column;
   auto& third_row = controls_column.third_row;
   auto& fifth_row = controls_column.fifth_row;
@@ -232,7 +242,7 @@ void Tester::test_interval_button_data() {
       << &custom_plus_button << RowType::pitched_note_type << 1;
 }
 
-void Tester::test_interval_presets() {
+void CellTypeTests::test_interval_presets() {
   static const auto CUSTOM_NUMERATOR = 7;
   static const auto CUSTOM_DENOMINATOR = 6;
   static const auto MINOR_SIXTH_HALFSTEPS = 8;
@@ -266,7 +276,7 @@ void Tester::test_interval_presets() {
   interval_editor.setValue(original_value);
 }
 
-void Tester::test_interval_button() {
+void CellTypeTests::test_interval_button() {
   QFETCH(QPushButton*, button_pointer);
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
@@ -292,7 +302,7 @@ void Tester::test_interval_button() {
   maybe_switch_back_to_chords(main_window, row_type);
 }
 
-void Tester::test_unreduced_ratio_from_xml_data() {
+void CellTypeTests::test_unreduced_ratio_from_xml_data() {
   QTest::addColumn<QString>("text");
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("expected_text");
@@ -334,7 +344,7 @@ void Tester::test_unreduced_ratio_from_xml_data() {
 // (e.g. "2/2" instead of blank), and re-committing the unchanged value
 // through the editor -- which always writes back a reduced value -- looks
 // like a real edit and pushes a spurious undo entry.
-void Tester::test_unreduced_ratio_from_xml() {
+void CellTypeTests::test_unreduced_ratio_from_xml() {
   QFETCH(const QString, text);
   QFETCH(const int, column_number);
   QFETCH(const QString, expected_text);
@@ -369,7 +379,7 @@ void Tester::test_unreduced_ratio_from_xml() {
 // range, so std::stoi can throw std::out_of_range on a magnitude that
 // doesn't fit in int; string_to_maybe_int must report that as nullopt
 // instead of letting the exception propagate uncaught and crash the app
-void Tester::test_string_to_maybe_int_data() {
+void CellTypeTests::test_string_to_maybe_int_data() {
   QTest::addColumn<QString>("content");
   QTest::addColumn<bool>("expect_value");
 
@@ -378,7 +388,7 @@ void Tester::test_string_to_maybe_int_data() {
   QTest::newRow("overflow negative") << "-99999999999999999999" << false;
 }
 
-void Tester::test_string_to_maybe_int() {
+void CellTypeTests::test_string_to_maybe_int() {
   QFETCH(const QString, content);
   QFETCH(const bool, expect_value);
 
@@ -386,7 +396,7 @@ void Tester::test_string_to_maybe_int() {
            expect_value);
 }
 
-void Tester::test_octave_bound() {
+void CellTypeTests::test_octave_bound() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -402,7 +412,7 @@ void Tester::test_octave_bound() {
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 }
 
-void Tester::test_octave_bound_chord() {
+void CellTypeTests::test_octave_bound_chord() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
@@ -415,7 +425,7 @@ void Tester::test_octave_bound_chord() {
   undo_times(undo_stack, MAX_OCTAVE);  // undo shift octave
 }
 
-void Tester::test_ratio_bound_data() {
+void CellTypeTests::test_ratio_bound_data() {
   QTest::addColumn<QPushButton*>("fifth_button_pointer");
   QTest::addColumn<QPushButton*>("octave_button_pointer");
   QTest::addColumn<QString>("error_message");
@@ -432,7 +442,7 @@ void Tester::test_ratio_bound_data() {
                            << "Denominator 2187 greater than maximum 999";
 }
 
-void Tester::test_ratio_bound() {
+void CellTypeTests::test_ratio_bound() {
   QFETCH(QPushButton*, fifth_button_pointer);
   QFETCH(QPushButton*, octave_button_pointer);
   QFETCH(const QString, error_message);
@@ -457,3 +467,5 @@ void Tester::test_ratio_bound() {
 
   maybe_switch_back_to_chords(main_window, RowType::pitched_note_type);
 }
+
+QTEST_MAIN(CellTypeTests)
