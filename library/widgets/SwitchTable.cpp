@@ -6,7 +6,7 @@
 #include "song/Song.hpp"
 
 SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
-    : chords_model(*this, undo_stack, song),
+    : timeline_model(*this, undo_stack, song),
       pitched_notes_model(*this, undo_stack, song),
       unpitched_notes_model(*this, undo_stack, song),
       pitched_voices_model(*this, undo_stack, song),
@@ -14,7 +14,7 @@ SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
       delegate(get_reference(
           new SwitchDelegate(  // NOLINT(cppcoreguidelines-owning-memory)
               song, this))) {
-  chords_model.set_rows_pointer(&song.chords);
+  timeline_model.set_rows_pointer(&song.timeline);
   pitched_voices_model.set_rows_pointer(&song.pitched_voices);
   unpitched_voices_model.set_rows_pointer(&song.unpitched_voices);
 

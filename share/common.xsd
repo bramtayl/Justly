@@ -315,17 +315,22 @@
         <xs:all>
             <xs:element name="pitched_notes" type="pitched_notes_type" minOccurs="0" />
             <xs:element name="unpitched_notes" type="unpitched_notes_type" minOccurs="0" />
-            <xs:element name="interval" type="interval_type" minOccurs="0" />
             <xs:element name="beats" type="ratio_type" minOccurs="0" />
+        </xs:all>
+    </xs:complexType>
+    <xs:complexType name="modulation_type">
+        <xs:all>
+            <xs:element name="interval" type="interval_type" minOccurs="0" />
             <xs:element name="velocity_ratio" type="ratio_type" minOccurs="0" />
             <xs:element name="tempo_ratio" type="ratio_type" minOccurs="0" />
             <xs:element name="words" type="xs:string" minOccurs="0" />
         </xs:all>
     </xs:complexType>
-    <xs:complexType name="chords_type">
-        <xs:sequence>
-            <xs:element name="chord" type="chord_type" minOccurs="1" maxOccurs="unbounded" />
-        </xs:sequence>
+    <xs:complexType name="timeline_type">
+        <xs:choice minOccurs="1" maxOccurs="unbounded">
+            <xs:element name="chord" type="chord_type" />
+            <xs:element name="modulation" type="modulation_type" />
+        </xs:choice>
     </xs:complexType>
     <xs:complexType name="pitched_voice_type">
         <xs:all>

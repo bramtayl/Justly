@@ -24,6 +24,7 @@ set(test_targets
     PlaybackTests
     SaveRecoveryTests
     TableTests
+    TimelineTests
     VoiceTests
 )
 

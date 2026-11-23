@@ -1,17 +1,18 @@
 #include "PlaybackTests.hpp"
-#include "column_numbers/ChordColumn.hpp"
+
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "column_numbers/UnpitchedNoteColumn.hpp"
 #include "column_numbers/UnpitchedVoiceColumn.hpp"
 #include "io/song_file.hpp"
 #include "menus/SongMenuBar.hpp"
-#include "widgets/SwitchTable.hpp"
-#include "widgets/TableWithHeading.hpp"
-#include "widgets/WindowBody.hpp"
 #include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "sound/playback.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
 
 void PlaybackTests::test_play_data() {
   add_table_columns();
@@ -19,24 +20,24 @@ void PlaybackTests::test_play_data() {
   QTest::addColumn<int>("second_row_number");
   QTest::addColumn<int>("column_number");
 
-  QTest::newRow("two chords")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::interval_column);
+  QTest::newRow("chords and modulations")
+      << RowType::timeline_type << -1 << 0 << 3
+      << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("one chord")
-      << RowType::chord_type << -1 << 1 << 1
-      << static_cast<int>(ChordColumn::interval_column);
+      << RowType::timeline_type << -1 << 3 << 3
+      << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("two pitched notes")
-      << RowType::pitched_note_type << 1 << 0 << 1
+      << RowType::pitched_note_type << 3 << 0 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("one pitched note")
-      << RowType::pitched_note_type << 1 << 1 << 1
+      << RowType::pitched_note_type << 3 << 1 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("two unpitched notes")
-      << RowType::unpitched_note_type << 1 << 0 << 1
+      << RowType::unpitched_note_type << 3 << 0 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
   QTest::newRow("one unpitched note")
-      << RowType::unpitched_note_type << 1 << 1 << 1
+      << RowType::unpitched_note_type << 3 << 1 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
   QTest::newRow("two pitched voices")
@@ -81,7 +82,7 @@ void PlaybackTests::test_play() {
   QThread::msleep(WAIT_TIME);
   play_menu.stop_playing_action.trigger();
 
-  maybe_switch_back_to_chords(main_window, row_type);
+  maybe_switch_back_to_timeline(main_window, row_type);
 }
 
 void PlaybackTests::test_play_to_end_starts_playhead() {
@@ -104,7 +105,7 @@ void PlaybackTests::test_play_to_end_starts_playhead() {
   QVERIFY(!piano_roll_widget.notes_scene.playhead_active);
 }
 
-// unlike test_play, only exercises chord_type/pitched_note_type/
+// unlike test_play, only exercises timeline_type/pitched_note_type/
 // unpitched_note_type -- play_to_end_action has no voice_type branch, it
 // Q_ASSERTs false for anything else
 void PlaybackTests::test_play_to_end_data() {
@@ -112,14 +113,13 @@ void PlaybackTests::test_play_to_end_data() {
   QTest::addColumn<int>("row_number");
   QTest::addColumn<int>("column_number");
 
-  QTest::newRow("chord") << RowType::chord_type << -1 << 1
-                         << static_cast<int>(
-                                ChordColumn::interval_column);
+  QTest::newRow("chord") << RowType::timeline_type << -1 << 3
+                         << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("pitched note")
-      << RowType::pitched_note_type << 1 << 1
+      << RowType::pitched_note_type << 3 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("unpitched note")
-      << RowType::unpitched_note_type << 1 << 1
+      << RowType::unpitched_note_type << 3 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
 }
@@ -141,7 +141,7 @@ void PlaybackTests::test_play_to_end() {
   QThread::msleep(WAIT_TIME);
   play_menu.stop_playing_action.trigger();
 
-  maybe_switch_back_to_chords(main_window, row_type);
+  maybe_switch_back_to_timeline(main_window, row_type);
 }
 
 // starting velocity 100 with a 2x note and/or voice velocity ratio exceeds
@@ -209,7 +209,7 @@ void PlaybackTests::test_play_velocity_error() {
       .trigger();
   play_menu.stop_playing_action.trigger();
 
-  maybe_switch_back_to_chords(main_window, row_type);
+  maybe_switch_back_to_timeline(main_window, row_type);
 
   // restore the shared fixture
   open_file(main_window, test_dir.filePath("test_song.justly"));
@@ -242,7 +242,7 @@ void PlaybackTests::test_play_channel_exhausted() {
   play_menu.play_action.trigger();
   play_menu.stop_playing_action.trigger();
 
-  maybe_switch_back_to_chords(main_window, RowType::pitched_voice_type);
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_voice_type);
 
   // restore the shared fixture
   open_file(main_window, test_dir.filePath("test_song.justly"));

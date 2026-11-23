@@ -1,6 +1,6 @@
 #include "song/Song.hpp"
 
-#include "rows/Chord.hpp"
+#include "rows/TimelineRow.hpp"
 
 Song::Song() : starting_key(midi_number_to_frequency(DEFAULT_STARTING_MIDI)) {}
 
@@ -19,30 +19,31 @@ auto initialize_playstate(const Song& song, const double current_time)
           .current_tempo = song.starting_tempo};
 }
 
-auto get_play_state_before_chord(const Song& song, const int chord_number)
+auto get_play_state_before_row(const Song& song, const int row_number)
     -> PlayState {
   auto play_state = initialize_playstate(song);
-  walk_chords(play_state, song.chords, 0, chord_number,
-              [](int /*chord_number*/, const Chord& /*chord*/) -> void {});
+  walk_timeline(play_state, song.timeline, 0, row_number,
+                [](int /*row_number*/, const TimelineRow& /*row*/) -> void {});
   return play_state;
 }
 
-auto get_play_state_at_chord(const Song& song, const int chord_number)
+auto get_play_state_at_row(const Song& song, const int row_number)
     -> PlayState {
-  auto play_state = get_play_state_before_chord(song, chord_number);
-  modulate(play_state, song.chords.at(chord_number));
+  auto play_state = get_play_state_before_row(song, row_number);
+  modulate(play_state, song.timeline.at(row_number));
   return play_state;
 }
 
-auto get_chord_start_times(const Song& song) -> QList<double> {
-  QList<double> chord_start_times;
+auto get_row_start_times(const Song& song) -> QList<double> {
+  QList<double> row_start_times;
   auto play_state = initialize_playstate(song);
-  walk_chords(play_state, song.chords, 0, static_cast<int>(song.chords.size()),
-              [&chord_start_times, &play_state](
-                  int /*chord_number*/, const Chord& /*chord*/) -> void {
-                chord_start_times.push_back(play_state.current_time);
-              });
-  return chord_start_times;
+  walk_timeline(play_state, song.timeline, 0,
+                static_cast<int>(song.timeline.size()),
+                [&row_start_times, &play_state](
+                    int /*row_number*/, const TimelineRow& /*row*/) -> void {
+                  row_start_times.push_back(play_state.current_time);
+                });
+  return row_start_times;
 }
 
 auto get_note_name(const int closest_midi) -> QString {
@@ -56,9 +57,10 @@ auto get_note_name(const int closest_midi) -> QString {
   return degrees_to_name[degree] + QString::number(octave);
 }
 
-auto get_pitched_status(const double frequency, const PlayState& play_state,
-                        const double velocity, const double beats_double)
-    -> QString {
+namespace {
+
+// e.g. "261.626 Hz ≈ C4 + 5 cents"
+auto get_frequency_description(const double frequency) -> QString {
   static const auto CENTS_PER_HALFSTEP = 100;
   const auto midi_float = frequency_to_midi_number(frequency);
   const auto closest_midi = to_int(midi_float);
@@ -66,24 +68,34 @@ auto get_pitched_status(const double frequency, const PlayState& play_state,
 
   const auto frequency_string = QString::number(frequency);
   const auto note_name = get_note_name(closest_midi);
-  const auto velocity_string = QString::number(to_int(velocity));
-  const auto tempo_string = QString::number(to_int(play_state.current_tempo));
-  const auto start_string = QString::number(to_int(play_state.current_time));
-  const auto duration_string = QString::number(to_int(
-      get_duration_in_milliseconds(play_state.current_tempo, beats_double)));
   if (cents == 0) {
-    return Song::tr(
-               "%1 Hz ≈ %2; Velocity %3; %4 bpm; Start at %5 ms; "
-               "Duration %6 ms")
-        .arg(frequency_string, note_name, velocity_string, tempo_string,
-             start_string, duration_string);
+    return Song::tr("%1 Hz ≈ %2").arg(frequency_string, note_name);
   }
-  return (cents > 0 ? Song::tr("%1 Hz ≈ %2 + %3 cents; Velocity %4; %5 "
-                               "bpm; Start at %6 ms; Duration %7 ms")
-                    : Song::tr("%1 Hz ≈ %2 − %3 cents; Velocity %4; %5 "
-                               "bpm; Start at %6 ms; Duration %7 ms"))
-      .arg(frequency_string, note_name, QString::number(abs(cents)),
-           velocity_string, tempo_string, start_string, duration_string);
+  return (cents > 0 ? Song::tr("%1 Hz ≈ %2 + %3 cents")
+                    : Song::tr("%1 Hz ≈ %2 − %3 cents"))
+      .arg(frequency_string, note_name, QString::number(abs(cents)));
+}
+
+}  // namespace
+
+auto get_pitched_status(const double frequency, const PlayState& play_state,
+                        const double velocity, const double beats_double)
+    -> QString {
+  return Song::tr("%1; Velocity %2; %3 bpm; Start at %4 ms; Duration %5 ms")
+      .arg(get_frequency_description(frequency))
+      .arg(to_int(velocity))
+      .arg(to_int(play_state.current_tempo))
+      .arg(to_int(play_state.current_time))
+      .arg(to_int(get_duration_in_milliseconds(play_state.current_tempo,
+                                               beats_double)));
+}
+
+auto get_modulation_status(const PlayState& play_state) -> QString {
+  return Song::tr("Key %1; Velocity %2; %3 bpm; Start at %4 ms")
+      .arg(get_frequency_description(play_state.current_key))
+      .arg(to_int(play_state.current_velocity))
+      .arg(to_int(play_state.current_tempo))
+      .arg(to_int(play_state.current_time));
 }
 
 auto get_unpitched_status(const PlayState& play_state, const double velocity,

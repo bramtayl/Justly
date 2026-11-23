@@ -20,7 +20,7 @@ struct NotesModel : public UndoRowsModel<SubNote> {
                                 const SubNote& sub_note) const
       -> QString override {
     const auto& song = this->song;
-    auto play_state = get_play_state_at_chord(song, this->parent_chord_number);
+    auto play_state = get_play_state_at_row(song, this->parent_chord_number);
     const auto velocity =
         get_note_velocity(song, sub_note, play_state.current_velocity);
     const auto beats_double = rational_to_double(sub_note.beats);

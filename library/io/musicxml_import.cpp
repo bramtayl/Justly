@@ -64,10 +64,18 @@ auto get_max_duration(const QList<ParsedNote>& notes) -> int {
       ->duration;
 }
 
+// e.g. "m. 12"
+auto get_measure_words(const QString& measure_number) -> QString {
+  return ImportedScore::tr("m. %1").arg(measure_number);
+}
+
+// pitched notes' words are their measure and spelled pitch, e.g.
+// "m. 12: C4+", and unpitched notes' words are just their measure
 template <NoteInterface SubNote>
 auto make_notes(const QList<ParsedNote>& parse_notes,
                 const QList<MusicXMLVoice>& voices, const int key,
-                const int song_divisions) -> QList<SubNote> {
+                const int song_divisions, const QString& measure_words)
+    -> QList<SubNote> {
   QList<SubNote> new_notes;
   for (const auto& parse_note : parse_notes) {
     SubNote new_note;
@@ -76,12 +84,16 @@ auto make_notes(const QList<ParsedNote>& parse_notes,
     if constexpr (SubNote::is_pitched()) {
       new_note.interval = get_interval(parse_note.midi_number - key,
                                        parse_note.septimal_quartertones);
-      new_note.words = get_note_name(parse_note.midi_number);
+      auto pitch_name = get_note_name(parse_note.midi_number);
       if (parse_note.septimal_quartertones > 0) {
-        new_note.words += "+";
+        pitch_name += "+";
       } else if (parse_note.septimal_quartertones < 0) {
-        new_note.words += "-";
+        pitch_name += "-";
       }
+      new_note.words =
+          ImportedScore::tr("%1: %2").arg(measure_words, pitch_name);
+    } else {
+      new_note.words = measure_words;
     }
     new_notes.push_back(std::move(new_note));
   }
@@ -311,16 +323,23 @@ auto import_score(QWidget& parent, const QString& filename)
             ? std::max(get_max_duration(chord.pitched_notes),
                        get_max_duration(chord.unpitched_notes))
             : next_iterator.key() - time;
+    const auto measure_words = get_measure_words(measure_number);
+    // a modulation only where the key or tempo changes
+    if (midi_key != last_midi_key || tempo != last_tempo) {
+      Modulation modulation;
+      modulation.interval = get_interval(midi_key - last_midi_key);
+      modulation.tempo_ratio = Rational(tempo, last_tempo);
+      modulation.words = measure_words;
+      score.timeline.push_back({.content = std::move(modulation)});
+    }
     Chord new_chord;
     new_chord.beats = Rational(time_delta, quarter_divisions);
-    new_chord.interval = get_interval(midi_key - last_midi_key);
-    new_chord.tempo_ratio = Rational(tempo, last_tempo);
-    new_chord.words = measure_number;
-    new_chord.pitched_notes = make_notes<PitchedNote>(
-        chord.pitched_notes, score.voices.pitched, midi_key, quarter_divisions);
+    new_chord.pitched_notes =
+        make_notes<PitchedNote>(chord.pitched_notes, score.voices.pitched,
+                                midi_key, quarter_divisions, measure_words);
     new_chord.unpitched_notes =
         make_notes<UnpitchedNote>(chord.unpitched_notes, score.voices.unpitched,
-                                  midi_key, quarter_divisions);
+                                  midi_key, quarter_divisions, measure_words);
     // tempos and intervals will already fit by the checks above
     if (!rational_fits(new_chord.beats) ||
         !notes_fit(new_chord.pitched_notes) ||
@@ -332,7 +351,7 @@ auto import_score(QWidget& parent, const QString& filename)
               .arg(measure_number));
       return std::nullopt;
     }
-    score.chords.push_back(std::move(new_chord));
+    score.timeline.push_back({.content = std::move(new_chord)});
     last_midi_key = midi_key;
     last_tempo = tempo;
   }

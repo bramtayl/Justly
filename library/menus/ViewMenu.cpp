@@ -4,7 +4,7 @@
 
 ViewMenu::ViewMenu()
     : QMenu(ViewMenu::tr("&View")),
-      back_to_chords_action(ViewMenu::tr("&Back to chords")),
+      back_to_timeline_action(ViewMenu::tr("&Back to timeline")),
       edit_pitched_voices_action(ViewMenu::tr("&Pitched voices")),
       edit_unpitched_voices_action(ViewMenu::tr("&Unpitched voices")),
       previous_chord_action(ViewMenu::tr("&Previous chord")),
@@ -12,7 +12,7 @@ ViewMenu::ViewMenu()
       show_piano_roll_action(ViewMenu::tr("&Piano roll")),
       zoom_in_action(ViewMenu::tr("Zoom &in")),
       zoom_out_action(ViewMenu::tr("Zoom &out")) {
-  add_menu_action(*this, back_to_chords_action, QKeySequence::Back, false);
+  add_menu_action(*this, back_to_timeline_action, QKeySequence::Back, false);
   add_menu_action(*this, edit_pitched_voices_action);
   add_menu_action(*this, edit_unpitched_voices_action);
 

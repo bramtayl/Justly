@@ -63,7 +63,7 @@ struct RowsModel : public RowsModelBase {
   [[nodiscard]] auto flags(const QModelIndex& index) const
       -> Qt::ItemFlags override {
     const auto uneditable = Qt::ItemIsEnabled | Qt::ItemIsSelectable;
-    return column_is_editable<SubRow>(index.column())
+    return cell_is_editable(get_rows().at(index.row()), index.column())
                ? (uneditable | Qt::ItemIsEditable)
                : uneditable;
   }
@@ -92,6 +92,12 @@ struct RowsModel : public RowsModelBase {
 
   [[nodiscard]] virtual auto make_empty_row() const -> SubRow {
     return SubRow();
+  }
+
+  // the row deleting row's cells copies from
+  [[nodiscard]] virtual auto make_empty_row_like(const SubRow& /*row*/) const
+      -> SubRow {
+    return make_empty_row();
   }
 
   [[nodiscard]] virtual auto check_cell(const int /*column_number*/,

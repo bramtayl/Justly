@@ -6,15 +6,27 @@
 
 #include "actions/SetCells.hpp"
 #include "cell_editors/IntervalEditor.hpp"
-#include "column_numbers/ChordColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
-#include "widgets/TableWithHeading.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 
 namespace {
 
-// multiplies the interval column of each selected row by interval, or returns
-// nullptr (after warning) if any result would be out of range
+[[nodiscard]] auto get_interval_pointer(PitchedNote& pitched_note)
+    -> Interval* {
+  return &pitched_note.interval;
+}
+
+[[nodiscard]] auto get_interval_pointer(TimelineRow& row) -> Interval* {
+  auto* const modulation_pointer = get_modulation_pointer(row);
+  return modulation_pointer == nullptr ? nullptr
+                                       : &modulation_pointer->interval;
+}
+
+// multiplies the interval column of each selected row that has one by
+// interval, or returns nullptr (after warning) if any result would be out of
+// range
 template <RowInterface SubRow>
 [[nodiscard]] auto make_update_interval_command(
     QWidget& parent_widget, RowsModel<SubRow>& rows_model,
@@ -25,11 +37,16 @@ template <RowInterface SubRow>
   auto new_rows =
       copy_items(rows_model.get_rows(), first_row_number, number_of_rows);
   for (auto& row : new_rows) {
-    const auto new_interval = row.interval * interval;
+    auto* const interval_pointer = get_interval_pointer(row);
+    // chords have no interval
+    if (interval_pointer == nullptr) {
+      continue;
+    }
+    const auto new_interval = *interval_pointer * interval;
     if (!check_interval(parent_widget, new_interval)) {
       return nullptr;
     }
-    row.interval = new_interval;
+    *interval_pointer = new_interval;
   }
   return new SetCells(  // NOLINT(cppcoreguidelines-owning-memory)
       rows_model, first_row_number, number_of_rows, interval_column,
@@ -43,11 +60,12 @@ void update_interval(QUndoStack& undo_stack, SwitchTable& switch_table,
   const auto& range = get_selected_range(switch_table);
 
   switch (switch_table.delegate.current_row_type) {
-    case RowType::chord_type:
-      maybe_push(undo_stack,
-                 make_update_interval_command(
-                     switch_table, switch_table.chords_model, range,
-                     static_cast<int>(ChordColumn::interval_column), interval));
+    case RowType::timeline_type:
+      maybe_push(
+          undo_stack,
+          make_update_interval_command(
+              switch_table, switch_table.timeline_model, range,
+              static_cast<int>(TimelineColumn::interval_column), interval));
       return;
     case RowType::pitched_note_type:
       maybe_push(

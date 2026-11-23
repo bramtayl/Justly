@@ -27,14 +27,14 @@ static const auto NOTE_EVENT_NUMBER_KEY = 0;
 static const auto TICK_LENGTH_PIXELS = 5.0;
 static const auto TICK_TO_TEXT_GAP_PIXELS = 4.0;
 
-// the start of the first chord, and the latest end of any of their notes,
-// for [first_chord_number, first_chord_number + number_of_chords)
-[[nodiscard]] auto get_chords_time_bounds(const Song& song,
-                                          int first_chord_number,
-                                          int number_of_chords)
+// the start of the first row, and the latest end of any of their notes,
+// for timeline rows [first_row_number, first_row_number + number_of_rows)
+[[nodiscard]] auto get_timeline_time_bounds(const Song& song,
+                                            int first_row_number,
+                                            int number_of_rows)
     -> std::pair<double, double>;
 
-// get_chords_time_bounds for a chord selection, or, for a note selection,
+// get_timeline_time_bounds for a chord selection, or, for a note selection,
 // the start of its chord and the latest end of the selected notes; voice
 // selections have no timeline position, so callers must rule them out
 [[nodiscard]] auto get_selection_time_bounds(const Song& song,
@@ -67,7 +67,7 @@ struct NotesScene : public SceneWithView {
 
   QList<NoteEvent> note_events;
   QList<QGraphicsRectItem*> note_bars;
-  QList<double> chord_start_times;
+  QList<double> row_start_times;
 
   // true while the piano roll itself selects switch table rows (on
   // click/drag/playback) -- that selection re-enters this scene

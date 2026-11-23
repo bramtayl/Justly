@@ -2,7 +2,7 @@
 
 #include <QtCore/QList>
 
-#include "rows/Chord.hpp"
+#include "rows/TimelineRow.hpp"
 #include "song/Song.hpp"
 
 // one note as it plays, e.g. to draw in the piano roll, or to check before
@@ -49,11 +49,11 @@ void append_note_events(QList<NoteEvent>& events, const Song& song,
   }
 }
 
-// appends an event for every note of chords [first_chord_number,
-// end_chord_number), stepping play_state through them
-void append_chord_events(QList<NoteEvent>& events, const Song& song,
-                         PlayState& play_state, int first_chord_number,
-                         int end_chord_number);
+// appends an event for every note of timeline rows [first_row_number,
+// end_row_number), stepping play_state through them
+void append_timeline_events(QList<NoteEvent>& events, const Song& song,
+                            PlayState& play_state, int first_row_number,
+                            int end_row_number);
 
 // every note in the song, from the start
 [[nodiscard]] auto get_note_events(const Song& song) -> QList<NoteEvent>;

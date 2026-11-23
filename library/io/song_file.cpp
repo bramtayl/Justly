@@ -43,7 +43,7 @@ void populate_song_document(WindowBody& window_body, XMLDocument& document) {
   set_xml_double(song_node, "starting_tempo", song.starting_tempo);
   set_xml_double(song_node, "starting_velocity", song.starting_velocity);
 
-  maybe_set_xml_rows(song_node, "chords", song.chords);
+  maybe_set_xml_rows(song_node, "timeline", song.timeline);
   maybe_set_xml_rows(song_node, "pitched_voices", song.pitched_voices);
   maybe_set_xml_rows(song_node, "unpitched_voices", song.unpitched_voices);
 }
@@ -110,7 +110,7 @@ void maybe_set_value(QDoubleSpinBox& spin_box,
   }
 }
 
-void replace_song(MainWindow& main_window, QList<Chord> chords,
+void replace_song(MainWindow& main_window, QList<TimelineRow> timeline,
                   QList<PitchedVoice> pitched_voices,
                   QList<UnpitchedVoice> unpitched_voices,
                   const std::optional<double> gain = {},
@@ -122,7 +122,7 @@ void replace_song(MainWindow& main_window, QList<Chord> chords,
   get_selection_model(switch_table).clear();
   switch_table.pitched_notes_model.set_rows_pointer();
   switch_table.unpitched_notes_model.set_rows_pointer();
-  switch_table.chords_model.replace_all_rows(std::move(chords));
+  switch_table.timeline_model.replace_all_rows(std::move(timeline));
   switch_table.pitched_voices_model.replace_all_rows(std::move(pitched_voices));
   switch_table.unpitched_voices_model.replace_all_rows(
       std::move(unpitched_voices));
@@ -135,9 +135,9 @@ void replace_song(MainWindow& main_window, QList<Chord> chords,
 
   clear_and_clean(window_body.undo_stack);
   remove_recovery_file();
-  // go back to chords view if not already
-  replace_table(main_window.song_menu_bar, window_body, RowType::chord_type, -1,
-                main_window.piano_roll_widget);
+  // go back to timeline view if not already
+  replace_table(main_window.song_menu_bar, window_body, RowType::timeline_type,
+                -1, main_window.piano_roll_widget);
   rebuild_piano_roll_scene(main_window.piano_roll_widget);
 }
 
@@ -207,7 +207,7 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
 
   auto& song_node = get_root(document);
 
-  QList<Chord> new_chords;
+  QList<TimelineRow> new_timeline;
   QList<PitchedVoice> new_pitched_voices;
   QList<UnpitchedVoice> new_unpitched_voices;
   std::optional<double> gain;
@@ -224,8 +224,8 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
       starting_velocity = xml_to_double(field_node);
     } else if (name == "starting_tempo") {
       starting_tempo = xml_to_double(field_node);
-    } else if (name == "chords") {
-      xml_to_rows(new_chords, field_node);
+    } else if (name == "timeline") {
+      xml_to_rows(new_timeline, field_node);
     } else if (name == "pitched_voices") {
       xml_to_rows(new_pitched_voices, field_node);
     } else if (name == "unpitched_voices") {
@@ -237,9 +237,14 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
       check_duplicate_or_empty_voice_names(window_body, new_pitched_voices) &&
       check_duplicate_or_empty_voice_names(window_body, new_unpitched_voices);
   if (names_and_voices_ok) {
-    for (auto chord_number = 0; chord_number < new_chords.size();
+    for (auto chord_number = 0; chord_number < new_timeline.size();
          ++chord_number) {
-      const auto& chord = new_chords.at(chord_number);
+      const auto* const chord_pointer =
+          get_chord_pointer(new_timeline.at(chord_number));
+      if (chord_pointer == nullptr) {
+        continue;
+      }
+      const auto& chord = *chord_pointer;
       if (!check_note_voices(window_body, chord.pitched_notes,
                              new_pitched_voices, chord_number) ||
           !check_note_voices(window_body, chord.unpitched_notes,
@@ -257,7 +262,7 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
   // before replace_song, which updates the save action
   window_body.current_file = filename;
 
-  replace_song(main_window, std::move(new_chords),
+  replace_song(main_window, std::move(new_timeline),
                std::move(new_pitched_voices), std::move(new_unpitched_voices),
                gain, starting_key, starting_velocity, starting_tempo);
   return true;
@@ -384,10 +389,10 @@ auto import_musicxml(MainWindow& main_window, const QString& filename) -> bool {
   }
   auto& score = maybe_score.value();
 
-  replace_song(main_window, std::move(score.chords),
+  replace_song(main_window, std::move(score.timeline),
                make_imported_voices<PitchedVoice>(score.voices.pitched),
-               make_imported_voices<UnpitchedVoice>(score.voices.unpitched),
-               {}, midi_number_to_frequency(score.starting_midi_key), {},
+               make_imported_voices<UnpitchedVoice>(score.voices.unpitched), {},
+               midi_number_to_frequency(score.starting_midi_key), {},
                score.starting_tempo);
   return true;
 }

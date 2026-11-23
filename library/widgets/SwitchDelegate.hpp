@@ -8,7 +8,7 @@ struct Song;
 
 struct SwitchDelegate : public QStyledItemDelegate {
   Song& song;
-  RowType current_row_type = RowType::chord_type;
+  RowType current_row_type = RowType::timeline_type;
 
   explicit SwitchDelegate(Song& song_input, QWidget* parent)
       : QStyledItemDelegate(parent), song(song_input) {}

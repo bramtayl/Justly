@@ -13,7 +13,7 @@ concept RowInterface =
       { SubRow::get_number_of_columns() } -> std::same_as<int>;
       { SubRow::get_column_name(column_number) } -> std::same_as<const char*>;
       { SubRow::get_clipboard_schema() } -> std::same_as<const char*>;
-      { SubRow::get_xml_field_name() } -> std::same_as<const char*>;
+      { const_row.get_xml_field_name() } -> std::same_as<const char*>;
       { SubRow::get_cells_name() } -> std::same_as<const char*>;
     };
 
@@ -30,6 +30,18 @@ template <RowInterface SubRow>
     return SubRow::is_column_editable(column_number);
   } else {
     return true;
+  }
+}
+
+// column_is_editable, unless the row has its own is_cell_editable, e.g. a
+// timeline row, which only edits the columns its kind uses
+template <RowInterface SubRow>
+[[nodiscard]] auto cell_is_editable(const SubRow& row, const int column_number)
+    -> bool {
+  if constexpr (requires { row.is_cell_editable(column_number); }) {
+    return row.is_cell_editable(column_number);
+  } else {
+    return column_is_editable<SubRow>(column_number);
   }
 }
 
@@ -54,7 +66,7 @@ void rows_to_xml(xmlNode& rows_node, const QList<SubRow>& rows,
                  const int left_column = 0,
                  const int right_column = SubRow::get_number_of_columns() - 1) {
   for (const auto& row : rows) {
-    auto& row_node = get_new_child(rows_node, SubRow::get_xml_field_name());
+    auto& row_node = get_new_child(rows_node, row.get_xml_field_name());
     for (auto column_number = left_column; column_number <= right_column;
          column_number++) {
       row.column_to_xml(row_node, column_number);

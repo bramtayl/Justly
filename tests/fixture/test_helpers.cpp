@@ -1,8 +1,16 @@
 #include "test_helpers.hpp"
 
-#include "column_numbers/ChordColumn.hpp"
+#include <QtCore/QTemporaryFile>
+#include <QtGui/QUndoStack>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QFileDialog>
+#include <QtWidgets/QLineEdit>
+#include <QtWidgets/QPushButton>
+#include <memory>
+
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "column_numbers/UnpitchedNoteColumn.hpp"
 #include "column_numbers/UnpitchedVoiceColumn.hpp"
 #include "io/XMLChildren.hpp"
@@ -12,14 +20,6 @@
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
-#include <QtCore/QTemporaryFile>
-#include <QtWidgets/QApplication>
-#include <QtWidgets/QFileDialog>
-#include <QtWidgets/QLineEdit>
-#include <QtWidgets/QPushButton>
-#include <QtGui/QUndoStack>
-
-#include <memory>
 
 auto get_model(QAbstractItemView& table) -> QAbstractItemModel& {
   return get_reference(table.model());
@@ -41,18 +41,17 @@ void switch_to(MainWindow& main_window, const RowType row_type,
   // not auto& to avoid unused include warning
   SwitchTable& switch_table = main_window.window_body.table_with_heading.switch_table;
   switch (row_type) {
-    case RowType::chord_type:
+    case RowType::timeline_type:
       QVERIFY(chord_number == -1);
       break;
     case RowType::pitched_note_type:
-      double_click_cell(
-          switch_table, chord_number,
-          static_cast<int>(ChordColumn::pitched_notes_column));
+      double_click_cell(switch_table, chord_number,
+                        static_cast<int>(TimelineColumn::pitched_notes_column));
       break;
     case RowType::unpitched_note_type:
       double_click_cell(
           switch_table, chord_number,
-          static_cast<int>(ChordColumn::unpitched_notes_column));
+          static_cast<int>(TimelineColumn::unpitched_notes_column));
       break;
     case RowType::pitched_voice_type:
       QVERIFY(chord_number == -1);
@@ -66,10 +65,10 @@ void switch_to(MainWindow& main_window, const RowType row_type,
   }
 }
 
-void maybe_switch_back_to_chords(MainWindow& main_window,
-                                        const RowType row_type) {
-  if (row_type != RowType::chord_type) {
-    main_window.song_menu_bar.view_menu.back_to_chords_action.trigger();
+void maybe_switch_back_to_timeline(MainWindow& main_window,
+                                   const RowType row_type) {
+  if (row_type != RowType::timeline_type) {
+    main_window.song_menu_bar.view_menu.back_to_timeline_action.trigger();
   }
 }
 
@@ -164,7 +163,7 @@ auto make_voice_song_document(
   }
 
   if (!chord_voice_numbers.isEmpty()) {
-    auto& chords_node = get_new_child(song_node, "chords");
+    auto& chords_node = get_new_child(song_node, "timeline");
     for (const auto& [pitched_numbers, unpitched_numbers] :
          chord_voice_numbers) {
       auto& chord_node = get_new_child(chords_node, "chord");
@@ -187,7 +186,7 @@ auto get_first_row(const XMLDocument& document,
 
 // the first chord's first pitched note, for tests that add fields to it
 auto get_first_pitched_note(const XMLDocument& document) -> xmlNode& {
-  auto& chord_node = get_first_row(document, "chords", "chord");
+  auto& chord_node = get_first_row(document, "timeline", "chord");
   return get_xml_child(get_xml_child(chord_node, "pitched_notes"),
                        "pitched_note");
 }
@@ -342,9 +341,9 @@ void add_table_columns() {
 void add_tables() {
   add_table_columns();
 
-  QTest::newRow("chord") << RowType::chord_type << -1;
-  QTest::newRow("pitched note") << RowType::pitched_note_type << 1;
-  QTest::newRow("unpitched note") << RowType::unpitched_note_type << 1;
+  QTest::newRow("timeline") << RowType::timeline_type << -1;
+  QTest::newRow("pitched note") << RowType::pitched_note_type << 3;
+  QTest::newRow("unpitched note") << RowType::unpitched_note_type << 3;
   QTest::newRow("pitched voice") << RowType::pitched_voice_type << -1;
   QTest::newRow("unpitched voice") << RowType::unpitched_voice_type << -1;
 }
@@ -355,55 +354,54 @@ void add_cells() {
   QTest::addColumn<int>("column_number");
 
   QTest::newRow("chord pitched notes")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::pitched_notes_column);
+      << RowType::timeline_type << -1 << 3
+      << static_cast<int>(TimelineColumn::pitched_notes_column);
   QTest::newRow("chord unpitched notes")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::unpitched_notes_column);
+      << RowType::timeline_type << -1 << 3
+      << static_cast<int>(TimelineColumn::unpitched_notes_column);
   QTest::newRow("chord interval")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::interval_column);
+      << RowType::timeline_type << -1 << 2
+      << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("chord beats")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::beats_column);
+      << RowType::timeline_type << -1 << 3
+      << static_cast<int>(TimelineColumn::beats_column);
   QTest::newRow("chord velocity ratio")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::velocity_ratio_column);
+      << RowType::timeline_type << -1 << 2
+      << static_cast<int>(TimelineColumn::velocity_ratio_column);
   QTest::newRow("chord tempo ratio")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::tempo_ratio_column);
+      << RowType::timeline_type << -1 << 2
+      << static_cast<int>(TimelineColumn::tempo_ratio_column);
   QTest::newRow("chord words")
-      << RowType::chord_type << -1 << 1
-      << static_cast<int>(ChordColumn::words_column);
+      << RowType::timeline_type << -1 << 2
+      << static_cast<int>(TimelineColumn::words_column);
   QTest::newRow("pitched note voice")
-      << RowType::pitched_note_type << 1 << 1
+      << RowType::pitched_note_type << 3 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("pitched note interval")
-      << RowType::pitched_note_type << 1 << 1
+      << RowType::pitched_note_type << 3 << 1
       << static_cast<int>(PitchedNoteColumn::interval_column);
   QTest::newRow("pitched note beats")
-      << RowType::pitched_note_type << 1 << 1
+      << RowType::pitched_note_type << 3 << 1
       << static_cast<int>(PitchedNoteColumn::beats_column);
   QTest::newRow("pitched note velocity ratio")
-      << RowType::pitched_note_type << 1 << 1
-      << static_cast<int>(
-             PitchedNoteColumn::velocity_ratio_column);
+      << RowType::pitched_note_type << 3 << 1
+      << static_cast<int>(PitchedNoteColumn::velocity_ratio_column);
   QTest::newRow("pitched note words")
-      << RowType::pitched_note_type << 1 << 1
+      << RowType::pitched_note_type << 3 << 1
       << static_cast<int>(PitchedNoteColumn::words_column);
   QTest::newRow("unpitched note voice")
-      << RowType::unpitched_note_type << 1 << 1
+      << RowType::unpitched_note_type << 3 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
   QTest::newRow("unpitched note beats")
-      << RowType::unpitched_note_type << 1 << 1
+      << RowType::unpitched_note_type << 3 << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_beats_column);
   QTest::newRow("unpitched note velocity ratio")
-      << RowType::unpitched_note_type << 1 << 1
+      << RowType::unpitched_note_type << 3 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_velocity_ratio_column);
   QTest::newRow("unpitched note words")
-      << RowType::unpitched_note_type << 1 << 1
+      << RowType::unpitched_note_type << 3 << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_words_column);
   // note: pitched/unpitched voice columns are deliberately not covered here.
   // paste_after/paste_into insert a brand new row built only from the
@@ -419,49 +417,48 @@ void add_editable_cell_pairs() {
   QTest::addColumn<int>("column_number");
 
   QTest::newRow("chord interval")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::interval_column);
+      << RowType::timeline_type << -1 << 1 << 2
+      << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("chord beats")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::beats_column);
+      << RowType::timeline_type << -1 << 0 << 3
+      << static_cast<int>(TimelineColumn::beats_column);
   QTest::newRow("chord velocity ratio")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::velocity_ratio_column);
+      << RowType::timeline_type << -1 << 1 << 2
+      << static_cast<int>(TimelineColumn::velocity_ratio_column);
   QTest::newRow("chord tempo ratio")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::tempo_ratio_column);
+      << RowType::timeline_type << -1 << 1 << 2
+      << static_cast<int>(TimelineColumn::tempo_ratio_column);
   QTest::newRow("chord words")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::words_column);
+      << RowType::timeline_type << -1 << 1 << 2
+      << static_cast<int>(TimelineColumn::words_column);
   QTest::newRow("pitched note voice")
-      << RowType::pitched_note_type << 1 << 0 << 1
+      << RowType::pitched_note_type << 3 << 0 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("pitched note interval")
-      << RowType::pitched_note_type << 1 << 0 << 1
+      << RowType::pitched_note_type << 3 << 0 << 1
       << static_cast<int>(PitchedNoteColumn::interval_column);
   QTest::newRow("pitched note beats")
-      << RowType::pitched_note_type << 1 << 0 << 1
+      << RowType::pitched_note_type << 3 << 0 << 1
       << static_cast<int>(PitchedNoteColumn::beats_column);
   QTest::newRow("pitched note velocity ratio")
-      << RowType::pitched_note_type << 1 << 0 << 1
-      << static_cast<int>(
-             PitchedNoteColumn::velocity_ratio_column);
+      << RowType::pitched_note_type << 3 << 0 << 1
+      << static_cast<int>(PitchedNoteColumn::velocity_ratio_column);
   QTest::newRow("pitched note words")
-      << RowType::pitched_note_type << 1 << 0 << 1
+      << RowType::pitched_note_type << 3 << 0 << 1
       << static_cast<int>(PitchedNoteColumn::words_column);
   QTest::newRow("unpitched note voice")
-      << RowType::unpitched_note_type << 1 << 0 << 1
+      << RowType::unpitched_note_type << 3 << 0 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
   QTest::newRow("unpitched note beats")
-      << RowType::unpitched_note_type << 1 << 0 << 1
+      << RowType::unpitched_note_type << 3 << 0 << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_beats_column);
   QTest::newRow("unpitched note velocity ratio")
-      << RowType::unpitched_note_type << 1 << 0 << 1
+      << RowType::unpitched_note_type << 3 << 0 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_velocity_ratio_column);
   QTest::newRow("unpitched note words")
-      << RowType::unpitched_note_type << 1 << 0 << 1
+      << RowType::unpitched_note_type << 3 << 0 << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_words_column);
   // note: voice name columns are excluded here, since copy/cut/paste of
   // voice names is disabled (a voice's name must be typed, not copied, so
@@ -490,11 +487,11 @@ void add_voice_column_pairs() {
 void add_cell_pairs() {
   add_editable_cell_pairs();
   QTest::newRow("chord pitched notes")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::pitched_notes_column);
+      << RowType::timeline_type << -1 << 0 << 3
+      << static_cast<int>(TimelineColumn::pitched_notes_column);
   QTest::newRow("chord unpitched notes")
-      << RowType::chord_type << -1 << 0 << 1
-      << static_cast<int>(ChordColumn::unpitched_notes_column);
+      << RowType::timeline_type << -1 << 0 << 3
+      << static_cast<int>(TimelineColumn::unpitched_notes_column);
 }
 
 auto get_file_text(const QString& filename) -> QString {

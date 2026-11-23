@@ -4,7 +4,7 @@
 #include <QtWidgets/QMenu>
 
 struct ViewMenu : public QMenu {
-  QAction back_to_chords_action;
+  QAction back_to_timeline_action;
   QAction edit_pitched_voices_action;
   QAction edit_unpitched_voices_action;
   QAction previous_chord_action;

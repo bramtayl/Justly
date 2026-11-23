@@ -20,7 +20,7 @@ class QUndoStack;
 static const auto BIG_VELOCITY = 126;
 static const auto PERCUSSION_ROWS = 16;
 static const auto SALTARELLO_ROWS = 184;
-static const auto MUSIC_XML_ROWS = 545;
+static const auto MUSIC_XML_ROWS = 576;
 static const auto NEW_GAIN_1 = 2;
 static const auto NEW_GAIN_2 = 3;
 static const auto RATIO_SHIFT_TIMES = 6;
@@ -69,7 +69,7 @@ void select_cell(QAbstractItemView& table, int row, int column);
 
 void switch_to(MainWindow& main_window, RowType row_type, int chord_number);
 
-void maybe_switch_back_to_chords(MainWindow& main_window, RowType row_type);
+void maybe_switch_back_to_timeline(MainWindow& main_window, RowType row_type);
 
 void open_text(MainWindow& main_window, const QString& song_text);
 

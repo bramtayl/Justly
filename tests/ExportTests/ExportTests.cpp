@@ -88,7 +88,7 @@ void ExportTests::test_export_via_dialog() {
   // the whole song plus the padding on each end
   const auto& song = window_body.song;
   const auto song_milliseconds =
-      get_play_state_before_chord(song, static_cast<int>(song.chords.size()))
+      get_play_state_before_row(song, static_cast<int>(song.timeline.size()))
           .current_time;
   const auto file_milliseconds = static_cast<double>(info.frames) *
                                  MILLISECONDS_PER_SECOND / info.samplerate;

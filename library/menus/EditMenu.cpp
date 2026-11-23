@@ -65,12 +65,20 @@ void add_delete_cells(WindowBody& window_body) {
 
   undo_stack.push(apply_to_current_model(
       switch_table, [&range](auto& rows_model) -> QUndoCommand* {
+        const auto first_row_number = range.top();
         const auto number_of_rows = get_number_of_rows(range);
-        auto empty_row = rows_model.make_empty_row();
+        // each row is emptied into a row of its own kind, so deleting a
+        // modulation's cells doesn't turn it into a chord
+        const auto& rows = rows_model.get_rows();
+        QList<std::remove_cvref_t<decltype(rows.at(0))>> empty_rows;
+        for (auto row_number = first_row_number;
+             row_number < first_row_number + number_of_rows; ++row_number) {
+          empty_rows.push_back(
+              rows_model.make_empty_row_like(rows.at(row_number)));
+        }
         return new SetCells(  // NOLINT(cppcoreguidelines-owning-memory)
-            rows_model, range.top(), number_of_rows, range.left(),
-            range.right(),
-            QList<decltype(empty_row)>(number_of_rows, empty_row));
+            rows_model, first_row_number, number_of_rows, range.left(),
+            range.right(), std::move(empty_rows));
       }));
 }
 

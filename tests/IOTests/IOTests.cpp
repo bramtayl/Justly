@@ -128,7 +128,7 @@ void IOTests::test_file_dialog_reject() {
   QVERIFY(action_iterator != actions.cend());
 
   const auto old_current_file = window_body.current_file;
-  const auto old_number_of_chords = window_body.song.chords.size();
+  const auto old_number_of_chords = window_body.song.timeline.size();
 
   auto& timer =  // NOLINT(cppcoreguidelines-owning-memory)
       *(new QTimer(&main_window));
@@ -143,7 +143,7 @@ void IOTests::test_file_dialog_reject() {
   get_reference(*action_iterator).trigger();
 
   QCOMPARE(window_body.current_file, old_current_file);
-  QCOMPARE(window_body.song.chords.size(), old_number_of_chords);
+  QCOMPARE(window_body.song.timeline.size(), old_number_of_chords);
 }
 
 void IOTests::test_open_via_dialog() {
@@ -152,13 +152,13 @@ void IOTests::test_open_via_dialog() {
 
   // start from a different song, so reopening the fixture visibly replaces it
   open_text(main_window, make_voice_song_xml({"A"}, {"D"}, {{{0}, {}}}));
-  QCOMPARE(window_body.song.chords.size(), 1);
+  QCOMPARE(window_body.song.timeline.size(), 1);
 
   accept_file_dialog_later(main_window, fixture_file);
   main_window.song_menu_bar.file_menu.open_action.trigger();
 
   QCOMPARE(window_body.current_file, fixture_file);
-  QCOMPARE_NE(window_body.song.chords.size(), 1);
+  QCOMPARE_NE(window_body.song.timeline.size(), 1);
 }
 
 // text with XML special characters must be escaped on save, or reopening
@@ -179,7 +179,7 @@ void IOTests::test_save_escapes_text() {
   QVERIFY(open_file(main_window, temp_file.fileName()));
 
   QCOMPARE(song.pitched_voices.at(0).name, QString("R&B <1>"));
-  const auto& note = song.chords.at(0).pitched_notes.at(0);
+  const auto& note = get_chord(song.timeline.at(0)).pitched_notes.at(0);
   QCOMPARE(note.voice_name, QString("R&B <1>"));
   QCOMPARE(note.words, QString("a & b < c"));
 
@@ -226,7 +226,7 @@ void IOTests::test_open_asks_to_discard_changes() {
   select_cell(window_body.table_with_heading.switch_table, 0, 0);
   main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();
   QVERIFY(!undo_stack.isClean());
-  const auto number_of_chords = window_body.song.chords.size();
+  const auto number_of_chords = window_body.song.timeline.size();
 
   answer_question_later(main_window, waiting_for_message,
                         "Discard unsaved changes?",
@@ -253,7 +253,7 @@ void IOTests::test_open_asks_to_discard_changes() {
   }
 
   QCOMPARE(dialog_shown, discard);
-  QCOMPARE(window_body.song.chords.size(), number_of_chords);
+  QCOMPARE(window_body.song.timeline.size(), number_of_chords);
   undo_stack.undo();
   QVERIFY(undo_stack.isClean());
 }
@@ -266,7 +266,7 @@ void IOTests::test_open_or_import() {
   const auto song_file = test_dir.filePath("test_song.justly");
 
   QVERIFY(open_or_import(main_window, test_dir.filePath("prelude.musicxml")));
-  QCOMPARE(window_body.song.chords.size(), MUSIC_XML_ROWS);
+  QCOMPARE(window_body.song.timeline.size(), MUSIC_XML_ROWS);
 
   QVERIFY(open_or_import(main_window, song_file));
   QCOMPARE(window_body.current_file, song_file);
@@ -297,7 +297,7 @@ void IOTests::test_file_opener() {
   QVERIFY(file_opener.pending_file.has_value());
 
   file_opener.start();
-  QCOMPARE(window_body.song.chords.size(), MUSIC_XML_ROWS);
+  QCOMPARE(window_body.song.timeline.size(), MUSIC_XML_ROWS);
   QVERIFY(!file_opener.pending_file.has_value());
 
   // once started, opens right away

@@ -6,7 +6,7 @@
 #include "widgets/SwitchTable.hpp"
 
 TableWithHeading::TableWithHeading(QUndoStack& undo_stack, Song& song)
-    : heading(*(new QLabel(TableWithHeading::tr("Chords")))),
+    : heading(*(new QLabel(TableWithHeading::tr("Timeline")))),
       switch_table(*new SwitchTable(undo_stack, song)) {
   auto& column_layout =  // NOLINT(cppcoreguidelines-owning-memory)
       *(new QVBoxLayout(this));

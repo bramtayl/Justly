@@ -2,7 +2,8 @@
 
 #include <cstdint>
 
-enum class ChordColumn : std::uint8_t {
+// chords use the notes and beats columns; modulations use the rest
+enum class TimelineColumn : std::uint8_t {
   pitched_notes_column,
   unpitched_notes_column,
   interval_column,

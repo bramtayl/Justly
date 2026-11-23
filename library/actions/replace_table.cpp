@@ -93,7 +93,7 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
 
   set_interval_rows_are_enabled(
       controls_column,
-      anything_selected && (current_row_type == RowType::chord_type ||
+      anything_selected && (current_row_type == RowType::timeline_type ||
                             current_row_type == RowType::pitched_note_type));
 
   song_menu_bar.play_menu.play_action.setEnabled(anything_selected);
@@ -119,7 +119,12 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
   edit_menu.remove_rows_action.setEnabled(anything_selected &&
                                           !removing_every_voice_row);
 
-  edit_menu.insert_menu.insert_after_action.setEnabled(anything_selected);
+  auto& insert_menu = edit_menu.insert_menu;
+  insert_menu.insert_after_action.setEnabled(anything_selected);
+  const auto is_timeline = current_row_type == RowType::timeline_type;
+  insert_menu.insert_modulation_after_action.setEnabled(is_timeline &&
+                                                        anything_selected);
+  insert_menu.insert_modulation_into_start_action.setEnabled(is_timeline);
 }
 
 }  // namespace
@@ -132,17 +137,18 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
   auto& switch_table = table_with_heading.switch_table;
   auto& view_menu = song_menu_bar.view_menu;
 
-  auto& chords = window_body.song.chords;
+  auto& timeline = window_body.song.timeline;
   const auto to_notes = is_note_type(new_row_type);
 
   const auto old_row_type = switch_table.delegate.current_row_type;
   const auto row_type_changed = old_row_type != new_row_type;
 
-  view_menu.previous_chord_action.setEnabled(to_notes && new_chord_number > 0);
-  view_menu.next_chord_action.setEnabled(to_notes &&
-                                         new_chord_number < chords.size() - 1);
-  view_menu.back_to_chords_action.setEnabled(new_row_type !=
-                                             RowType::chord_type);
+  view_menu.previous_chord_action.setEnabled(
+      to_notes && find_chord_number(timeline, new_chord_number, -1) >= 0);
+  view_menu.next_chord_action.setEnabled(
+      to_notes && find_chord_number(timeline, new_chord_number, 1) >= 0);
+  view_menu.back_to_timeline_action.setEnabled(new_row_type !=
+                                               RowType::timeline_type);
   view_menu.edit_pitched_voices_action.setEnabled(new_row_type !=
                                                   RowType::pitched_voice_type);
   view_menu.edit_unpitched_voices_action.setEnabled(
@@ -150,20 +156,20 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
 
   QString label_text;
 
-  if (new_row_type == RowType::chord_type) {
-    label_text = SongMenuBar::tr("Chords");
+  if (new_row_type == RowType::timeline_type) {
+    label_text = SongMenuBar::tr("Timeline");
 
     const auto old_parent_chord_number = get_parent_chord_number(switch_table);
 
-    show_model(switch_table, switch_table.chords_model, new_row_type);
+    show_model(switch_table, switch_table.timeline_model, new_row_type);
 
     if (old_parent_chord_number >= 0) {
-      select_row_and_scroll_to(switch_table, switch_table.chords_model.index(
-                                              old_parent_chord_number, 0));
+      select_row_and_scroll_to(switch_table, switch_table.timeline_model.index(
+                                                 old_parent_chord_number, 0));
     }
 
     switch (old_row_type) {
-      case RowType::chord_type:
+      case RowType::timeline_type:
       case RowType::pitched_voice_type:
       case RowType::unpitched_voice_type:
         break;
@@ -181,7 +187,7 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
     label_text = SongMenuBar::tr("Unpitched voices");
     show_model(switch_table, switch_table.unpitched_voices_model, new_row_type);
   } else {
-    auto& chord = chords[new_chord_number];
+    auto& chord = get_chord(timeline[new_chord_number]);
     if (new_row_type == RowType::pitched_note_type) {
       label_text = SongMenuBar::tr("Pitched notes for chord %1")
                        .arg(new_chord_number + 1);

@@ -37,15 +37,15 @@ template <NoteInterface SubNote>
   return end_milliseconds;
 }
 
-auto get_chord_number_at_time(const QList<double>& chord_start_times,
+auto get_chord_number_at_time(const QList<double>& row_start_times,
                               const double time_milliseconds) -> int {
   // callers skip songs with no chords, and the first chord starts at 0
-  Q_ASSERT(!chord_start_times.empty());
-  Q_ASSERT(time_milliseconds >= chord_start_times.front());
+  Q_ASSERT(!row_start_times.empty());
+  Q_ASSERT(time_milliseconds >= row_start_times.front());
   // upper_bound returns end() (size) for times past the last chord
   return static_cast<int>(std::ranges::distance(
-             chord_start_times.begin(),
-             std::ranges::upper_bound(chord_start_times, time_milliseconds))) -
+             row_start_times.begin(),
+             std::ranges::upper_bound(row_start_times, time_milliseconds))) -
          1;
 }
 
@@ -79,13 +79,13 @@ auto get_chord_number_at_position(const NotesScene& notes_scene,
   const auto scene_position = notes_scene.view.mapToScene(viewport_position);
   // if position is to the left of the origin, the chord containing the origin
   return get_chord_number_at_time(
-      notes_scene.chord_start_times,
+      notes_scene.row_start_times,
       std::max(notes_scene.milliseconds_at_origin, scene_position.x()));
 }
 
 auto is_showing_chords(const NotesScene& notes_scene) -> bool {
   return notes_scene.window_body.table_with_heading.switch_table.delegate
-             .current_row_type == RowType::chord_type;
+             .current_row_type == RowType::timeline_type;
 }
 
 void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
@@ -93,7 +93,7 @@ void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
   Q_ASSERT(is_showing_chords(notes_scene));
   auto& switch_table = notes_scene.window_body.table_with_heading.switch_table;
   const auto number_of_chords =
-      static_cast<int>(notes_scene.chord_start_times.size());
+      static_cast<int>(notes_scene.row_start_times.size());
   Q_ASSERT(from_chord_number >= 0 && from_chord_number < number_of_chords);
   Q_ASSERT(to_chord_number >= 0 && to_chord_number < number_of_chords);
   const auto first_chord_number = std::min(from_chord_number, to_chord_number);
@@ -108,12 +108,12 @@ void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
     }
   }
 
-  auto& chords_model = switch_table.chords_model;
+  auto& timeline_model = switch_table.timeline_model;
   notes_scene.selecting_rows_from_piano_roll = true;
   select_rows_and_scroll_to(switch_table,
-                         chords_model.index(first_chord_number, 0),
-                         chords_model.index(last_chord_number, 0),
-                         chords_model.index(to_chord_number, 0));
+                            timeline_model.index(first_chord_number, 0),
+                            timeline_model.index(last_chord_number, 0),
+                            timeline_model.index(to_chord_number, 0));
   notes_scene.selecting_rows_from_piano_roll = false;
 }
 
@@ -123,8 +123,8 @@ void select_chord_rows(NotesScene& notes_scene, const int from_chord_number,
 void select_chord_row_at_time(NotesScene& notes_scene,
                               const double time_milliseconds) {
   Q_ASSERT(is_showing_chords(notes_scene));
-  const auto chord_number = get_chord_number_at_time(
-      notes_scene.chord_start_times, time_milliseconds);
+  const auto chord_number =
+      get_chord_number_at_time(notes_scene.row_start_times, time_milliseconds);
   select_chord_rows(notes_scene, chord_number, chord_number);
 }
 
@@ -167,7 +167,7 @@ void highlight_selected_notes(NotesScene& notes_scene) {
   const auto& note_events = notes_scene.note_events;
 
   const auto row_type = selection.row_type;
-  const auto is_chord_selection = row_type == RowType::chord_type;
+  const auto is_chord_selection = row_type == RowType::timeline_type;
   const auto is_note_selection = is_note_type(row_type);
 
   // highlight notes in notes_scene.selection
@@ -210,7 +210,7 @@ void move_playhead_to_selection(NotesScene& notes_scene) {
   const auto row_type = selection.row_type;
 
   // selection is empty for voice selection and/or zero rows
-  if ((row_type != RowType::chord_type && !is_note_type(row_type)) ||
+  if ((row_type != RowType::timeline_type && !is_note_type(row_type)) ||
       selection.number_of_rows == 0) {
     hide_playhead(notes_scene);
     return;
@@ -246,18 +246,17 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
           return event.chord_number != notes_mode_chord_number;
         });
   }
-  notes_scene.chord_start_times = get_chord_start_times(song);
+  notes_scene.row_start_times = get_row_start_times(song);
 
   // in notes mode the axis should only span the window during which this
   // chord's own notes play, not every silent millisecond since the song
   // began -- so start the axis, labeled 0, at the chord's own start time (0
   // outside notes mode, leaving the axis as the whole song's timeline)
-  const auto& chord_start_times = notes_scene.chord_start_times;
-  Q_ASSERT(notes_mode_chord_number <
-           static_cast<int>(chord_start_times.size()));
+  const auto& row_start_times = notes_scene.row_start_times;
+  Q_ASSERT(notes_mode_chord_number < static_cast<int>(row_start_times.size()));
   const auto milliseconds_at_origin =
       notes_mode_chord_number != -1
-          ? chord_start_times.at(notes_mode_chord_number)
+          ? row_start_times.at(notes_mode_chord_number)
           : 0.0;
   notes_scene.milliseconds_at_origin = milliseconds_at_origin;
 
@@ -370,20 +369,25 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
   notes_scene.setSceneRect(content_rect);
 }
 
-auto get_chords_time_bounds(const Song& song, const int first_chord_number,
-                            const int number_of_chords)
+auto get_timeline_time_bounds(const Song& song, const int first_row_number,
+                              const int number_of_rows)
     -> std::pair<double, double> {
-  // walks the chords directly rather than building every note's
+  // walks the timeline directly rather than building every note's
   // NoteEvent, since only the selected chords' note end times matter
-  const auto& chords = song.chords;
-  auto play_state = get_play_state_before_chord(song, first_chord_number);
+  const auto& timeline = song.timeline;
+  auto play_state = get_play_state_before_row(song, first_row_number);
   const auto start_milliseconds = play_state.current_time;
   auto end_milliseconds = start_milliseconds;
-  walk_chords(
-      play_state, chords, first_chord_number,
-      std::min(first_chord_number + number_of_chords,
-               static_cast<int>(chords.size())),
-      [&](int /*chord_number*/, const Chord& chord) -> void {
+  walk_timeline(
+      play_state, timeline, first_row_number,
+      std::min(first_row_number + number_of_rows,
+               static_cast<int>(timeline.size())),
+      [&](int /*row_number*/, const TimelineRow& row) -> void {
+        const auto* const chord_pointer = get_chord_pointer(row);
+        if (chord_pointer == nullptr) {
+          return;
+        }
+        const auto& chord = *chord_pointer;
         end_milliseconds = get_notes_end_milliseconds(
             play_state, chord.pitched_notes, 0,
             static_cast<int>(chord.pitched_notes.size()), end_milliseconds);
@@ -398,16 +402,16 @@ auto get_selection_time_bounds(const Song& song,
                                const TableSelection& selection)
     -> std::pair<double, double> {
   const auto row_type = selection.row_type;
-  if (row_type == RowType::chord_type) {
-    return get_chords_time_bounds(song, selection.first_row_number,
-                                  selection.number_of_rows);
+  if (row_type == RowType::timeline_type) {
+    return get_timeline_time_bounds(song, selection.first_row_number,
+                                    selection.number_of_rows);
   }
   // voice rows have no timeline position
   Q_ASSERT(is_note_type(row_type));
   const auto chord_number = selection.chord_number;
-  const auto play_state = get_play_state_at_chord(song, chord_number);
+  const auto play_state = get_play_state_at_row(song, chord_number);
   const auto start_milliseconds = play_state.current_time;
-  const auto& chord = song.chords.at(chord_number);
+  const auto& chord = get_chord(song.timeline.at(chord_number));
   const auto first_row_number = selection.first_row_number;
   const auto number_of_rows = selection.number_of_rows;
   return {start_milliseconds,
@@ -488,7 +492,7 @@ void update_playhead_position(NotesScene& notes_scene) {
       notes_scene.playback_start_milliseconds +
       static_cast<double>(notes_scene.playhead_elapsed_timer.elapsed());
   const auto select_chord_row =
-      !notes_scene.chord_start_times.empty() && is_showing_chords(notes_scene);
+      !notes_scene.row_start_times.empty() && is_showing_chords(notes_scene);
   if (current_milliseconds >= notes_scene.playhead_end_milliseconds) {
     end_playhead_animation(notes_scene);
     move_playhead_maybe_scroll(notes_scene,
@@ -556,7 +560,7 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
           get_note_event_number_at_position(*this, mouse_event.pos());
       move_playhead_without_scroll(*this, mouse_event.pos());
       drag_start_milliseconds = *playhead_milliseconds;
-      if (!chord_start_times.empty()) {
+      if (!row_start_times.empty()) {
         drag_start_chord_number =
             get_chord_number_at_position(*this, mouse_event.pos());
         if (is_showing_chords(*this)) {
@@ -618,7 +622,7 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       show_selection_rectangle(
           *this, std::min(drag_start_milliseconds, current_milliseconds),
           std::max(drag_start_milliseconds, current_milliseconds));
-      if (!chord_start_times.empty() && is_showing_chords(*this)) {
+      if (!row_start_times.empty() && is_showing_chords(*this)) {
         select_chord_rows(
             *this, drag_start_chord_number,
             get_chord_number_at_position(*this, mouse_event.pos()));

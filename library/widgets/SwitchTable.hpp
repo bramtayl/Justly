@@ -2,8 +2,8 @@
 
 #include <QtWidgets/QTableView>
 
-#include "models/ChordsModel.hpp"
 #include "models/NotesModel.hpp"
+#include "models/TimelineModel.hpp"
 #include "models/VoicesModel.hpp"
 #include "widgets/SwitchDelegate.hpp"
 
@@ -14,7 +14,7 @@ void set_model(QAbstractItemView& item_view, RowsModel<SubRow>& rows_model) {
 }
 
 struct SwitchTable : public QTableView {
-  ChordsModel chords_model;
+  TimelineModel timeline_model;
   PitchedNotesModel pitched_notes_model;
   UnpitchedNotesModel unpitched_notes_model;
   PitchedVoicesModel pitched_voices_model;
@@ -30,8 +30,8 @@ struct SwitchTable : public QTableView {
 template <typename Table, typename AFunction>
 auto apply_to_current_model(Table& switch_table, AFunction a_function) {
   switch (switch_table.delegate.current_row_type) {
-    case RowType::chord_type:
-      return a_function(switch_table.chords_model);
+    case RowType::timeline_type:
+      return a_function(switch_table.timeline_model);
     case RowType::pitched_note_type:
       return a_function(switch_table.pitched_notes_model);
     case RowType::unpitched_note_type:

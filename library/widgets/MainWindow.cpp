@@ -7,17 +7,17 @@
 #include <QtWidgets/QStatusBar>
 
 #include "actions/replace_table.hpp"
-#include "column_numbers/ChordColumn.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "io/song_file.hpp"
 #include "menus/InsertMenu.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/NotesScene.hpp"
-#include "sound/Player.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "rows/PitchedNote.hpp"
 #include "rows/PitchedVoice.hpp"
 #include "rows/UnpitchedNote.hpp"
 #include "rows/UnpitchedVoice.hpp"
+#include "sound/Player.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 
@@ -69,14 +69,19 @@ void connect_navigate_chord_action(QAction& action, QObject& context,
                                    SongMenuBar& song_menu_bar,
                                    WindowBody& window_body,
                                    PianoRollWidget& piano_roll_widget,
-                                   const int delta) {
+                                   const int direction) {
   QObject::connect(
       &action, &QAction::triggered, &context,
-      [&song_menu_bar, &window_body, &piano_roll_widget, delta]() -> auto {
+      [&song_menu_bar, &window_body, &piano_roll_widget, direction]() -> auto {
         const auto& switch_table = window_body.table_with_heading.switch_table;
-        show_table(
-            song_menu_bar, window_body, switch_table.delegate.current_row_type,
-            get_parent_chord_number(switch_table) + delta, piano_roll_widget);
+        // skips modulations, which have no notes
+        const auto chord_number =
+            find_chord_number(window_body.song.timeline,
+                              get_parent_chord_number(switch_table), direction);
+        Q_ASSERT(chord_number >= 0);
+        show_table(song_menu_bar, window_body,
+                   switch_table.delegate.current_row_type, chord_number,
+                   piano_roll_widget);
       });
 }
 
@@ -103,8 +108,8 @@ MainWindow::MainWindow()
                    .width(),
                minimumSizeHint().height()));
 
-  connect_show_rows(switch_table.chords_model, *this, song_menu_bar,
-                    window_body, piano_roll_widget, RowType::chord_type);
+  connect_show_rows(switch_table.timeline_model, *this, song_menu_bar,
+                    window_body, piano_roll_widget, RowType::timeline_type);
   connect_show_rows(switch_table.pitched_notes_model, *this, song_menu_bar,
                     window_body, piano_roll_widget, RowType::pitched_note_type);
   connect_show_rows(switch_table.unpitched_notes_model, *this, song_menu_bar,
@@ -117,9 +122,9 @@ MainWindow::MainWindow()
                     window_body, piano_roll_widget,
                     RowType::unpitched_voice_type);
 
-  connect_switch_to_table(song_menu_bar.view_menu.back_to_chords_action, *this,
-                          song_menu_bar, window_body, piano_roll_widget,
-                          RowType::chord_type);
+  connect_switch_to_table(song_menu_bar.view_menu.back_to_timeline_action,
+                          *this, song_menu_bar, window_body, piano_roll_widget,
+                          RowType::timeline_type);
   connect_switch_to_table(song_menu_bar.view_menu.edit_pitched_voices_action,
                           *this, song_menu_bar, window_body, piano_roll_widget,
                           RowType::pitched_voice_type);
@@ -130,14 +135,17 @@ MainWindow::MainWindow()
   QObject::connect(
       &switch_table, &QAbstractItemView::doubleClicked, this,
       [this](const QModelIndex& index) -> auto {
-        if (window_body.table_with_heading.switch_table.delegate.current_row_type ==
-            RowType::chord_type) {
+        if (window_body.table_with_heading.switch_table.delegate
+                .current_row_type == RowType::timeline_type) {
           const auto column = index.column();
           const auto is_pitched_notes =
-              column == static_cast<int>(ChordColumn::pitched_notes_column);
+              column == static_cast<int>(TimelineColumn::pitched_notes_column);
           const auto is_unpitched_notes =
-              column == static_cast<int>(ChordColumn::unpitched_notes_column);
-          if (is_pitched_notes || is_unpitched_notes) {
+              column ==
+              static_cast<int>(TimelineColumn::unpitched_notes_column);
+          // modulations have no notes
+          if ((is_pitched_notes || is_unpitched_notes) &&
+              is_chord(window_body.song.timeline.at(index.row()))) {
             show_table(song_menu_bar, window_body,
                        (is_pitched_notes ? RowType::pitched_note_type
                                    : RowType::unpitched_note_type),
@@ -227,14 +235,14 @@ MainWindow::MainWindow()
         const auto& song = window_body.song;
         const auto selection = get_body_table_selection(window_body);
         Q_ASSERT(!is_voice_type(selection.row_type));
-        const auto first_chord_number =
-            selection.row_type == RowType::chord_type
+        const auto first_row_number =
+            selection.row_type == RowType::timeline_type
                 ? selection.first_row_number
                 : selection.chord_number;
         const auto [start_milliseconds, end_milliseconds] =
-            get_chords_time_bounds(
-                song, first_chord_number,
-                static_cast<int>(song.chords.size()) - first_chord_number);
+            get_timeline_time_bounds(
+                song, first_row_number,
+                static_cast<int>(song.timeline.size()) - first_row_number);
         start_piano_roll_playhead(piano_roll_widget.notes_scene,
                                   start_milliseconds, end_milliseconds);
       });
@@ -245,7 +253,7 @@ MainWindow::MainWindow()
                    });
 
   add_default_voices(window_body);
-  show_table(song_menu_bar, window_body, RowType::chord_type, -1,
+  show_table(song_menu_bar, window_body, RowType::timeline_type, -1,
              piano_roll_widget);
   clear_and_clean(undo_stack);
 }
@@ -262,7 +270,7 @@ void MainWindow::closeEvent(QCloseEvent* close_event_pointer) {
 auto get_required_share_files() -> QList<const char*> {
   return {"Justly.svg", "MS_Basic.sf3", "song.xsd",
           // the other schemas include it
-          "common.xsd", Chord::get_clipboard_schema(),
+          "common.xsd", TimelineRow::get_clipboard_schema(),
           PitchedNote::get_clipboard_schema(),
           PitchedVoice::get_clipboard_schema(),
           UnpitchedNote::get_clipboard_schema(),

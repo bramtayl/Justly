@@ -6,9 +6,9 @@
 #include "cell_editors/RationalEditor.hpp"
 #include "cell_editors/StringPicker.hpp"
 #include "cell_editors/TextEditor.hpp"
-#include "column_numbers/ChordColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "column_numbers/UnpitchedNoteColumn.hpp"
 #include "column_numbers/UnpitchedVoiceColumn.hpp"
 #include "song/Song.hpp"
@@ -68,15 +68,15 @@ auto create_switch_editor(const SwitchDelegate& delegate,
                           const int column) -> QWidget& {
   const auto& song = delegate.song;
   switch (row_type) {
-    case RowType::chord_type:
-      switch (static_cast<ChordColumn>(column)) {
-        case ChordColumn::interval_column:
+    case RowType::timeline_type:
+      switch (static_cast<TimelineColumn>(column)) {
+        case TimelineColumn::interval_column:
           return create_interval_editor(parent_pointer);
-        case ChordColumn::words_column:
+        case TimelineColumn::words_column:
           return create_text_editor(parent_pointer);
-        case ChordColumn::beats_column:
-        case ChordColumn::velocity_ratio_column:
-        case ChordColumn::tempo_ratio_column:
+        case TimelineColumn::beats_column:
+        case TimelineColumn::velocity_ratio_column:
+        case TimelineColumn::tempo_ratio_column:
           return create_rational_editor(parent_pointer);
         default:
           Q_UNREACHABLE();

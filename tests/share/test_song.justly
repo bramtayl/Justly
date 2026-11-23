@@ -4,8 +4,23 @@
   <starting_key>220</starting_key>
   <starting_tempo>100</starting_tempo>
   <starting_velocity>10</starting_velocity>
-  <chords>
+  <timeline>
     <chord/>
+    <modulation/>
+    <modulation>
+      <interval>
+        <ratio>
+          <numerator>3</numerator>
+        </ratio>
+      </interval>
+      <velocity_ratio>
+        <numerator>3</numerator>
+      </velocity_ratio>
+      <tempo_ratio>
+        <numerator>3</numerator>
+      </tempo_ratio>
+      <words>1</words>
+    </modulation>
     <chord>
       <pitched_notes>
         <pitched_note>
@@ -127,49 +142,35 @@
           </velocity_ratio>
         </unpitched_note>
       </unpitched_notes>
-      <interval>
-        <ratio>
-          <numerator>3</numerator>
-        </ratio>
-      </interval>
       <beats>
         <numerator>3</numerator>
       </beats>
-      <velocity_ratio>
-        <numerator>3</numerator>
-      </velocity_ratio>
-      <tempo_ratio>
-        <numerator>3</numerator>
-      </tempo_ratio>
-      <words>1</words>
     </chord>
-    <chord>
+    <modulation>
       <interval>
         <ratio>
           <denominator>5</denominator>
         </ratio>
       </interval>
-      <beats>
-        <denominator>5</denominator>
-      </beats>
       <velocity_ratio>
         <denominator>5</denominator>
       </velocity_ratio>
       <tempo_ratio>
         <denominator>5</denominator>
       </tempo_ratio>
-    </chord>
+    </modulation>
     <chord>
+      <beats>
+        <denominator>5</denominator>
+      </beats>
+    </chord>
+    <modulation>
       <interval>
         <ratio>
           <numerator>3</numerator>
           <denominator>5</denominator>
         </ratio>
       </interval>
-      <beats>
-        <numerator>3</numerator>
-        <denominator>5</denominator>
-      </beats>
       <velocity_ratio>
         <numerator>3</numerator>
         <denominator>5</denominator>
@@ -178,29 +179,38 @@
         <numerator>3</numerator>
         <denominator>5</denominator>
       </tempo_ratio>
-    </chord>
+    </modulation>
     <chord>
+      <beats>
+        <numerator>3</numerator>
+        <denominator>5</denominator>
+      </beats>
+    </chord>
+    <modulation>
       <interval>
         <octave>1</octave>
       </interval>
-    </chord>
-    <chord>
+    </modulation>
+    <chord/>
+    <modulation>
       <interval>
         <ratio>
           <numerator>3</numerator>
         </ratio>
         <octave>1</octave>
       </interval>
-    </chord>
-    <chord>
+    </modulation>
+    <chord/>
+    <modulation>
       <interval>
         <ratio>
           <denominator>5</denominator>
         </ratio>
         <octave>1</octave>
       </interval>
-    </chord>
-    <chord>
+    </modulation>
+    <chord/>
+    <modulation>
       <interval>
         <ratio>
           <numerator>3</numerator>
@@ -208,8 +218,9 @@
         </ratio>
         <octave>1</octave>
       </interval>
-    </chord>
-  </chords>
+    </modulation>
+    <chord/>
+  </timeline>
   <pitched_voices>
     <pitched_voice>
       <instrument>Marimba</instrument>

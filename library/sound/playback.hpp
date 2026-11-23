@@ -84,12 +84,12 @@ template <VoiceInterface SubVoice>
 
 void update_final_time(Player& player, double new_final_time);
 
-// plays chords [first_chord_number, first_chord_number + number_of_chords)
+// plays timeline rows [first_row_number, first_row_number + number_of_rows)
 // from the play state, after wait_frames, moving it past them; plays none
 // (see play_note_events) if any note can't play
-[[nodiscard]] auto play_chords(Player& player, const Song& song,
-                               int first_chord_number, int number_of_chords,
-                               int wait_frames = 0) -> bool;
+[[nodiscard]] auto play_timeline_rows(Player& player, const Song& song,
+                                      int first_row_number, int number_of_rows,
+                                      int wait_frames = 0) -> bool;
 
 void export_to_file(Player& player, const Song& song,
                     const QString& output_file);

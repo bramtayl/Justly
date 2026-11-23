@@ -30,7 +30,7 @@ struct RemoveVoiceRows : public QUndoCommand {
                         ? first_deleted_row_number + number_of_deleted_rows
                         : 0)
                 .name) {
-    for_each_note<SubNote>(voices_model.song.chords,
+    for_each_note<SubNote>(voices_model.song.timeline,
                            [&](const int chord_number, const int note_number,
                                const QString& voice_name) -> void {
                              if (has_voice(old_voice_rows, voice_name)) {
@@ -46,19 +46,19 @@ struct RemoveVoiceRows : public QUndoCommand {
     emit voices_model.open_table_for_chord_number(-1);
     voices_model.insert_rows(first_deleted_row_number, old_voice_rows, 0,
                              SubVoice::get_number_of_columns() - 1);
-    auto& chords = voices_model.song.chords;
+    auto& timeline = voices_model.song.timeline;
     for (const auto& orphaned_location : orphaned_locations) {
-      set_voice_name<SubNote>(chords, orphaned_location.location,
+      set_voice_name<SubNote>(timeline, orphaned_location.location,
                               orphaned_location.old_voice_name);
     }
   }
 
   void redo() override {
     emit voices_model.open_table_for_chord_number(-1);
-    auto& chords = voices_model.song.chords;
+    auto& timeline = voices_model.song.timeline;
 
     for (const auto& orphaned_location : orphaned_locations) {
-      set_voice_name<SubNote>(chords, orphaned_location.location,
+      set_voice_name<SubNote>(timeline, orphaned_location.location,
                               first_remaining_voice_name);
     }
     voices_model.remove_rows(first_deleted_row_number,

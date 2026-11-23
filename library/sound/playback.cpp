@@ -250,13 +250,14 @@ void update_final_time(Player& player, const double new_final_time) {
   player.final_time = std::max(new_final_time, player.final_time);
 }
 
-auto play_chords(Player& player, const Song& song, const int first_chord_number,
-                 const int number_of_chords, const int wait_frames) -> bool {
+auto play_timeline_rows(Player& player, const Song& song,
+                        const int first_row_number, const int number_of_rows,
+                        const int wait_frames) -> bool {
   auto& play_state = player.play_state;
   play_state.current_time = play_state.current_time + wait_frames;
   QList<NoteEvent> events;
-  append_chord_events(events, song, play_state, first_chord_number,
-                      first_chord_number + number_of_chords);
+  append_timeline_events(events, song, play_state, first_row_number,
+                         first_row_number + number_of_rows);
   if (!play_note_events(player, song, events)) {
     return false;
   }
@@ -295,8 +296,9 @@ void export_to_file(Player& player, const Song& song,
 
   initialize_play(player, song);
   // nothing to write if a note can't play, which has already warned about it
-  if (play_chords(player, song, 0, static_cast<int>(song.chords.size()),
-                  EXPORT_PADDING_MILLISECONDS)) {
+  if (play_timeline_rows(player, song, 0,
+                         static_cast<int>(song.timeline.size()),
+                         EXPORT_PADDING_MILLISECONDS)) {
     set_destination(event, finished_timer_id);
     fluid_event_timer(event.get(), nullptr);
     send_event_at(sequencer, event,
