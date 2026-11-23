@@ -63,6 +63,8 @@ void switch_to(MainWindow& main_window, const RowType row_type,
           .trigger();
       break;
   }
+  // e.g. double clicking a modulation's notes cell doesn't switch tables
+  QCOMPARE(switch_table.delegate.current_row_type, row_type);
 }
 
 void maybe_switch_back_to_timeline(MainWindow& main_window,
@@ -359,19 +361,19 @@ void add_cells() {
   QTest::newRow("chord unpitched notes")
       << RowType::timeline_type << -1 << 3
       << static_cast<int>(TimelineColumn::unpitched_notes_column);
-  QTest::newRow("chord interval")
+  QTest::newRow("modulation interval")
       << RowType::timeline_type << -1 << 2
       << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("chord beats")
       << RowType::timeline_type << -1 << 3
       << static_cast<int>(TimelineColumn::beats_column);
-  QTest::newRow("chord velocity ratio")
+  QTest::newRow("modulation velocity ratio")
       << RowType::timeline_type << -1 << 2
       << static_cast<int>(TimelineColumn::velocity_ratio_column);
-  QTest::newRow("chord tempo ratio")
+  QTest::newRow("modulation tempo ratio")
       << RowType::timeline_type << -1 << 2
       << static_cast<int>(TimelineColumn::tempo_ratio_column);
-  QTest::newRow("chord words")
+  QTest::newRow("modulation words")
       << RowType::timeline_type << -1 << 2
       << static_cast<int>(TimelineColumn::words_column);
   QTest::newRow("pitched note voice")
@@ -416,19 +418,19 @@ void add_editable_cell_pairs() {
   QTest::addColumn<int>("second_row_number");
   QTest::addColumn<int>("column_number");
 
-  QTest::newRow("chord interval")
+  QTest::newRow("modulation interval")
       << RowType::timeline_type << -1 << 1 << 2
       << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("chord beats")
       << RowType::timeline_type << -1 << 0 << 3
       << static_cast<int>(TimelineColumn::beats_column);
-  QTest::newRow("chord velocity ratio")
+  QTest::newRow("modulation velocity ratio")
       << RowType::timeline_type << -1 << 1 << 2
       << static_cast<int>(TimelineColumn::velocity_ratio_column);
-  QTest::newRow("chord tempo ratio")
+  QTest::newRow("modulation tempo ratio")
       << RowType::timeline_type << -1 << 1 << 2
       << static_cast<int>(TimelineColumn::tempo_ratio_column);
-  QTest::newRow("chord words")
+  QTest::newRow("modulation words")
       << RowType::timeline_type << -1 << 1 << 2
       << static_cast<int>(TimelineColumn::words_column);
   QTest::newRow("pitched note voice")

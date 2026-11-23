@@ -95,13 +95,13 @@ void VoiceTests::test_edit_rejected_data() {
       << static_cast<int>(UnpitchedVoiceColumn::name_column)
       << QVariant(QString()) << "Voice name is empty!";
   // Interval moves the ratio's factor of 2 into the octave, making it 21
-  QTest::newRow("chord octave out of range")
+  QTest::newRow("modulation octave out of range")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::interval_column)
       << QVariant::fromValue(Interval(Rational(2, 1), MAX_OCTAVE))
       << "Octave 21 (absolutely) greater than maximum 20";
   QTest::newRow("pitched note octave out of range")
-      << RowType::pitched_note_type << 1
+      << RowType::pitched_note_type << 3
       << static_cast<int>(PitchedNoteColumn::interval_column)
       << QVariant::fromValue(Interval(Rational(1, 2), -MAX_OCTAVE))
       << "Octave -21 (absolutely) greater than maximum 20";
@@ -120,7 +120,9 @@ void VoiceTests::test_edit_rejected() {
   switch_to(main_window, row_type, chord_number);
 
   auto& model = get_model(switch_table);
-  const auto test_index = model.index(0, column_number);
+  // in the timeline, row 1 is a modulation, which has an interval
+  const auto test_index = model.index(
+      row_type == RowType::timeline_type ? 1 : 0, column_number);
   const auto old_value = test_index.data();
 
   close_message_later(main_window, waiting_for_message, warning_message);

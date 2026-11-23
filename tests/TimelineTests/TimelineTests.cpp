@@ -170,6 +170,23 @@ void TimelineTests::test_interval_button_skips_chords() {
   QCOMPARE(model.index(2, interval_column).data().toString(), "3");
 }
 
+// setting a cell a row's kind doesn't use, e.g. a chord's interval, does
+// nothing
+void TimelineTests::test_set_unused_cell_rejected() {
+  auto& window_body = main_window.window_body;
+  auto& model = get_model(window_body.table_with_heading.switch_table);
+  const auto old_undo_count = window_body.undo_stack.count();
+
+  QVERIFY(!model.setData(
+      model.index(0, static_cast<int>(TimelineColumn::interval_column)),
+      QVariant::fromValue(Interval(Rational(3, 2))), Qt::EditRole));
+  QVERIFY(!model.setData(
+      model.index(1, static_cast<int>(TimelineColumn::beats_column)),
+      QVariant::fromValue(Rational(2)), Qt::EditRole));
+  QCOMPARE(window_body.undo_stack.count(), old_undo_count);
+  QVERIFY(is_chord(window_body.song.timeline.at(0)));
+}
+
 void TimelineTests::test_modulations_take_no_time() {
   const auto row_start_times =
       get_row_start_times(main_window.window_body.song);

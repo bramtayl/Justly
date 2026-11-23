@@ -93,38 +93,38 @@ void PasteTests::test_paste_error_data() {
   QTest::addColumn<QString>("copied");
   QTest::addColumn<QString>("mime_type");
   QTest::addColumn<QString>("error_message");
-  QTest::newRow("chord empty clipboard")
+  QTest::newRow("timeline empty clipboard")
       << RowType::timeline_type << -1 << "" << "" << "Nothing to paste!";
   QTest::newRow("pitched note empty clipboard")
       << RowType::pitched_note_type << 3 << "" << "" << "Nothing to paste!";
   QTest::newRow("unpitched note empty clipboard")
       << RowType::unpitched_note_type << 3 << "" << "" << "Nothing to paste!";
-  QTest::newRow("chord not a mime")
+  QTest::newRow("timeline not a mime")
       << RowType::timeline_type << -1 << "" << "not a mime"
       << "Cannot paste not a mime as timeline cells";
-  QTest::newRow("chord pitched notes mime")
+  QTest::newRow("timeline pitched notes mime")
       << RowType::timeline_type << -1 << "" << get_cells_mime<PitchedNote>()
       << "Cannot paste pitched notes cells as timeline cells";
-  QTest::newRow("chord pitched voice mime")
+  QTest::newRow("timeline pitched voice mime")
       << RowType::timeline_type << -1 << "" << get_cells_mime<PitchedVoice>()
       << "Cannot paste pitched voices cells as timeline cells";
-  QTest::newRow("chord not xml")
+  QTest::newRow("timeline not xml")
       << RowType::timeline_type << -1 << "[" << get_cells_mime<TimelineRow>()
       << "Invalid XML";
-  QTest::newRow("chord not Justly")
+  QTest::newRow("timeline not Justly")
       << RowType::timeline_type << -1 << "<song/>"
       << get_cells_mime<TimelineRow>() << "Invalid clipboard";
-  QTest::newRow("chord column out of range")
+  QTest::newRow("timeline column out of range")
       << RowType::timeline_type << -1
       << "<clipboard><left_column>7</left_column><right_column>7</"
          "right_column><rows><chord/></rows></clipboard>"
       << get_cells_mime<TimelineRow>() << "Invalid clipboard";
-  QTest::newRow("chord fractional column")
+  QTest::newRow("timeline fractional column")
       << RowType::timeline_type << -1
       << "<clipboard><left_column>0.5</left_column><right_column>1</"
          "right_column><rows><chord/></rows></clipboard>"
       << get_cells_mime<TimelineRow>() << "Invalid clipboard";
-  QTest::newRow("chord columns backward")
+  QTest::newRow("timeline columns backward")
       << RowType::timeline_type << -1
       << "<clipboard><left_column>3</left_column><right_column>2</"
          "right_column><rows><chord/></rows></clipboard>"
@@ -132,7 +132,7 @@ void PasteTests::test_paste_error_data() {
   QTest::newRow("pitched note not a mime")
       << RowType::pitched_note_type << 3 << "" << "not a mime"
       << "Cannot paste not a mime as pitched notes cells";
-  QTest::newRow("pitched note chords mime")
+  QTest::newRow("pitched note timeline mime")
       << RowType::pitched_note_type << 3 << "" << get_cells_mime<TimelineRow>()
       << "Cannot paste timeline cells as pitched notes cells";
   QTest::newRow("pitched note pitched voice mime")
@@ -147,7 +147,7 @@ void PasteTests::test_paste_error_data() {
   QTest::newRow("unpitched note not a mime")
       << RowType::unpitched_note_type << 3 << "" << "not a mime"
       << "Cannot paste not a mime as unpitched notes cells";
-  QTest::newRow("unpitched note chords mime")
+  QTest::newRow("unpitched note timeline mime")
       << RowType::unpitched_note_type << 3 << ""
       << get_cells_mime<TimelineRow>()
       << "Cannot paste timeline cells as unpitched notes cells";

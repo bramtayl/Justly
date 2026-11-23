@@ -34,7 +34,7 @@ static const auto TICK_TO_TEXT_GAP_PIXELS = 4.0;
                                             int number_of_rows)
     -> std::pair<double, double>;
 
-// get_timeline_time_bounds for a chord selection, or, for a note selection,
+// get_timeline_time_bounds for a timeline selection, or, for a note selection,
 // the start of its chord and the latest end of the selected notes; voice
 // selections have no timeline position, so callers must rule them out
 [[nodiscard]] auto get_selection_time_bounds(const Song& song,
@@ -90,12 +90,12 @@ struct NotesScene : public SceneWithView {
   // redrawing a fresh set of items. Starts out empty
   TableSelection selection;
 
-  // the chord under the cursor when the current playhead drag started (-1
-  // when not dragging), so MouseMove can select the whole range of chords
+  // the timeline row under the cursor when the current playhead drag started
+  // (-1 when not dragging), so MouseMove can select the whole range of rows
   // spanned between there and wherever the drag is now, rather than just
-  // re-targeting a single chord to the latest position and losing everything
+  // re-targeting a single row to the latest position and losing everything
   // dragged over in between
-  int drag_start_chord_number = -1;
+  int drag_start_row_number = -1;
   // where the current playhead drag started, so the selection rectangle can
   // cover from there to wherever the drag is now
   double drag_start_milliseconds = 0.0;
@@ -195,5 +195,5 @@ void start_piano_roll_playhead(NotesScene& notes_scene,
 void stop_piano_roll_playhead(NotesScene& notes_scene);
 
 // one playback timer tick: moves the playhead to the elapsed time, and the
-// switch table's chord selection along with it
+// switch table's timeline selection along with it
 void update_playhead_position(NotesScene& notes_scene);

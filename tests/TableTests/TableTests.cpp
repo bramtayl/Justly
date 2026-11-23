@@ -23,7 +23,7 @@ void TableTests::test_column_count_data() {
   add_table_columns();
   QTest::addColumn<int>("number_of_columns");
 
-  QTest::newRow("chord") << RowType::timeline_type << -1
+  QTest::newRow("timeline") << RowType::timeline_type << -1
                          << static_cast<int>(TimelineColumn::number_of_columns);
   QTest::newRow("pitched note")
       << RowType::pitched_note_type << 0
@@ -59,27 +59,27 @@ void TableTests::test_column_header_data() {
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("column_name");
 
-  QTest::newRow("chord interval")
+  QTest::newRow("timeline interval")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::interval_column) << "Interval";
-  QTest::newRow("chord beats")
+  QTest::newRow("timeline beats")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::beats_column) << "Beats";
-  QTest::newRow("chord velocity ratio")
+  QTest::newRow("timeline velocity ratio")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::velocity_ratio_column)
       << "Velocity ratio";
-  QTest::newRow("chord tempo ratio")
+  QTest::newRow("timeline tempo ratio")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::tempo_ratio_column) << "Tempo ratio";
-  QTest::newRow("chord words")
+  QTest::newRow("timeline words")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::words_column) << "Words";
-  QTest::newRow("chord pitched notes")
+  QTest::newRow("timeline pitched notes")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::pitched_notes_column)
       << "Pitched notes";
-  QTest::newRow("chord unpitched notes")
+  QTest::newRow("timeline unpitched notes")
       << RowType::timeline_type << -1
       << static_cast<int>(TimelineColumn::unpitched_notes_column)
       << "Unpitched notes";

@@ -11,5 +11,6 @@ struct TimelineTests : public TestFixture {
   void test_paste_over_other_kind();
   void test_delete_modulation_cells();
   void test_interval_button_skips_chords();
+  void test_set_unused_cell_rejected();
   void test_modulations_take_no_time();
 };

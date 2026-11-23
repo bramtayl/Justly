@@ -25,6 +25,10 @@ struct UndoRowsModel : public RowsModel<SubRow> {
   [[nodiscard]] auto setData(const QModelIndex& index,
                              const QVariant& new_value, const int role)
       -> bool override {
+    // e.g. a chord's interval, which only modulations have
+    if (!cell_is_editable(this->get_rows().at(index.row()), index.column())) {
+      return false;
+    }
     if (!is_new_valid_value(parent, index, new_value, role)) {
       return false;
     }

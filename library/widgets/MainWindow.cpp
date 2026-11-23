@@ -203,7 +203,7 @@ MainWindow::MainWindow()
         }
       });
 
-  // when a note is double clicked, open the chords table containing the note
+  // when a note is double clicked, open the notes table of its chord
   QObject::connect(&piano_roll_widget.notes_scene,
                    &NotesScene::note_double_clicked, this,
                    [this](const int chord_number, const int note_number,
