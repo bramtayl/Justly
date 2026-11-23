@@ -23,8 +23,9 @@ void TableTests::test_column_count_data() {
   add_table_columns();
   QTest::addColumn<int>("number_of_columns");
 
-  QTest::newRow("timeline") << RowType::timeline_type << -1
-                         << static_cast<int>(TimelineColumn::number_of_columns);
+  QTest::newRow("timeline")
+      << RowType::timeline_type << -1
+      << static_cast<int>(TimelineColumn::number_of_columns);
   QTest::newRow("pitched note")
       << RowType::pitched_note_type << 0
       << static_cast<int>(PitchedNoteColumn::number_of_columns);
@@ -37,8 +38,7 @@ void TableTests::test_column_count_data() {
       << static_cast<int>(PitchedVoiceColumn::number_of_columns);
   QTest::newRow("unpitched voice")
       << RowType::unpitched_voice_type << -1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::number_of_columns);
+      << static_cast<int>(UnpitchedVoiceColumn::number_of_columns);
 }
 
 void TableTests::test_column_count() {
@@ -118,35 +118,29 @@ void TableTests::test_column_header_data() {
       << "Words";
   QTest::newRow("pitched voice name")
       << RowType::pitched_voice_type << -1
-      << static_cast<int>(PitchedVoiceColumn::name_column)
-      << "Name";
+      << static_cast<int>(PitchedVoiceColumn::name_column) << "Name";
   QTest::newRow("pitched voice instrument")
       << RowType::pitched_voice_type << -1
       << static_cast<int>(PitchedVoiceColumn::instrument_column)
       << "Instrument";
   QTest::newRow("pitched voice velocity ratio")
       << RowType::pitched_voice_type << -1
-      << static_cast<int>(
-             PitchedVoiceColumn::velocity_ratio_column)
+      << static_cast<int>(PitchedVoiceColumn::velocity_ratio_column)
       << "Velocity ratio";
   QTest::newRow("unpitched voice name")
       << RowType::unpitched_voice_type << -1
-      << static_cast<int>(UnpitchedVoiceColumn::name_column)
-      << "Name";
+      << static_cast<int>(UnpitchedVoiceColumn::name_column) << "Name";
   QTest::newRow("unpitched voice percussion set")
       << RowType::unpitched_voice_type << -1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::percussion_set_column)
+      << static_cast<int>(UnpitchedVoiceColumn::percussion_set_column)
       << "Percussion set";
   QTest::newRow("unpitched voice midi number")
       << RowType::unpitched_voice_type << -1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::midi_number_column)
+      << static_cast<int>(UnpitchedVoiceColumn::midi_number_column)
       << "MIDI number";
   QTest::newRow("unpitched voice velocity ratio")
       << RowType::unpitched_voice_type << -1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::velocity_ratio_column)
+      << static_cast<int>(UnpitchedVoiceColumn::velocity_ratio_column)
       << "Velocity ratio";
 }
 
@@ -260,12 +254,10 @@ void TableTests::test_delete_data() {
       << static_cast<int>(PitchedVoiceColumn::instrument_column);
   QTest::newRow("unpitched voice percussion set")
       << RowType::unpitched_voice_type << -1 << 0
-      << static_cast<int>(
-             UnpitchedVoiceColumn::percussion_set_column);
+      << static_cast<int>(UnpitchedVoiceColumn::percussion_set_column);
   QTest::newRow("unpitched voice midi number")
       << RowType::unpitched_voice_type << -1 << 0
-      << static_cast<int>(
-             UnpitchedVoiceColumn::midi_number_column);
+      << static_cast<int>(UnpitchedVoiceColumn::midi_number_column);
 }
 
 void TableTests::test_delete() {
@@ -662,32 +654,26 @@ void TableTests::test_voice_cell_editors_data() {
       << "string picker";
   QTest::newRow("pitched voice velocity ratio")
       << RowType::pitched_voice_type
-      << static_cast<int>(
-             PitchedVoiceColumn::velocity_ratio_column)
+      << static_cast<int>(PitchedVoiceColumn::velocity_ratio_column)
       << "rational";
   QTest::newRow("pitched voice name")
       << RowType::pitched_voice_type
-      << static_cast<int>(PitchedVoiceColumn::name_column)
-      << "text";
+      << static_cast<int>(PitchedVoiceColumn::name_column) << "text";
   QTest::newRow("unpitched voice percussion set")
       << RowType::unpitched_voice_type
-      << static_cast<int>(
-             UnpitchedVoiceColumn::percussion_set_column)
+      << static_cast<int>(UnpitchedVoiceColumn::percussion_set_column)
       << "string picker";
   QTest::newRow("unpitched voice midi number")
       << RowType::unpitched_voice_type
-      << static_cast<int>(
-             UnpitchedVoiceColumn::midi_number_column)
+      << static_cast<int>(UnpitchedVoiceColumn::midi_number_column)
       << "midi number";
   QTest::newRow("unpitched voice velocity ratio")
       << RowType::unpitched_voice_type
-      << static_cast<int>(
-             UnpitchedVoiceColumn::velocity_ratio_column)
+      << static_cast<int>(UnpitchedVoiceColumn::velocity_ratio_column)
       << "rational";
   QTest::newRow("unpitched voice name")
       << RowType::unpitched_voice_type
-      << static_cast<int>(UnpitchedVoiceColumn::name_column)
-      << "text";
+      << static_cast<int>(UnpitchedVoiceColumn::name_column) << "text";
 }
 
 // each voice column gets the editor suited to its values

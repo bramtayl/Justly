@@ -48,12 +48,10 @@ void PlaybackTests::test_play_data() {
       << static_cast<int>(PitchedVoiceColumn::instrument_column);
   QTest::newRow("two unpitched voices")
       << RowType::unpitched_voice_type << -1 << 0 << 1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::midi_number_column);
+      << static_cast<int>(UnpitchedVoiceColumn::midi_number_column);
   QTest::newRow("one unpitched voice")
       << RowType::unpitched_voice_type << -1 << 1 << 1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::midi_number_column);
+      << static_cast<int>(UnpitchedVoiceColumn::midi_number_column);
 }
 
 void PlaybackTests::test_play() {
@@ -307,11 +305,10 @@ void PlaybackTests::test_play_chord_error() {
                       "available MIDI channels");
   play_menu.play_action.trigger();
   // checked before sending anything, so no channel was claimed
-  QVERIFY(std::ranges::all_of(
-      window_body.player.channel_states,
-      [](const ChannelState& state) -> bool {
-        return state.program_pointer == nullptr;
-      }));
+  QVERIFY(std::ranges::all_of(window_body.player.channel_states,
+                              [](const ChannelState& state) -> bool {
+                                return state.program_pointer == nullptr;
+                              }));
   play_menu.stop_playing_action.trigger();
 
   // restore the shared fixture

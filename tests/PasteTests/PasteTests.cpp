@@ -1,12 +1,13 @@
+#include "PasteTests.hpp"
+
 #include <QtCore/QMimeData>
 #include <QtGui/QClipboard>
+#include <QtGui/QUndoStack>
 
-#include "PasteTests.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
-#include <QtGui/QUndoStack>
 
 void PasteTests::test_insert_after_data() { add_tables(); }
 

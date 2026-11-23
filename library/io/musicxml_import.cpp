@@ -158,8 +158,8 @@ auto import_score(QWidget& parent, const QString& filename)
   static const qint64 MAX_INT = std::numeric_limits<int>::max();
   qint64 song_divisions = 1;
   const auto add_time = [&song_divisions](const Quarters& time) -> void {
-    song_divisions = std::min(MAX_INT + 1,
-                              std::lcm(song_divisions, time.denominator));
+    song_divisions =
+        std::min(MAX_INT + 1, std::lcm(song_divisions, time.denominator));
   };
   for (const auto& note : read.notes) {
     add_time(note.time);
@@ -184,8 +184,7 @@ auto import_score(QWidget& parent, const QString& filename)
   auto fits = true;
   const auto to_divisions = [song_divisions,
                              &fits](const Quarters& time) -> int {
-    const auto divisions =
-        time.numerator * (song_divisions / time.denominator);
+    const auto divisions = time.numerator * (song_divisions / time.denominator);
     if (divisions > MAX_INT || divisions < -MAX_INT) {
       fits = false;
       return 0;
@@ -197,7 +196,8 @@ auto import_score(QWidget& parent, const QString& filename)
   for (const auto& change : read.measure_numbers) {
     measure_numbers[to_divisions(change.time)] = change.value;
   }
-  const auto get_measure_number = [&measure_numbers](const int time) -> QString {
+  const auto get_measure_number =
+      [&measure_numbers](const int time) -> QString {
     return get_most_recent(measure_numbers, time).value_or("1");
   };
   QMap<int, int> tempos;

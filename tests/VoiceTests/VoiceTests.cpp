@@ -121,8 +121,8 @@ void VoiceTests::test_edit_rejected() {
 
   auto& model = get_model(switch_table);
   // in the timeline, row 1 is a modulation, which has an interval
-  const auto test_index = model.index(
-      row_type == RowType::timeline_type ? 1 : 0, column_number);
+  const auto test_index =
+      model.index(row_type == RowType::timeline_type ? 1 : 0, column_number);
   const auto old_value = test_index.data();
 
   close_message_later(main_window, waiting_for_message, warning_message);

@@ -8,8 +8,8 @@
 #include "actions/SetCells.hpp"
 #include "common/helpers.hpp"
 #include "io/XMLDocument.hpp"
-#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
@@ -88,9 +88,9 @@ void copy_selection(const SwitchTable& switch_table) {
       *(new QMimeData);
 
   apply_to_current_model(switch_table,
-                    [&mime_data, &range](const auto& rows_model) -> void {
-                      copy_from_model(mime_data, rows_model, range);
-                    });
+                         [&mime_data, &range](const auto& rows_model) -> void {
+                           copy_from_model(mime_data, rows_model, range);
+                         });
   get_clipboard().setMimeData(&mime_data);
 }
 
@@ -128,11 +128,11 @@ EditMenu::EditMenu(WindowBody& window_body)
                   false);
   addSeparator();
 
-  QObject::connect(&cut_action, &QAction::triggered, this,
-                   [&window_body]() -> auto {
-                     copy_selection(window_body.table_with_heading.switch_table);
-                     add_delete_cells(window_body);
-                   });
+  QObject::connect(
+      &cut_action, &QAction::triggered, this, [&window_body]() -> auto {
+        copy_selection(window_body.table_with_heading.switch_table);
+        add_delete_cells(window_body);
+      });
 
   QObject::connect(&copy_action, &QAction::triggered, &switch_table,
                    [&switch_table]() -> auto { copy_selection(switch_table); });

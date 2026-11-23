@@ -85,7 +85,7 @@ auto create_switch_editor(const SwitchDelegate& delegate,
       switch (static_cast<PitchedNoteColumn>(column)) {
         case PitchedNoteColumn::voice_name_column:
           return create_string_picker(delegate, parent_pointer,
-                                       get_names(song.pitched_voices));
+                                      get_names(song.pitched_voices));
         case PitchedNoteColumn::interval_column:
           return create_interval_editor(parent_pointer);
         case PitchedNoteColumn::beats_column:
@@ -100,7 +100,7 @@ auto create_switch_editor(const SwitchDelegate& delegate,
       switch (static_cast<UnpitchedNoteColumn>(column)) {
         case UnpitchedNoteColumn::unpitched_note_voice_name_column:
           return create_string_picker(delegate, parent_pointer,
-                                       get_names(song.unpitched_voices));
+                                      get_names(song.unpitched_voices));
         case UnpitchedNoteColumn::unpitched_note_beats_column:
         case UnpitchedNoteColumn::unpitched_note_velocity_ratio_column:
           return create_rational_editor(parent_pointer);
@@ -115,7 +115,7 @@ auto create_switch_editor(const SwitchDelegate& delegate,
           return create_text_editor(parent_pointer);
         case PitchedVoiceColumn::instrument_column:
           return create_string_picker(delegate, parent_pointer,
-                                       get_some_program_names(true));
+                                      get_some_program_names(true));
         case PitchedVoiceColumn::velocity_ratio_column:
           return create_rational_editor(parent_pointer);
         default:
@@ -127,7 +127,7 @@ auto create_switch_editor(const SwitchDelegate& delegate,
           return create_text_editor(parent_pointer);
         case UnpitchedVoiceColumn::percussion_set_column:
           return create_string_picker(delegate, parent_pointer,
-                                       get_some_program_names(false));
+                                      get_some_program_names(false));
         case UnpitchedVoiceColumn::midi_number_column:
           return create_midi_number_editor(parent_pointer);
         case UnpitchedVoiceColumn::velocity_ratio_column:

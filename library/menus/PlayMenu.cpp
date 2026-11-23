@@ -89,7 +89,8 @@ void play_selection(WindowBody& window_body, const bool to_end) {
 }
 
 auto get_body_table_selection(const WindowBody& window_body) -> TableSelection {
-  auto selection = get_table_selection(window_body.table_with_heading.switch_table);
+  auto selection =
+      get_table_selection(window_body.table_with_heading.switch_table);
   Q_ASSERT(selection.number_of_rows > 0);
   return selection;
 }

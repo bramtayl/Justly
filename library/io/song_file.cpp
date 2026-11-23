@@ -13,8 +13,8 @@
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/MainWindow.hpp"
 #include "widgets/SpinBoxes.hpp"
-#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
 auto can_discard_changes(WindowBody& window_body) -> bool {
@@ -360,8 +360,8 @@ auto make_imported_voices(const QList<MusicXMLVoice>& imported_voices)
   for (const auto& imported_voice : imported_voices) {
     auto matching_program = programs.cend();
     if (imported_voice.midi_program.has_value()) {
-      matching_program = find_midi_program(
-          programs, is_pitched, imported_voice.midi_program.value());
+      matching_program = find_midi_program(programs, is_pitched,
+                                           imported_voice.midi_program.value());
     }
     if (matching_program == programs.cend()) {
       matching_program = get_named_index(programs, imported_voice.program_name);

@@ -28,8 +28,7 @@ void stop_playing(const Player& player) {
   for (auto channel_number = 0; channel_number < NUMBER_OF_MIDI_CHANNELS;
        ++channel_number) {
     fluid_event_all_sounds_off(event.get(), channel_number);
-    fluid_sequencer_send_now(sequencer.internal_pointer,
-                             event.get());
+    fluid_sequencer_send_now(sequencer.internal_pointer, event.get());
   }
 }
 
@@ -40,9 +39,9 @@ void set_destination(FluidEvent& event, const fluid_seq_id_t sequencer_id) {
 void send_event_at(FluidSequencer& sequencer, FluidEvent& event,
                    const double time) {
   Q_ASSERT(time >= 0);
-  check_fluid_ok(fluid_sequencer_send_at(
-      sequencer.internal_pointer, event.get(),
-      static_cast<unsigned int>(std::round(time)), 1));
+  check_fluid_ok(
+      fluid_sequencer_send_at(sequencer.internal_pointer, event.get(),
+                              static_cast<unsigned int>(std::round(time)), 1));
 }
 
 Player::Player(QWidget& parent_input)

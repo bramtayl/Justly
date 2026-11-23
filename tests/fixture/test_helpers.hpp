@@ -1,15 +1,15 @@
 #pragma once
 
-#include "io/XMLDocument.hpp"
-#include "rows/RowType.hpp"
-#include "widgets/MainWindow.hpp"
 #include <QtCore/QItemSelectionModel>
 #include <QtCore/QTimer>
 #include <QtTest/QTest>
 #include <QtWidgets/QMessageBox>
-
 #include <string>
 #include <utility>
+
+#include "io/XMLDocument.hpp"
+#include "rows/RowType.hpp"
+#include "widgets/MainWindow.hpp"
 
 class QAbstractItemModel;
 class QAbstractItemView;
@@ -59,7 +59,6 @@ static const auto SIX = 6;
 static const auto SEVEN = 7;
 static const auto EIGHT = 8;
 
-
 auto get_model(QAbstractItemView& table) -> QAbstractItemModel&;
 
 void double_click_cell(QAbstractItemView& table, int row_number,
@@ -75,16 +74,15 @@ void open_text(MainWindow& main_window, const QString& song_text);
 
 // the name of voice_number in voice_names, or, past the end, a name no
 // fixture voice has
-auto get_fixture_voice_name(const QList<QString>& voice_names,
-                            int voice_number) -> std::string;
+auto get_fixture_voice_name(const QList<QString>& voice_names, int voice_number)
+    -> std::string;
 
 // the first element child of node named field_name
 auto get_xml_child(xmlNode& node, const char* field_name) -> xmlNode&;
 
 // adds one <note_name> per voice number, each referencing a voice by name
 void add_fixture_notes(xmlNode& chord_node, const char* notes_name,
-                       const char* note_name,
-                       const QList<QString>& voice_names,
+                       const char* note_name, const QList<QString>& voice_names,
                        const QList<int>& voice_numbers);
 
 // a <song> with a fixed gain, key, and tempo, so each fixture only spells out

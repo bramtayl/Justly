@@ -8,8 +8,8 @@
 #include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
 #include "widgets/ControlsColumn.hpp"
-#include "widgets/TableWithHeading.hpp"
 #include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
 
 namespace {
 
@@ -46,7 +46,8 @@ void show_notes(SwitchTable& switch_table, RowsModel<SubNote>& notes_model,
     show_model(switch_table, notes_model, row_type);
   }
   if (new_note_number >= 0) {
-    select_row_and_scroll_to(switch_table, notes_model.index(new_note_number, 0));
+    select_row_and_scroll_to(switch_table,
+                             notes_model.index(new_note_number, 0));
   }
 }
 

@@ -14,7 +14,7 @@ struct PitchAxis : public QWidget {
   const NotesScene& notes_scene;
 
   double origin_midi_number = DEFAULT_ORIGIN_MIDI_NUMBER;
-  
+
   QList<std::pair<double, QString>> midi_number_labels;
 
   PitchAxis(const NotesScene& notes_scene_input, QWidget& parent_widget);

@@ -65,9 +65,8 @@ template <VoiceInterface SubVoice>
   for (auto voice_number = first_voice_number;
        voice_number < first_voice_number + number_of_voices; ++voice_number) {
     const auto& voice = voices.at(voice_number);
-    const auto maybe_planned_note =
-        plan_voice(player, voice, voice.get_preview_midi_number(),
-                   SubVoice::is_pitched());
+    const auto maybe_planned_note = plan_voice(
+        player, voice, voice.get_preview_midi_number(), SubVoice::is_pitched());
     if (!maybe_planned_note.has_value()) {
       return false;
     }

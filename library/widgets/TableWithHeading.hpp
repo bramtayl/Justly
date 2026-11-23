@@ -40,9 +40,9 @@ template <typename Iterable>
     -> TableSelection;
 
 void select_rows_and_scroll_to(QAbstractItemView& item_view,
-                            const QModelIndex& first_index,
-                            const QModelIndex& last_index,
-                            const QModelIndex& scroll_index);
+                               const QModelIndex& first_index,
+                               const QModelIndex& last_index,
+                               const QModelIndex& scroll_index);
 
 void select_row_and_scroll_to(QAbstractItemView& item_view,
-                           const QModelIndex& row_index);
+                              const QModelIndex& row_index);

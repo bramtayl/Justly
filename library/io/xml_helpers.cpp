@@ -6,8 +6,9 @@ auto c_string_to_xml_string(const char* text) -> const xmlChar* {
 }
 
 auto xml_string_to_string(const xmlChar* text) -> std::string {
-  return {reinterpret_cast<  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
-      const char*>(text)};
+  return {
+      reinterpret_cast<  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+          const char*>(text)};
 }
 
 auto get_xml_name(const xmlNode& node) -> std::string {
@@ -49,8 +50,8 @@ auto xml_to_int(const xmlNode& element) -> int {
 }
 
 auto get_new_child(xmlNode& node, const char* const field_name) -> xmlNode& {
-  return get_reference(xmlNewChild(
-      &node, nullptr, c_string_to_xml_string(field_name), nullptr));
+  return get_reference(
+      xmlNewChild(&node, nullptr, c_string_to_xml_string(field_name), nullptr));
 }
 
 void set_xml_string(xmlNode& node, const char* const field_name,

@@ -12,8 +12,7 @@ const auto MAX_RELEASE_TIME = 6000;
 
 auto get_soundfont_id(FluidSynth& synth) -> int {
   const auto soundfont_id = fluid_synth_sfload(
-      synth.get(),
-      get_share_file("MS_Basic.sf3").toStdString().c_str(), 1);
+      synth.get(), get_share_file("MS_Basic.sf3").toStdString().c_str(), 1);
   Q_ASSERT(soundfont_id >= 0);
   return soundfont_id;
 }
@@ -73,13 +72,12 @@ auto get_actual_release_milliseconds(FluidSynth& synth,
   // some instruments combine several samples e.g. voices
   // check the max release on all voices
   [[maybe_unused]] const auto start_result =
-      fluid_synth_start(synth.get(), voice_group_id, preset_pointer,
-                        0, 0, PREVIEW_KEY, PREVIEW_VELOCITY);
+      fluid_synth_start(synth.get(), voice_group_id, preset_pointer, 0, 0,
+                        PREVIEW_KEY, PREVIEW_VELOCITY);
   Q_ASSERT(start_result == FLUID_OK);
 
   std::array<fluid_voice_t*, MAX_MATCHING_VOICES> voices{};
-  fluid_synth_get_voicelist(synth.get(), voices.data(),
-                            MAX_MATCHING_VOICES,
+  fluid_synth_get_voicelist(synth.get(), voices.data(), MAX_MATCHING_VOICES,
                             static_cast<int>(voice_group_id));
 
   auto release_milliseconds = 0.0;
@@ -112,8 +110,8 @@ auto get_some_programs(const bool is_pitched) -> const QList<Program>& {
     set_fluid_int(settings, "synth.polyphony", INTROSPECTION_POLYPHONY);
     FluidSynth synth(settings);
 
-    fluid_sfont_t* const soundfont_pointer = fluid_synth_get_sfont_by_id(
-        synth.get(), get_soundfont_id(synth));
+    fluid_sfont_t* const soundfont_pointer =
+        fluid_synth_get_sfont_by_id(synth.get(), get_soundfont_id(synth));
     Q_ASSERT(soundfont_pointer != nullptr);
 
     fluid_sfont_iteration_start(soundfont_pointer);

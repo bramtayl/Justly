@@ -40,10 +40,9 @@ auto claim_channel(QList<ChannelState>& channel_states, const Program& program,
   claimed->key_free_times.at(pitch.midi_number) = end_time;
   claimed->free_time =
       std::max(claimed->free_time, end_time + program.release_milliseconds);
-  return ChannelClaim{
-      .channel_number =
-          static_cast<int>(std::distance(channel_states.begin(), claimed)),
-      .is_new = is_new};
+  return ChannelClaim{.channel_number = static_cast<int>(
+                          std::distance(channel_states.begin(), claimed)),
+                      .is_new = is_new};
 }
 
 namespace {
@@ -133,18 +132,18 @@ void warn_frequency(QWidget& parent, const QString& message,
   if (is_pitched) {
     maybe_pitch = get_closest_midi(player, event);
   } else {
-    maybe_pitch = MidiPitch{.midi_number = static_cast<short>(
-                                song.unpitched_voices.at(voice_number)
-                                    .midi_number)};
+    maybe_pitch =
+        MidiPitch{.midi_number = static_cast<short>(
+                      song.unpitched_voices.at(voice_number).midi_number)};
   }
   if (!maybe_pitch.has_value()) {
     return std::nullopt;
   }
 
   const auto& voice =
-      is_pitched ? static_cast<const Voice&>(
-                       song.pitched_voices.at(voice_number))
-                 : song.unpitched_voices.at(voice_number);
+      is_pitched
+          ? static_cast<const Voice&>(song.pitched_voices.at(voice_number))
+          : song.unpitched_voices.at(voice_number);
   return PlannedNote{
       .program_pointer =
           &get_voice_program(get_some_programs(is_pitched), voice),
@@ -195,8 +194,7 @@ auto play_planned_notes(Player& player, const QList<PlannedNote>& notes)
       send_event_at(sequencer, event, start_time);
     }
 
-    fluid_event_noteon(event.get(), channel_number, midi_number,
-                       note.velocity);
+    fluid_event_noteon(event.get(), channel_number, midi_number, note.velocity);
     send_event_at(sequencer, event, start_time);
 
     fluid_event_noteoff(event.get(), channel_number, midi_number);
@@ -224,13 +222,12 @@ auto plan_voice(const Player& player, const Voice& voice,
     return std::nullopt;
   }
   const auto current_time = play_state.current_time;
-  return PlannedNote{
-      .program_pointer =
-          &get_voice_program(get_some_programs(is_pitched), voice),
-      .pitch = MidiPitch{.midi_number = midi_number},
-      .velocity = static_cast<short>(velocity),
-      .start_time = current_time,
-      .end_time = current_time + VOICE_PREVIEW_MILLISECONDS};
+  return PlannedNote{.program_pointer = &get_voice_program(
+                         get_some_programs(is_pitched), voice),
+                     .pitch = MidiPitch{.midi_number = midi_number},
+                     .velocity = static_cast<short>(velocity),
+                     .start_time = current_time,
+                     .end_time = current_time + VOICE_PREVIEW_MILLISECONDS};
 }
 
 auto play_note_events(Player& player, const Song& song,

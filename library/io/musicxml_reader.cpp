@@ -86,8 +86,7 @@ struct QuartersMath {
         reduced_denominator > MAX_PART) {
       throw get_rhythm_error();
     }
-    return {.numerator = reduced_numerator,
-            .denominator = reduced_denominator};
+    return {.numerator = reduced_numerator, .denominator = reduced_denominator};
   }
 
   [[nodiscard]] auto plus(const Quarters& first, const Quarters& second) const
@@ -138,8 +137,7 @@ struct QuartersMath {
       denominator *= DECIMAL_BASE;
     }
     const auto numerator = digits.isEmpty() ? 0 : digits.toLongLong();
-    return make(match.captured(1) == "-" ? -numerator : numerator,
-                denominator);
+    return make(match.captured(1) == "-" ? -numerator : numerator, denominator);
   }
 
   [[nodiscard]] auto get_rhythm_error() const -> ScoreError {
@@ -195,8 +193,8 @@ auto qHash(const WrittenPitch& pitch, const size_t seed = 0) -> size_t {
 
 auto get_chromatic_alter(const QString& accidental) -> std::optional<int> {
   static const QHash<QString, int> ALTERS = {
-      {"flat-flat", -2}, {"flat", -1},         {"natural", 0},
-      {"sharp", 1},      {"double-sharp", 2},  {"sharp-sharp", 2},
+      {"flat-flat", -2},    {"flat", -1},        {"natural", 0},
+      {"sharp", 1},         {"double-sharp", 2}, {"sharp-sharp", 2},
       {"natural-flat", -1}, {"natural-sharp", 1}};
   const auto found = ALTERS.constFind(accidental);
   if (found == ALTERS.cend()) {
@@ -224,9 +222,8 @@ auto get_arrow_spelling(const QString& accidental) -> std::optional<Spelling> {
 }
 
 auto get_step_halfsteps(const QChar step) -> std::optional<int> {
-  static const QHash<QChar, int> HALFSTEPS = {{'C', 0}, {'D', 2}, {'E', 4},
-                                              {'F', 5}, {'G', 7}, {'A', 9},
-                                              {'B', 11}};
+  static const QHash<QChar, int> HALFSTEPS = {
+      {'C', 0}, {'D', 2}, {'E', 4}, {'F', 5}, {'G', 7}, {'A', 9}, {'B', 11}};
   const auto found = HALFSTEPS.constFind(step);
   if (found == HALFSTEPS.cend()) {
     return std::nullopt;
@@ -237,10 +234,10 @@ auto get_step_halfsteps(const QChar step) -> std::optional<int> {
 // the quarter notes in a beat unit, like 1 for "quarter"
 auto get_beat_unit_quarters(const QString& beat_unit) -> std::optional<double> {
   static const QHash<QString, double> QUARTERS = {
-      {"maxima", 32},    {"long", 16},          {"breve", 8},
-      {"whole", 4},      {"half", 2},           {"quarter", 1},
-      {"eighth", 0.5},   {"16th", 0.25},        {"32nd", 0.125},
-      {"64th", 0.0625},  {"128th", 0.03125},    {"256th", 0.015625},
+      {"maxima", 32},       {"long", 16},          {"breve", 8},
+      {"whole", 4},         {"half", 2},           {"quarter", 1},
+      {"eighth", 0.5},      {"16th", 0.25},        {"32nd", 0.125},
+      {"64th", 0.0625},     {"128th", 0.03125},    {"256th", 0.015625},
       {"512th", 0.0078125}, {"1024th", 0.00390625}};
   const auto found = QUARTERS.constFind(beat_unit.trimmed());
   if (found == QUARTERS.cend()) {
@@ -280,7 +277,8 @@ auto read_metronome(xmlNode& metronome) -> std::optional<double> {
 }
 
 auto read_sound_tempo(const xmlNode& sound) -> std::optional<double> {
-  const auto maybe_tempo = to_maybe_double(get_attribute_qstring(sound, "tempo"));
+  const auto maybe_tempo =
+      to_maybe_double(get_attribute_qstring(sound, "tempo"));
   // a tempo of 0 doesn't say anything
   if (!maybe_tempo.has_value() || *maybe_tempo == 0) {
     return std::nullopt;
@@ -350,7 +348,9 @@ struct WrittenPart {
 
 class PartReader {
  public:
-  explicit PartReader(PartInfo info_input) { part.info = std::move(info_input); }
+  explicit PartReader(PartInfo info_input) {
+    part.info = std::move(info_input);
+  }
 
   auto read(xmlNode& part_node) -> WrittenPart {
     auto measure_index = 0;
@@ -372,8 +372,7 @@ class PartReader {
   // the arrow spelling of each tie in progress
   QHash<WrittenPitch, std::optional<Spelling>> tied_spellings;
 
-  [[nodiscard]] auto get_transposition(const int staff) const
-      -> Transposition {
+  [[nodiscard]] auto get_transposition(const int staff) const -> Transposition {
     return transpositions.value(staff, transpositions.value(0));
   }
 
@@ -399,9 +398,9 @@ class PartReader {
       transposition.chromatic = static_cast<qint64>(std::clamp(
           *maybe_chromatic, -1.0 * MAX_TRANSPOSITION, 1.0 * MAX_TRANSPOSITION));
     }
-    transposition.octave_change = std::clamp(
-        get_child_text(transpose, "octave-change").toInt(),
-        -MAX_TRANSPOSITION, MAX_TRANSPOSITION);
+    transposition.octave_change =
+        std::clamp(get_child_text(transpose, "octave-change").toInt(),
+                   -MAX_TRANSPOSITION, MAX_TRANSPOSITION);
     transpositions[get_attribute_qstring(transpose, "number").toInt()] =
         transposition;
   }
@@ -419,8 +418,7 @@ class PartReader {
       if (name == "divisions") {
         // positive, by the schema
         const auto maybe_divisions = math.parse(get_qstring_content(child));
-        Q_ASSERT(maybe_divisions.has_value() &&
-                 maybe_divisions->numerator > 0);
+        Q_ASSERT(maybe_divisions.has_value() && maybe_divisions->numerator > 0);
         divisions = *maybe_divisions;
       } else if (name == "staves") {
         part.number_of_staves =
@@ -445,8 +443,8 @@ class PartReader {
 
   // nullopt for notes that don't sound, like grace notes and rests, which
   // still take up time
-  auto read_note(xmlNode& note_node, Quarters& cursor,
-                 Quarters& chord_offset) -> std::optional<WrittenNote> {
+  auto read_note(xmlNode& note_node, Quarters& cursor, Quarters& chord_offset)
+      -> std::optional<WrittenNote> {
     if (find_child(note_node, "grace") != nullptr) {
       return std::nullopt;
     }
@@ -533,11 +531,11 @@ class PartReader {
         in_order.push_back(&note);
       }
     }
-    std::ranges::stable_sort(in_order, [](const WrittenNote* const first,
-                                          const WrittenNote* const second)
-                                           -> bool {
-      return first->offset < second->offset;
-    });
+    std::ranges::stable_sort(in_order,
+                             [](const WrittenNote* const first,
+                                const WrittenNote* const second) -> bool {
+                               return first->offset < second->offset;
+                             });
     QHash<WrittenPitch, std::optional<Spelling>> in_effect;
     for (auto* const note_pointer : in_order) {
       auto& note = *note_pointer;
@@ -703,10 +701,10 @@ auto combine_ties(const QList<PlayedNote>& played_notes, QuartersMath& math)
     notes.push_back(note);
   }
   // sorted by staff, so voices are numbered in staff order
-  std::ranges::stable_sort(notes, [](const ScoreNote& first,
-                                     const ScoreNote& second) -> bool {
-    return first.staff < second.staff;
-  });
+  std::ranges::stable_sort(
+      notes, [](const ScoreNote& first, const ScoreNote& second) -> bool {
+        return first.staff < second.staff;
+      });
   return notes;
 }
 
@@ -780,8 +778,7 @@ auto read_score_bytes(const QString& filename) -> QByteArray {
   }
   const auto missing_score_error = ScoreError{
       ReadScore::tr("The compressed score doesn't say where its score is")};
-  const auto maybe_container =
-      read_zip_entry(bytes, "META-INF/container.xml");
+  const auto maybe_container = read_zip_entry(bytes, "META-INF/container.xml");
   if (!maybe_container.has_value()) {
     throw missing_score_error;
   }
@@ -792,9 +789,8 @@ auto read_score_bytes(const QString& filename) -> QByteArray {
     throw missing_score_error;
   }
   // the first rootfile is the score
-  auto& rootfile = get_reference(
-      find_child(get_reference(find_child(get_root(container), "rootfiles")),
-                 "rootfile"));
+  auto& rootfile = get_reference(find_child(
+      get_reference(find_child(get_root(container), "rootfiles")), "rootfile"));
   const auto maybe_score = read_zip_entry(
       bytes, get_attribute_qstring(rootfile, "full-path").toUtf8());
   if (!maybe_score.has_value()) {
@@ -840,7 +836,8 @@ auto read_score(const QString& filename) -> ReadScore {
   QList<WrittenPart> parts;
   for (auto& part_node : get_xml_children(score)) {
     if (get_xml_name(part_node) == "part") {
-      PartReader reader(part_infos.value(get_attribute_qstring(part_node, "id")));
+      PartReader reader(
+          part_infos.value(get_attribute_qstring(part_node, "id")));
       parts.push_back(reader.read(part_node));
     }
   }
@@ -881,7 +878,8 @@ auto read_score(const QString& filename) -> ReadScore {
   Quarters start;
   for (const auto index : order) {
     math.measure_number = numbers.at(index);
-    result.measure_numbers.push_back({.time = start, .value = numbers.at(index)});
+    result.measure_numbers.push_back(
+        {.time = start, .value = numbers.at(index)});
     for (auto part_index = 0; part_index < parts.size(); ++part_index) {
       const auto& part = parts.at(part_index);
       if (index >= part.measures.size()) {

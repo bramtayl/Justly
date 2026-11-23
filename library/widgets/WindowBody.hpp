@@ -30,4 +30,5 @@ struct WindowBody : public QWidget {
   Q_DECLARE_TR_FUNCTIONS(WindowBody)
 };
 
-[[nodiscard]] auto get_row_after_selection(const WindowBody& window_body) -> int;
+[[nodiscard]] auto get_row_after_selection(const WindowBody& window_body)
+    -> int;

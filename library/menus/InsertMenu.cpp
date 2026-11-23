@@ -52,11 +52,11 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
 }  // namespace
 
 void add_insert_row(WindowBody& window_body, const int row_number) {
-  window_body.undo_stack.push(
-      apply_to_current_model(window_body.table_with_heading.switch_table,
-                        [row_number](auto& rows_model) -> QUndoCommand* {
-                          return make_insert_command(rows_model, row_number);
-                        }));
+  window_body.undo_stack.push(apply_to_current_model(
+      window_body.table_with_heading.switch_table,
+      [row_number](auto& rows_model) -> QUndoCommand* {
+        return make_insert_command(rows_model, row_number);
+      }));
 }
 
 void add_insert_modulation(WindowBody& window_body, const int row_number) {
@@ -90,7 +90,8 @@ InsertMenu::InsertMenu(WindowBody& window_body)
 
   QObject::connect(&insert_after_action, &QAction::triggered, this,
                    [&window_body]() -> auto {
-                     add_insert_row(window_body, get_row_after_selection(window_body));
+                     add_insert_row(window_body,
+                                    get_row_after_selection(window_body));
                    });
 
   QObject::connect(

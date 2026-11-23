@@ -38,7 +38,7 @@ template <NoteInterface SubNote>
 }
 
 auto get_row_number_at_time(const QList<double>& row_start_times,
-                              const double time_milliseconds) -> int {
+                            const double time_milliseconds) -> int {
   // callers skip empty timelines, and the first row starts at 0
   Q_ASSERT(!row_start_times.empty());
   Q_ASSERT(time_milliseconds >= row_start_times.front());
@@ -70,7 +70,7 @@ auto get_note_event_number_at_position(const NotesScene& notes_scene,
 }
 
 auto get_row_number_at_position(const NotesScene& notes_scene,
-                                  const QPoint& viewport_position) -> int {
+                                const QPoint& viewport_position) -> int {
   // if you click a note, the chord containing the note, even if a new row
   // already started
   const auto maybe_note_event_number =
@@ -91,7 +91,7 @@ auto is_showing_timeline(const NotesScene& notes_scene) -> bool {
 }
 
 void select_timeline_rows(NotesScene& notes_scene, const int from_row_number,
-                       const int to_row_number) {
+                          const int to_row_number) {
   Q_ASSERT(is_showing_timeline(notes_scene));
   auto& switch_table = notes_scene.window_body.table_with_heading.switch_table;
   const auto number_of_rows =
@@ -104,8 +104,7 @@ void select_timeline_rows(NotesScene& notes_scene, const int from_row_number,
   // for performance, skip if the right rows are already selected
   if (!get_selection_model(switch_table).selection().empty()) {
     const auto& range = get_selected_range(switch_table);
-    if (range.top() == first_row_number &&
-        range.bottom() == last_row_number) {
+    if (range.top() == first_row_number && range.bottom() == last_row_number) {
       return;
     }
   }
@@ -123,7 +122,7 @@ void select_timeline_rows(NotesScene& notes_scene, const int from_row_number,
 // because move_playhead_maybe_scroll can be called after a table selection
 // doing so would override user selection
 void select_timeline_row_at_time(NotesScene& notes_scene,
-                              const double time_milliseconds) {
+                                 const double time_milliseconds) {
   Q_ASSERT(is_showing_timeline(notes_scene));
   const auto row_number =
       get_row_number_at_time(notes_scene.row_start_times, time_milliseconds);
@@ -181,12 +180,13 @@ void highlight_selected_notes(NotesScene& notes_scene) {
     auto& note_bar = get_reference(note_bars.at(event_index));
     const auto& event = note_events.at(event_index);
     const auto is_selected =
-        is_timeline_selection ? in_selected_rows(selection, event.chord_number)
-                           : is_note_selection &&
-                                 event.chord_number == selection.chord_number &&
-                                 event.is_pitched ==
-                                     (row_type == RowType::pitched_note_type) &&
-                                 in_selected_rows(selection, event.note_number);
+        is_timeline_selection
+            ? in_selected_rows(selection, event.chord_number)
+            : is_note_selection &&
+                  event.chord_number == selection.chord_number &&
+                  event.is_pitched ==
+                      (row_type == RowType::pitched_note_type) &&
+                  in_selected_rows(selection, event.note_number);
     if (is_selected) {
       auto highlight_pen =
           QPen(notes_scene.palette().color(QPalette::WindowText),
@@ -501,7 +501,7 @@ void update_playhead_position(NotesScene& notes_scene) {
                                notes_scene.playhead_end_milliseconds);
     if (select_timeline_row) {
       select_timeline_row_at_time(notes_scene,
-                               notes_scene.playhead_end_milliseconds);
+                                  notes_scene.playhead_end_milliseconds);
     }
     return;
   }
@@ -567,7 +567,7 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
             get_row_number_at_position(*this, mouse_event.pos());
         if (is_showing_timeline(*this)) {
           select_timeline_rows(*this, drag_start_row_number,
-                            drag_start_row_number);
+                               drag_start_row_number);
         }
       }
       // while in note mode, clicking directly on a note bar also selects

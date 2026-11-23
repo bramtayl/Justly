@@ -1,17 +1,18 @@
+#include "SaveRecoveryTests.hpp"
+
 #include <QDoubleSpinBox>
 #include <QtGui/QCloseEvent>
+#include <QtGui/QUndoStack>
 #include <QtTest/QSignalSpy>
 
-#include "SaveRecoveryTests.hpp"
 #include "io/song_file.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "sound/Player.hpp"
+#include "widgets/ControlsColumn.hpp"
+#include "widgets/SpinBoxes.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
-#include <QtGui/QUndoStack>
-#include "widgets/ControlsColumn.hpp"
-#include "widgets/SpinBoxes.hpp"
 
 void SaveRecoveryTests::test_save() {
   auto& window_body = main_window.window_body;

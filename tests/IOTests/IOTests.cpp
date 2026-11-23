@@ -1,17 +1,18 @@
-#include <QtGui/QFileOpenEvent>
-
 #include "IOTests.hpp"
+
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
+#include <QtGui/QFileOpenEvent>
+#include <QtGui/QUndoStack>
+
+#include "io/FileOpener.hpp"
+#include "io/XMLDocument.hpp"
 #include "io/song_file.hpp"
 #include "io/xml_helpers.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QTemporaryFile>
-#include <QtGui/QUndoStack>
-#include "io/FileOpener.hpp"
-#include "io/XMLDocument.hpp"
 
 // regression test: FluidDriver's move-assignment must free
 // any audio driver it already owns before taking on a new one, and must be a

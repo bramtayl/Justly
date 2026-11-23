@@ -1,4 +1,5 @@
 #include "MeasureOrderTests.hpp"
+
 #include "io/measure_order.hpp"
 
 Q_DECLARE_METATYPE(QList<MeasureMarks>)
@@ -73,13 +74,11 @@ void MeasureOrderTests::test_measure_order_data() {
                                     backward_repeat(), plain()})
                           << QList({0, 1, 2, 1, 2, 3});
   QTest::newRow("repeat from the start")
-      << QList({plain(), backward_repeat(), plain()})
-      << QList({0, 1, 0, 1, 2});
-  QTest::newRow("repeat times") << QList({backward_repeat(3)})
-                                << QList({0, 0, 0});
+      << QList({plain(), backward_repeat(), plain()}) << QList({0, 1, 0, 1, 2});
+  QTest::newRow("repeat times")
+      << QList({backward_repeat(3)}) << QList({0, 0, 0});
   QTest::newRow("repeats in a row")
-      << QList({backward_repeat(), backward_repeat()})
-      << QList({0, 0, 1, 1});
+      << QList({backward_repeat(), backward_repeat()}) << QList({0, 0, 1, 1});
   QTest::newRow("endings") << QList({forward_repeat(), ending({1}, true),
                                      ending({2}, false)})
                            << QList({0, 1, 0, 2});
@@ -90,9 +89,8 @@ void MeasureOrderTests::test_measure_order_data() {
                            << QList({0, 1, 0, 1});
   QTest::newRow("da capo al fine")
       << QList({fine(), plain(), jump(Jump::da_capo)}) << QList({0, 1, 2, 0});
-  QTest::newRow("dal segno")
-      << QList({plain(), segno(), jump(Jump::dal_segno)})
-      << QList({0, 1, 2, 1, 2});
+  QTest::newRow("dal segno") << QList({plain(), segno(), jump(Jump::dal_segno)})
+                             << QList({0, 1, 2, 1, 2});
   QTest::newRow("dal segno al coda")
       << QList({segno(), to_coda(), jump(Jump::dal_segno), coda()})
       << QList({0, 1, 2, 0, 1, 3});

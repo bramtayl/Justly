@@ -1,17 +1,18 @@
+#include "PianoRollTests.hpp"
+
 #include <QDockWidget>
+#include <QtGui/QUndoStack>
 #include <QtWidgets/QGraphicsItem>
 #include <QtWidgets/QGraphicsView>
 
-#include "PianoRollTests.hpp"
 #include "io/song_file.hpp"
 #include "io/xml_helpers.hpp"
 #include "menus/SongMenuBar.hpp"
+#include "piano_roll/NotesScene.hpp"
+#include "piano_roll/PianoRollWidget.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
-#include <QtGui/QUndoStack>
-#include "piano_roll/NotesScene.hpp"
-#include "piano_roll/PianoRollWidget.hpp"
 
 namespace {
 // checks that exactly the events matching the given criteria (mirroring

@@ -1,19 +1,20 @@
+#include "MusicXMLTests.hpp"
+
+#include <QtCore/QTemporaryFile>
 #include <QtWidgets/QDoubleSpinBox>
 #include <QtWidgets/QLabel>
 
-#include "MusicXMLTests.hpp"
-#include "io/song_file.hpp"
-#include "io/xml_helpers.hpp"
-#include "menus/SongMenuBar.hpp"
-#include "widgets/SwitchTable.hpp"
-#include "widgets/TableWithHeading.hpp"
-#include "widgets/WindowBody.hpp"
-#include <QtCore/QTemporaryFile>
 #include "io/XMLChildren.hpp"
 #include "io/XMLDocument.hpp"
 #include "io/measure_order.hpp"
+#include "io/song_file.hpp"
+#include "io/xml_helpers.hpp"
+#include "menus/SongMenuBar.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/SpinBoxes.hpp"
+#include "widgets/SwitchTable.hpp"
+#include "widgets/TableWithHeading.hpp"
+#include "widgets/WindowBody.hpp"
 
 namespace {
 
@@ -33,8 +34,7 @@ void MusicXMLTests::test_musicxml_data() {
   QTest::newRow("repeats") << "Saltarello.musicxml" << SALTARELLO_ROWS;
   // grace notes have no duration, so they're left out
   QTest::newRow("grace notes") << "MozartPianoSonata.musicxml" << 24;
-  QTest::newRow("fractional divisions") << "fractional_divisions.musicxml"
-                                        << 1;
+  QTest::newRow("fractional divisions") << "fractional_divisions.musicxml" << 1;
   // a tie-stop doesn't need a matching tie-start
   QTest::newRow("orphan tie") << "orphan_tie.musicxml" << 1;
   // an A clarinet's key sounds transposed, like its notes, so it matches the
@@ -408,9 +408,8 @@ void MusicXMLTests::test_musicxml_inline_error_data() {
 void MusicXMLTests::test_musicxml_schema_error() {
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
-  temp_file.write(make_musicxml(get_divisions(),
-                                R"(<sound tempo="-60"/>)" +
-                                    make_pitch_note("", "1"))
+  temp_file.write(make_musicxml(get_divisions(), R"(<sound tempo="-60"/>)" +
+                                                     make_pitch_note("", "1"))
                       .toStdString()
                       .c_str());
   temp_file.close();
@@ -533,8 +532,7 @@ void MusicXMLTests::test_musicxml_accidentals_data() {
   QTest::newRow("harmonic seventh")
       << c_major << make_spelled_note("B", "4", "-1", "flat-down")
       << Interval(Rational(7, 4));
-  QTest::newRow("el") << c_major
-                      << make_spelled_note("B", "4", "-1", "flat-up")
+  QTest::newRow("el") << c_major << make_spelled_note("B", "4", "-1", "flat-up")
                       << Interval(Rational(324, 175));
   QTest::newRow("natural with 7")
       << c_major << make_spelled_note("B", "4", "", "natural-down")
@@ -593,8 +591,7 @@ void MusicXMLTests::test_musicxml_accidentals_data() {
   QTest::newRow("tie continues across the barline")
       << c_major
       << make_spelled_note("B", "4", "-1", "flat-down", "start") +
-             get_next_measure() +
-             make_spelled_note("B", "4", "-1", "", "stop")
+             get_next_measure() + make_spelled_note("B", "4", "-1", "", "stop")
       << Interval(Rational(7, 4));
   // an alter can't hold a 7 or el, so files leave it out or get it wrong,
   // and an arrow's accidental spells the note instead
@@ -814,19 +811,18 @@ void MusicXMLTests::test_musicxml_jumps_data() {
   QTest::addColumn<QString>("body");
   QTest::addColumn<QList<int>>("expected_measures");
 
-  const auto segno =
-      QString("<direction><direction-type><segno/></direction-type></direction>");
-  const auto coda =
-      QString("<direction><direction-type><coda/></direction-type></direction>");
+  const auto segno = QString(
+      "<direction><direction-type><segno/></direction-type></direction>");
+  const auto coda = QString(
+      "<direction><direction-type><coda/></direction-type></direction>");
 
   QTest::newRow("da capo") << make_measures({"", get_words("D.C.")})
                            << QList<int>({1, 2, 1, 2});
   QTest::newRow("da capo al fine")
       << make_measures({get_words("Fine"), "", get_words("D.C. al Fine")})
       << QList<int>({1, 2, 3, 1});
-  QTest::newRow("dal segno")
-      << make_measures({"", segno, get_words("D.S.")})
-      << QList<int>({1, 2, 3, 2, 3});
+  QTest::newRow("dal segno") << make_measures({"", segno, get_words("D.S.")})
+                             << QList<int>({1, 2, 3, 2, 3});
   QTest::newRow("dal segno al coda")
       << make_measures(
              {segno, get_words("To Coda"), get_words("D.S. al Coda"), coda})
@@ -959,8 +955,7 @@ void MusicXMLTests::test_musicxml_ties_in_voices() {
       "<backup><duration>16</duration></backup>"
       "<note><rest/><duration>1</duration><voice>2</voice></note>" +
       make_note("B", "3", "start", "2") +
-      make_note("B", "4", "stop start", "2") +
-      make_note("B", "8", "stop", "2");
+      make_note("B", "4", "stop start", "2") + make_note("B", "8", "stop", "2");
 
   QTemporaryFile temp_file;
   QVERIFY(temp_file.open());
@@ -1001,14 +996,13 @@ void MusicXMLTests::test_measure_marks_data() const {
   QTest::addColumn<QStringList>("expected_measures");
   QTest::addColumn<QString>("error_message");
 
-  const auto segno =
-      QString("<direction><direction-type><segno/></direction-type></direction>");
-  const auto coda =
-      QString("<direction><direction-type><coda/></direction-type></direction>");
+  const auto segno = QString(
+      "<direction><direction-type><segno/></direction-type></direction>");
+  const auto coda = QString(
+      "<direction><direction-type><coda/></direction-type></direction>");
   const auto add_row = [](const char* name, const QList<QString>& extras,
                           const QList<int>& expected) -> void {
-    QTest::newRow(name) << make_musicxml(get_divisions(),
-                                         make_measures(extras))
+    QTest::newRow(name) << make_musicxml(get_divisions(), make_measures(extras))
                         << to_strings(expected) << QString();
   };
 
@@ -1033,20 +1027,23 @@ void MusicXMLTests::test_measure_marks_data() const {
           {R"(<barline><repeat direction="backward" times="3"/></barline>)"},
           {1, 1, 1});
   add_row("dal segno without a segno", {get_words("D.S.")}, {});
-  add_row("endings for two passes",
-          {get_forward_repeat(),
-           R"(<barline location="left"><ending number="1, 2" type="start"/></barline>
+  add_row(
+      "endings for two passes",
+      {get_forward_repeat(),
+       R"(<barline location="left"><ending number="1, 2" type="start"/></barline>
               <barline location="right"><ending number="1, 2" type="stop"/>
               <repeat direction="backward"/></barline>)",
-           R"(<barline location="left"><ending number="3" type="start"/></barline>
+       R"(<barline location="left"><ending number="3" type="start"/></barline>
               <barline location="right"><ending number="3" type="discontinue"/></barline>)"},
-          {1, 2, 1, 2, 1, 3});
+      {1, 2, 1, 2, 1, 3});
 
   QTest::newRow("too many repeat times")
       << make_musicxml(
              get_divisions(),
-             make_measures({QString(R"(<barline><repeat direction="backward" times="%1"/></barline>)")
-                                .arg(get_huge_number())}))
+             make_measures(
+                 {QString(
+                      R"(<barline><repeat direction="backward" times="%1"/></barline>)")
+                      .arg(get_huge_number())}))
       << QStringList() << "The repeat in measure 1 plays more than 100 times";
 
   // jumps are often only written in the top part, but every part follows them
@@ -1062,15 +1059,14 @@ void MusicXMLTests::test_measure_marks_data() const {
         .arg(part_id, get_divisions(),
              make_measures({"", last_measure_extras}));
   };
-  QTest::newRow("jump in one part")
-      << QString(R"(
+  QTest::newRow("jump in one part") << QString(R"(
 <score-partwise version="4.0">
   <part-list>
     <score-part id="P1"><part-name>P1</part-name></score-part>
     <score-part id="P2"><part-name>P2</part-name></score-part>
-  </part-list>)") + make_part("P1", "") +
-             make_part("P2", get_words("D.C.")) + "</score-partwise>"
-      << to_strings({1, 2, 1, 2}) << QString();
+  </part-list>)") + make_part("P1", "") + make_part("P2", get_words("D.C.")) +
+                                           "</score-partwise>"
+                                    << to_strings({1, 2, 1, 2}) << QString();
 
   // the orders music21 played them in, before Justly read scores itself
   const auto add_file_row = [this](const char* file_name,
@@ -1082,8 +1078,8 @@ void MusicXMLTests::test_measure_marks_data() const {
   };
   add_file_row("Saltarello.musicxml",
                to_strings({1,  2,  3,  4,  5,  6,  7,  8,  1,  2,  3,  4,
-                5,  6,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18,
-                19, 20, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22}));
+                           5,  6,  9,  10, 11, 12, 13, 14, 15, 16, 17, 18,
+                           19, 20, 11, 12, 13, 14, 15, 16, 17, 18, 21, 22}));
   add_file_row("MozartPianoSonata.musicxml",
                to_strings({98, 99, 100, 101, 102}));
   add_file_row("percussion.musicxml", to_strings({1, 2}));
@@ -1114,9 +1110,10 @@ void MusicXMLTests::test_measure_marks() {
   // the written numbers of the first part's measures
   QStringList numbers;
   const auto root_children = get_xml_children(get_root(document));
-  const auto first_part = std::ranges::find_if(
-      root_children,
-      [](const xmlNode& child) -> bool { return get_xml_name(child) == "part"; });
+  const auto first_part =
+      std::ranges::find_if(root_children, [](const xmlNode& child) -> bool {
+        return get_xml_name(child) == "part";
+      });
   QVERIFY(first_part != XMLChildren::end());
   for (auto& measure : get_xml_children(*first_part)) {
     numbers.push_back(QString::fromStdString(

@@ -53,8 +53,7 @@ auto find_end_record(const QByteArray& zip) -> std::optional<qsizetype> {
   return std::nullopt;
 }
 
-auto inflate_raw(const QByteArray& compressed,
-                 const quint32 uncompressed_size)
+auto inflate_raw(const QByteArray& compressed, const quint32 uncompressed_size)
     -> std::optional<QByteArray> {
   if (!xml_bytes_size_is_safe(uncompressed_size)) {
     return std::nullopt;

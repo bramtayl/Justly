@@ -20,8 +20,7 @@ auto get_letters(const QString& text) -> QString {
 
 void read_words(MeasureMarks& marks, const QString& words) {
   static const QRegularExpression DA_CAPO("^(dc|dacapo)(al(fine|coda))?$");
-  static const QRegularExpression DAL_SEGNO(
-      "^(ds|dalsegno)(al(fine|coda))?$");
+  static const QRegularExpression DAL_SEGNO("^(ds|dalsegno)(al(fine|coda))?$");
   const auto letters = get_letters(words);
   if (DA_CAPO.match(letters).hasMatch()) {
     marks.jump = Jump::da_capo;
@@ -61,11 +60,11 @@ auto read_count(const QString& text) -> std::optional<int> {
   if (is_int) {
     return count;
   }
-  const auto is_digits = !text.trimmed().isEmpty() &&
-                         std::ranges::all_of(text.trimmed(),
-                                             [](const QChar character) -> bool {
-                                               return character.isDigit();
-                                             });
+  const auto is_digits =
+      !text.trimmed().isEmpty() &&
+      std::ranges::all_of(text.trimmed(), [](const QChar character) -> bool {
+        return character.isDigit();
+      });
   if (is_digits) {
     return MAX_REPEAT_TIMES + 1;
   }
@@ -168,10 +167,9 @@ void find_to_coda(QList<MeasureMarks>& measures) {
   const auto first_coda = std::ranges::find_if(
       measures, [](const MeasureMarks& marks) -> bool { return marks.coda; });
   if (first_coda == measures.end() ||
-      std::ranges::none_of(std::next(first_coda), measures.end(),
-                           [](const MeasureMarks& marks) -> bool {
-                             return marks.coda;
-                           })) {
+      std::ranges::none_of(
+          std::next(first_coda), measures.end(),
+          [](const MeasureMarks& marks) -> bool { return marks.coda; })) {
     return;
   }
   first_coda->coda = false;
@@ -260,9 +258,8 @@ auto find_segno(const QList<MeasureMarks>& measures, const int jump_index)
     }
   }
   const auto found = std::ranges::find_if(
-      measures, [](const MeasureMarks& measure) -> bool {
-        return measure.segno;
-      });
+      measures,
+      [](const MeasureMarks& measure) -> bool { return measure.segno; });
   if (found == measures.cend()) {
     return std::nullopt;
   }
@@ -302,8 +299,8 @@ auto read_measure_marks(xmlNode& score) -> ReadMeasureMarks {
                 ReadMeasureMarks::tr(
                     "The repeat in measure %1 plays more than %2 times")
                     .arg(QString::fromStdString(
-                             get_maybe_attribute(measure, "number")
-                                 .value_or(std::to_string(index + 1))))
+                        get_maybe_attribute(measure, "number")
+                            .value_or(std::to_string(index + 1))))
                     .arg(MAX_REPEAT_TIMES);
             return result;
           }
@@ -348,9 +345,8 @@ auto get_measure_order(const QList<MeasureMarks>& measures)
     const auto& measure = measures.at(index);
     const auto& maybe_ending = endings.at(index);
     if (maybe_ending.has_value()) {
-      const auto plays = after_jump
-                             ? maybe_ending->is_last
-                             : measure.ending_numbers.contains(pass);
+      const auto plays = after_jump ? maybe_ending->is_last
+                                    : measure.ending_numbers.contains(pass);
       if (!plays) {
         index = maybe_ending->last_index + 1;
         continue;
@@ -380,10 +376,10 @@ auto get_measure_order(const QList<MeasureMarks>& measures)
     }
 
     // a backward repeat in an ending plays as many passes as its set has
-    const auto times =
-        current_ending.has_value()
-            ? std::max(measure.backward_repeat_times, current_ending->set_passes)
-            : measure.backward_repeat_times;
+    const auto times = current_ending.has_value()
+                           ? std::max(measure.backward_repeat_times,
+                                      current_ending->set_passes)
+                           : measure.backward_repeat_times;
     if (measure.backward_repeat_times > 0 && !after_jump && pass < times) {
       ++pass;
       index = section_start;

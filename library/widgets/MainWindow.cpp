@@ -148,7 +148,7 @@ MainWindow::MainWindow()
               is_chord(window_body.song.timeline.at(index.row()))) {
             show_table(song_menu_bar, window_body,
                        (is_pitched_notes ? RowType::pitched_note_type
-                                   : RowType::unpitched_note_type),
+                                         : RowType::unpitched_note_type),
                        index.row(), piano_roll_widget);
           }
         }

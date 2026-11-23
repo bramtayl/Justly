@@ -26,20 +26,20 @@ auto get_model(QAbstractItemView& table) -> QAbstractItemModel& {
 }
 
 void double_click_cell(QAbstractItemView& table, const int row_number,
-                              const int column_number) {
+                       const int column_number) {
   table.doubleClicked(get_model(table).index(row_number, column_number));
 }
 
-void select_cell(QAbstractItemView& table, const int row,
-                        const int column) {
+void select_cell(QAbstractItemView& table, const int row, const int column) {
   get_selection_model(table).select(get_model(table).index(row, column),
                                     SELECT_AND_CLEAR);
 }
 
 void switch_to(MainWindow& main_window, const RowType row_type,
-                      const int chord_number) {
+               const int chord_number) {
   // not auto& to avoid unused include warning
-  SwitchTable& switch_table = main_window.window_body.table_with_heading.switch_table;
+  SwitchTable& switch_table =
+      main_window.window_body.table_with_heading.switch_table;
   switch (row_type) {
     case RowType::timeline_type:
       QVERIFY(chord_number == -1);
@@ -85,15 +85,14 @@ void open_text(MainWindow& main_window, const QString& song_text) {
 // the name of voice_number in voice_names, or, past the end, a name no
 // fixture voice has
 auto get_fixture_voice_name(const QList<QString>& voice_names,
-                                   const int voice_number) -> std::string {
+                            const int voice_number) -> std::string {
   return voice_number < voice_names.size()
              ? voice_names.at(voice_number).toStdString()
              : "Missing";
 }
 
 // the first element child of node named field_name
-auto get_xml_child(xmlNode& node, const char* const field_name)
-    -> xmlNode& {
+auto get_xml_child(xmlNode& node, const char* const field_name) -> xmlNode& {
   xmlNode* found_pointer = nullptr;
   for (auto& child : get_xml_children(node)) {
     if (get_xml_name(child) == field_name) {
@@ -106,9 +105,9 @@ auto get_xml_child(xmlNode& node, const char* const field_name)
 
 // adds one <note_name> per voice number, each referencing a voice by name
 void add_fixture_notes(xmlNode& chord_node, const char* const notes_name,
-                              const char* const note_name,
-                              const QList<QString>& voice_names,
-                              const QList<int>& voice_numbers) {
+                       const char* const note_name,
+                       const QList<QString>& voice_names,
+                       const QList<int>& voice_numbers) {
   // an empty list omits that note type from the chord
   if (voice_numbers.isEmpty()) {
     return;
@@ -180,9 +179,8 @@ auto make_voice_song_document(
 
 // the first <row_name> in the song's <rows_name>, for tests that add fields
 // to it
-auto get_first_row(const XMLDocument& document,
-                          const char* const rows_name,
-                          const char* const row_name) -> xmlNode& {
+auto get_first_row(const XMLDocument& document, const char* const rows_name,
+                   const char* const row_name) -> xmlNode& {
   return get_xml_child(get_xml_child(get_root(document), rows_name), row_name);
 }
 
@@ -234,8 +232,7 @@ auto find_top_level_file_dialog() -> QFileDialog* {
 // exercising FileMenu's dialog-accept lambdas (maybe_choose_file and
 // whatever it hands the selected path to) instead of only the reject path
 // test_file_dialog_cleanup drives
-void accept_file_dialog_later(QWidget& parent,
-                                     const QString& file_path) {
+void accept_file_dialog_later(QWidget& parent, const QString& file_path) {
   auto& timer =  // NOLINT(cppcoreguidelines-owning-memory)
       *(new QTimer(&parent));
   timer.setSingleShot(true);
@@ -257,9 +254,8 @@ void accept_file_dialog_later(QWidget& parent,
   timer.start(WAIT_TIME);
 }
 
-
 void close_message_later(QWidget& parent, bool& waiting_for_message,
-                                const QString& expected_text) {
+                         const QString& expected_text) {
   check_message_later(parent, waiting_for_message,
                       [expected_text](const QString& actual_text) -> auto {
                         QCOMPARE(actual_text, expected_text);
@@ -271,7 +267,7 @@ void close_message_later(QWidget& parent, bool& waiting_for_message,
 // both need reassigning to the first voice); re-arms the
 // timer after each box closes so every expected text gets matched in order
 void close_messages_later(QWidget& parent, bool& waiting_for_message,
-                                 const QList<QString>& expected_texts) {
+                          const QList<QString>& expected_texts) {
   const auto waiting_before = waiting_for_message;
   waiting_for_message = true;
   auto remaining_texts = std::make_shared<QList<QString>>(expected_texts);
@@ -302,8 +298,8 @@ void close_messages_later(QWidget& parent, bool& waiting_for_message,
 // the given standard button instead of always accepting via Enter, so tests
 // can drive either branch (e.g. the recovery-restore prompt)
 void answer_question_later(QWidget& parent, bool& waiting_for_message,
-                                  const QString& expected_text,
-                                  QMessageBox::StandardButton answer) {
+                           const QString& expected_text,
+                           QMessageBox::StandardButton answer) {
   const auto waiting_before = waiting_for_message;
   waiting_for_message = true;
   auto& timer =  // NOLINT(cppcoreguidelines-owning-memory)
@@ -478,12 +474,10 @@ void add_voice_column_pairs() {
       << static_cast<int>(PitchedVoiceColumn::instrument_column);
   QTest::newRow("unpitched voice percussion set")
       << RowType::unpitched_voice_type << -1 << 0 << 1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::percussion_set_column);
+      << static_cast<int>(UnpitchedVoiceColumn::percussion_set_column);
   QTest::newRow("unpitched voice midi number")
       << RowType::unpitched_voice_type << -1 << 0 << 1
-      << static_cast<int>(
-             UnpitchedVoiceColumn::midi_number_column);
+      << static_cast<int>(UnpitchedVoiceColumn::midi_number_column);
 }
 
 void add_cell_pairs() {

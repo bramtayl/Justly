@@ -6,26 +6,25 @@
 
 #include <sndfile.h>
 
+#include <QtCore/QTemporaryDir>
+#include <QtCore/QTemporaryFile>
+#include <QtWidgets/QFileDialog>
 #include <algorithm>
 #include <span>
 #include <vector>
 
 #include "ExportTests.hpp"
 #include "menus/SongMenuBar.hpp"
-#include "widgets/WindowBody.hpp"
-#include <QtCore/QTemporaryDir>
-#include <QtCore/QTemporaryFile>
-#include <QtWidgets/QFileDialog>
 #include "song/Song.hpp"
 #include "sound/playback.hpp"
+#include "widgets/WindowBody.hpp"
 
 namespace {
 
 // largest absolute sample in frames [first_frame, end_frame) of interleaved
 // samples, which must not be empty
 auto get_peak(const std::vector<short>& samples, const int channels,
-              const sf_count_t first_frame, const sf_count_t end_frame)
-    -> int {
+              const sf_count_t first_frame, const sf_count_t end_frame) -> int {
   const auto absolute = [](const short sample) -> int {
     return std::abs(static_cast<int>(sample));
   };
@@ -67,11 +66,12 @@ void ExportTests::test_export_via_dialog() {
   song_menu_bar.file_menu.export_action.trigger();
 
   SF_INFO info{};
-  auto* const sound_file = sf_open(QFile::encodeName(export_filename).constData(),
-                                   SFM_READ, &info);
+  auto* const sound_file =
+      sf_open(QFile::encodeName(export_filename).constData(), SFM_READ, &info);
   QVERIFY2(sound_file != nullptr, sf_strerror(nullptr));
   std::vector<short> samples(static_cast<size_t>(info.frames * info.channels));
-  const auto frames_read = sf_readf_short(sound_file, samples.data(), info.frames);
+  const auto frames_read =
+      sf_readf_short(sound_file, samples.data(), info.frames);
   // close before any check can return early
   sf_close(sound_file);
   QCOMPARE(frames_read, info.frames);

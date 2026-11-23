@@ -31,13 +31,14 @@ template <typename GetOldValue>
 void connect_control(QWidget* parent, QUndoStack& undo_stack, Song& song,
                      FluidSynth& synth, QDoubleSpinBox& spin_box,
                      const ChangeId control_id, GetOldValue get_old_value) {
-  QObject::connect(&spin_box, &QDoubleSpinBox::valueChanged, parent,
-                   [&undo_stack, &song, &synth, &spin_box, control_id,
-                    get_old_value](const double new_value) -> auto {
-                     undo_stack.push(new SetDouble(  // NOLINT(cppcoreguidelines-owning-memory)
-                         song, synth, spin_box, control_id, get_old_value(),
-                         new_value));
-                   });
+  QObject::connect(
+      &spin_box, &QDoubleSpinBox::valueChanged, parent,
+      [&undo_stack, &song, &synth, &spin_box, control_id,
+       get_old_value](const double new_value) -> auto {
+        undo_stack.push(
+            new SetDouble(  // NOLINT(cppcoreguidelines-owning-memory)
+                song, synth, spin_box, control_id, get_old_value(), new_value));
+      });
 }
 
 }  // namespace
@@ -63,10 +64,9 @@ SpinBoxes::SpinBoxes(Song& song, FluidSynth& synth, QUndoStack& undo_stack)
   add_control(spin_boxes_form, SpinBoxes::tr("Starting &tempo:"),
               starting_tempo_editor, 1, MAX_TEMPO, SpinBoxes::tr(" bpm"));
 
-  connect_control(this, undo_stack, song, synth, gain_editor, ChangeId::gain_id,
-                  [&synth]() -> double {
-                    return fluid_synth_get_gain(synth.get());
-                  });
+  connect_control(
+      this, undo_stack, song, synth, gain_editor, ChangeId::gain_id,
+      [&synth]() -> double { return fluid_synth_get_gain(synth.get()); });
   connect_control(this, undo_stack, song, synth, starting_key_editor,
                   ChangeId::starting_key_id,
                   [&song]() -> double { return song.starting_key; });

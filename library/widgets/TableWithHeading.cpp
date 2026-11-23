@@ -15,9 +15,10 @@ TableWithHeading::TableWithHeading(QUndoStack& undo_stack, Song& song)
 }
 
 auto get_parent_chord_number(const SwitchTable& switch_table) -> int {
-  return apply_to_current_model(switch_table, [](const auto& rows_model) -> int {
-    return rows_model.parent_chord_number;
-  });
+  return apply_to_current_model(switch_table,
+                                [](const auto& rows_model) -> int {
+                                  return rows_model.parent_chord_number;
+                                });
 }
 
 auto get_selection_model(const QAbstractItemView& item_view)
@@ -43,17 +44,17 @@ auto get_table_selection(const SwitchTable& switch_table) -> TableSelection {
 }
 
 void select_rows_and_scroll_to(QAbstractItemView& item_view,
-                            const QModelIndex& first_index,
-                            const QModelIndex& last_index,
-                            const QModelIndex& scroll_index) {
-  get_selection_model(item_view).select(
-      QItemSelection(first_index, last_index),
-      QItemSelectionModel::Select | QItemSelectionModel::Clear |
-          QItemSelectionModel::Rows);
+                               const QModelIndex& first_index,
+                               const QModelIndex& last_index,
+                               const QModelIndex& scroll_index) {
+  get_selection_model(item_view).select(QItemSelection(first_index, last_index),
+                                        QItemSelectionModel::Select |
+                                            QItemSelectionModel::Clear |
+                                            QItemSelectionModel::Rows);
   item_view.scrollTo(scroll_index);
 }
 
 void select_row_and_scroll_to(QAbstractItemView& item_view,
-                           const QModelIndex& row_index) {
+                              const QModelIndex& row_index) {
   select_rows_and_scroll_to(item_view, row_index, row_index, row_index);
 }

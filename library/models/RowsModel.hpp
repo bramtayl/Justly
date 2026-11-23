@@ -162,7 +162,8 @@ struct RowsModel : public RowsModelBase {
 
   void remove_rows(const int first_row_number, int number_of_rows) {
     auto& rows = get_rows();
-    // deselect because deleting rows inside a selection could split the selection
+    // deselect because deleting rows inside a selection could split the
+    // selection
     get_reference(selection_model_pointer).clearSelection();
     beginRemoveRows(QModelIndex(), first_row_number,
                     first_row_number + number_of_rows - 1);
