@@ -52,17 +52,16 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
 }  // namespace
 
 void add_insert_row(WindowBody& window_body, const int row_number) {
-  window_body.undo_stack.push(apply_to_current_model(
-      window_body.table_with_heading.switch_table,
-      [row_number](auto& rows_model) -> QUndoCommand* {
-        return make_insert_command(rows_model, row_number);
-      }));
+  push_current_model_edit(window_body.table_with_heading.switch_table,
+                          [row_number](auto& rows_model) -> QUndoCommand* {
+                            return make_insert_command(rows_model, row_number);
+                          });
 }
 
 void add_insert_modulation(WindowBody& window_body, const int row_number) {
   auto& switch_table = window_body.table_with_heading.switch_table;
   Q_ASSERT(switch_table.delegate.current_row_type == RowType::timeline_type);
-  window_body.undo_stack.push(make_insert_row(
+  switch_table.timeline_model.push_edit(make_insert_row(
       switch_table.timeline_model, row_number, {.content = Modulation()}));
 }
 

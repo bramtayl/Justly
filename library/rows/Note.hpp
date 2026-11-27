@@ -33,6 +33,8 @@ struct Note {
   // reads one of the fields every note has: beats, velocity_ratio, words, or
   // voice_name
   void note_field_from_xml(const std::string& name, xmlNode& field_node);
+
+  [[nodiscard]] auto operator==(const Note& other) const -> bool = default;
 };
 
 template <typename SubNote>  // type properties

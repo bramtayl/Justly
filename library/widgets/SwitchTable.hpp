@@ -20,6 +20,9 @@ struct SwitchTable : public QTableView {
   PitchedVoicesModel pitched_voices_model;
   UnpitchedVoicesModel unpitched_voices_model;
   SwitchDelegate& delegate;
+  // whether timeline edits keep the timing of the chords after them; see
+  // push_timeline_edit
+  bool keep_later_timing = false;
   SwitchTable(QUndoStack& undo_stack, Song& song);
 
   [[nodiscard]] auto sizeHint() const -> QSize override;
@@ -42,4 +45,14 @@ auto apply_to_current_model(Table& switch_table, AFunction a_function) {
       return a_function(switch_table.unpitched_voices_model);
   }
   Q_UNREACHABLE();
+}
+
+// pushes the edit make_command makes for the current model, unless it makes
+// nullptr, e.g. after a warning
+template <typename Table, typename MakeCommand>
+void push_current_model_edit(Table& switch_table, MakeCommand make_command) {
+  apply_to_current_model(switch_table,
+                         [&make_command](auto& rows_model) -> void {
+                           rows_model.maybe_push_edit(make_command(rows_model));
+                         });
 }

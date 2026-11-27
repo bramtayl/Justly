@@ -11,4 +11,7 @@ struct Modulation {
   Rational velocity_ratio;
   Rational tempo_ratio;
   QString words;
+
+  [[nodiscard]] auto operator==(const Modulation& other_modulation) const
+      -> bool = default;
 };

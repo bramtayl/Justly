@@ -26,6 +26,7 @@ set(test_targets
     TableTests
     TimelineTests
     VoiceTests
+    VoiceViewTests
 )
 
 add_subdirectory("fixture")

@@ -43,7 +43,7 @@ void populate_song_document(WindowBody& window_body, XMLDocument& document) {
   set_xml_double(song_node, "starting_tempo", song.starting_tempo);
   set_xml_double(song_node, "starting_velocity", song.starting_velocity);
 
-  maybe_set_xml_rows(song_node, "timeline", song.timeline);
+  maybe_set_xml_rows(song_node, "timeline", get_full_timeline(song));
   maybe_set_xml_rows(song_node, "pitched_voices", song.pitched_voices);
   maybe_set_xml_rows(song_node, "unpitched_voices", song.unpitched_voices);
 }
@@ -122,7 +122,9 @@ void replace_song(MainWindow& main_window, QList<TimelineRow> timeline,
   get_selection_model(switch_table).clear();
   switch_table.pitched_notes_model.set_rows_pointer();
   switch_table.unpitched_notes_model.set_rows_pointer();
-  switch_table.timeline_model.replace_all_rows(std::move(timeline));
+  // a new song shows every voice
+  set_full_timeline(window_body.song, std::move(timeline), std::nullopt);
+  switch_table.timeline_model.replace_all_rows(window_body.song.timeline);
   switch_table.pitched_voices_model.replace_all_rows(std::move(pitched_voices));
   switch_table.unpitched_voices_model.replace_all_rows(
       std::move(unpitched_voices));

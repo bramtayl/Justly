@@ -123,9 +123,13 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
   auto& insert_menu = edit_menu.insert_menu;
   insert_menu.insert_after_action.setEnabled(anything_selected);
   const auto is_timeline = current_row_type == RowType::timeline_type;
-  insert_menu.insert_modulation_after_action.setEnabled(is_timeline &&
+  // modulations change every voice
+  const auto can_insert_modulation =
+      is_timeline && !window_body.song.voice_filter.has_value();
+  insert_menu.insert_modulation_after_action.setEnabled(can_insert_modulation &&
                                                         anything_selected);
-  insert_menu.insert_modulation_into_start_action.setEnabled(is_timeline);
+  insert_menu.insert_modulation_into_start_action.setEnabled(
+      can_insert_modulation);
 }
 
 }  // namespace
@@ -158,7 +162,11 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
   QString label_text;
 
   if (new_row_type == RowType::timeline_type) {
-    label_text = SongMenuBar::tr("Timeline");
+    const auto& voice_filter = window_body.song.voice_filter;
+    label_text =
+        voice_filter.has_value()
+            ? SongMenuBar::tr("Timeline for %1").arg(voice_filter->voice_name)
+            : SongMenuBar::tr("Timeline");
 
     const auto old_parent_chord_number = get_parent_chord_number(switch_table);
 
@@ -182,9 +190,15 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
         break;
     }
   } else if (new_row_type == RowType::pitched_voice_type) {
+    // the notes tables point into the timeline, which editing voices can
+    // replace
+    switch_table.pitched_notes_model.set_rows_pointer();
+    switch_table.unpitched_notes_model.set_rows_pointer();
     label_text = SongMenuBar::tr("Pitched voices");
     show_model(switch_table, switch_table.pitched_voices_model, new_row_type);
   } else if (new_row_type == RowType::unpitched_voice_type) {
+    switch_table.pitched_notes_model.set_rows_pointer();
+    switch_table.unpitched_notes_model.set_rows_pointer();
     label_text = SongMenuBar::tr("Unpitched voices");
     show_model(switch_table, switch_table.unpitched_voices_model, new_row_type);
   } else {

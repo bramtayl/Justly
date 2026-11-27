@@ -42,6 +42,9 @@ struct TimelineRow {
   void copy_column_from(const TimelineRow& template_row, int column_number);
 
   void column_to_xml(xmlNode& row_node, int column_number) const;
+
+  [[nodiscard]] auto operator==(const TimelineRow& other) const
+      -> bool = default;
 };
 
 // an empty row of the same kind as row

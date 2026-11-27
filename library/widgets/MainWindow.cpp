@@ -1,11 +1,13 @@
 #include "widgets/MainWindow.hpp"
 
 #include <QtCore/QTimer>
+#include <QtGui/QActionGroup>
 #include <QtGui/QCloseEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
 #include <QtWidgets/QStatusBar>
 
+#include "actions/SetTimeline.hpp"
 #include "actions/replace_table.hpp"
 #include "column_numbers/TimelineColumn.hpp"
 #include "io/song_file.hpp"
@@ -51,6 +53,46 @@ void connect_show_rows(RowsModelBase& rows_model, QObject& context,
                         piano_roll_widget);
         }
       });
+  QObject::connect(&rows_model, &RowsModelBase::reopen_table_for_chord_number,
+                   &context,
+                   [&song_menu_bar, &window_body, &piano_roll_widget,
+                    row_type](const int chord_number) -> auto {
+                     replace_table(song_menu_bar, window_body, row_type,
+                                   chord_number, piano_roll_widget);
+                   });
+}
+
+// fills in the voice menu, which has to change whenever voices do
+void fill_voice_menu(MainWindow& main_window) {
+  auto& voice_menu = main_window.song_menu_bar.view_menu.voice_menu;
+  voice_menu.clear();
+  auto& action_group =  // NOLINT(cppcoreguidelines-owning-memory)
+      *(new QActionGroup(&voice_menu));
+  const auto& song = main_window.window_body.song;
+  const auto add_voice_action =
+      [&main_window, &voice_menu, &action_group, &song](
+          const QString& text,
+          const std::optional<VoiceFilter>& voice_filter) -> void {
+    auto& action = get_reference(voice_menu.addAction(text));
+    action.setCheckable(true);
+    action.setChecked(song.voice_filter == voice_filter);
+    action_group.addAction(&action);
+    QObject::connect(&action, &QAction::triggered, &main_window,
+                     [&main_window, voice_filter]() -> void {
+                       show_voice(main_window, voice_filter);
+                     });
+  };
+  add_voice_action(MainWindow::tr("&All voices"), std::nullopt);
+  voice_menu.addSeparator();
+  for (const auto& voice : song.pitched_voices) {
+    add_voice_action(voice.name,
+                     VoiceFilter{.is_pitched = true, .voice_name = voice.name});
+  }
+  voice_menu.addSeparator();
+  for (const auto& voice : song.unpitched_voices) {
+    add_voice_action(
+        voice.name, VoiceFilter{.is_pitched = false, .voice_name = voice.name});
+  }
 }
 
 void connect_switch_to_table(QAction& action, QObject& context,
@@ -143,8 +185,12 @@ MainWindow::MainWindow()
           const auto is_unpitched_notes =
               column ==
               static_cast<int>(TimelineColumn::unpitched_notes_column);
-          // modulations have no notes
-          if ((is_pitched_notes || is_unpitched_notes) &&
+          // modulations have no notes, and while viewing one voice, only
+          // its kind of notes are shown
+          const auto& voice_filter = window_body.song.voice_filter;
+          const auto shows_kind = !voice_filter.has_value() ||
+                                  voice_filter->is_pitched == is_pitched_notes;
+          if ((is_pitched_notes || is_unpitched_notes) && shows_kind &&
               is_chord(window_body.song.timeline.at(index.row()))) {
             show_table(song_menu_bar, window_body,
                        (is_pitched_notes ? RowType::pitched_note_type
@@ -153,6 +199,10 @@ MainWindow::MainWindow()
           }
         }
       });
+
+  QObject::connect(&song_menu_bar.view_menu.voice_menu, &QMenu::aboutToShow,
+                   this, [this]() -> void { fill_voice_menu(*this); });
+  fill_voice_menu(*this);
 
   connect_navigate_chord_action(song_menu_bar.view_menu.previous_chord_action,
                                 *this, song_menu_bar, window_body,
@@ -294,4 +344,13 @@ void set_up() {
 
   QMetaType::registerConverter<Rational, QString>(rational_to_qstring);
   QMetaType::registerConverter<Interval, QString>(interval_to_qstring);
+}
+
+void show_voice(MainWindow& main_window,
+                const std::optional<VoiceFilter>& voice_filter) {
+  auto& window_body = main_window.window_body;
+  auto& song = window_body.song;
+  show_full_timeline(window_body.table_with_heading.switch_table, song,
+                     get_full_timeline(song), voice_filter, TableState());
+  rebuild_piano_roll_scene(main_window.piano_roll_widget);
 }

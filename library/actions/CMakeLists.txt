@@ -8,10 +8,12 @@ target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
     "replace_table.hpp"
     "SetCells.hpp"
     "SetDouble.hpp"
+    "SetTimeline.hpp"
 )
 
 target_sources(JustlyLibrary PRIVATE
     "OrphanedVoiceNameLocation.cpp"
     "replace_table.cpp"
     "SetDouble.cpp"
+    "SetTimeline.cpp"
 )

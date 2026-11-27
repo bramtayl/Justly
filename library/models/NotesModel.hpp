@@ -10,9 +10,15 @@ struct NotesModel : public UndoRowsModel<SubNote> {
   explicit NotesModel(QWidget& parent_input, QUndoStack& undo_stack, Song& song)
       : UndoRowsModel<SubNote>(parent_input, undo_stack, song) {}
 
+  // for the voice being viewed, if any, or else the first voice
   [[nodiscard]] auto make_empty_row() const -> SubNote override {
     SubNote sub_note;
-    sub_note.voice_name = get_voices<SubNote>(this->song).at(0).name;
+    const auto& voice_filter = this->song.voice_filter;
+    sub_note.voice_name =
+        voice_filter.has_value() &&
+                voice_filter->is_pitched == SubNote::is_pitched()
+            ? voice_filter->voice_name
+            : get_voices<SubNote>(this->song).at(0).name;
     return sub_note;
   }
 

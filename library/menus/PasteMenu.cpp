@@ -257,13 +257,11 @@ void add_paste_insert(WindowBody& window_body, const int row_number) {
   auto& table_with_heading = window_body.table_with_heading;
   auto& switch_table = table_with_heading.switch_table;
 
-  maybe_push(window_body.undo_stack,
-             apply_to_current_model(switch_table,
-                                    [&switch_table, row_number](
-                                        auto& rows_model) -> QUndoCommand* {
-                                      return make_paste_insert_command(
-                                          switch_table, rows_model, row_number);
-                                    }));
+  push_current_model_edit(
+      switch_table,
+      [&switch_table, row_number](auto& rows_model) -> QUndoCommand* {
+        return make_paste_insert_command(switch_table, rows_model, row_number);
+      });
 }
 
 }  // namespace
@@ -285,14 +283,13 @@ PasteMenu::PasteMenu(WindowBody& window_body)
 
         const auto first_row_number = get_selected_range(switch_table).top();
 
-        maybe_push(window_body.undo_stack,
-                   apply_to_current_model(
-                       switch_table,
-                       [&switch_table,
-                        first_row_number](auto& rows_model) -> QUndoCommand* {
-                         return make_paste_cells_command(
-                             switch_table, first_row_number, rows_model);
-                       }));
+        push_current_model_edit(
+            switch_table,
+            [&switch_table,
+             first_row_number](auto& rows_model) -> QUndoCommand* {
+              return make_paste_cells_command(switch_table, first_row_number,
+                                              rows_model);
+            });
       });
 
   QObject::connect(

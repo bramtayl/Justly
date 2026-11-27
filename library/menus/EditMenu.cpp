@@ -58,12 +58,11 @@ void copy_from_model(QMimeData& mime_data, const RowsModel<SubRow>& rows_model,
 }
 
 void add_delete_cells(WindowBody& window_body) {
-  auto& undo_stack = window_body.undo_stack;
   auto& switch_table = window_body.table_with_heading.switch_table;
 
   const auto& range = get_selected_range(switch_table);
 
-  undo_stack.push(apply_to_current_model(
+  push_current_model_edit(
       switch_table, [&range](auto& rows_model) -> QUndoCommand* {
         const auto first_row_number = range.top();
         const auto number_of_rows = get_number_of_rows(range);
@@ -79,7 +78,7 @@ void add_delete_cells(WindowBody& window_body) {
         return new SetCells(  // NOLINT(cppcoreguidelines-owning-memory)
             rows_model, first_row_number, number_of_rows, range.left(),
             range.right(), std::move(empty_rows));
-      }));
+      });
 }
 
 void copy_selection(const SwitchTable& switch_table) {
@@ -103,7 +102,8 @@ EditMenu::EditMenu(WindowBody& window_body)
       paste_menu(window_body),
       insert_menu(window_body),
       delete_cells_action(EditMenu::tr("&Delete cells")),
-      remove_rows_action(EditMenu::tr("&Remove rows")) {
+      remove_rows_action(EditMenu::tr("&Remove rows")),
+      keep_later_timing_action(EditMenu::tr("&Keep later timing")) {
   auto& undo_stack = window_body.undo_stack;
   auto& switch_table = window_body.table_with_heading.switch_table;
 
@@ -127,6 +127,13 @@ EditMenu::EditMenu(WindowBody& window_body)
   add_menu_action(*this, remove_rows_action, QKeySequence::DeleteStartOfWord,
                   false);
   addSeparator();
+  add_menu_action(*this, keep_later_timing_action);
+  keep_later_timing_action.setCheckable(true);
+  QObject::connect(&keep_later_timing_action, &QAction::toggled, &switch_table,
+                   [&switch_table](const bool checked) -> void {
+                     switch_table.keep_later_timing = checked;
+                   });
+  addSeparator();
 
   QObject::connect(
       &cut_action, &QAction::triggered, this, [&window_body]() -> auto {
@@ -145,10 +152,10 @@ EditMenu::EditMenu(WindowBody& window_body)
         auto& switch_table = window_body.table_with_heading.switch_table;
         const auto& range = get_selected_range(switch_table);
 
-        window_body.undo_stack.push(apply_to_current_model(
+        push_current_model_edit(
             switch_table, [&range](auto& rows_model) -> QUndoCommand* {
               return make_remove_command(rows_model, range.top(),
                                          get_number_of_rows(range));
-            }));
+            });
       });
 }

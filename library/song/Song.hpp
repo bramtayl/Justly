@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QCoreApplication>
+#include <optional>
 
 #include "rows/Note.hpp"
 #include "rows/PitchedVoice.hpp"
@@ -17,11 +18,26 @@ static const auto DEFAULT_STARTING_TEMPO = 100;
 static const auto MAX_TEMPO = 999;
 static const auto DEFAULT_STARTING_VELOCITY = 64;
 
+// shows only one voice's notes in the timeline
+struct VoiceFilter {
+  bool is_pitched = true;
+  QString voice_name;
+
+  [[nodiscard]] auto operator==(const VoiceFilter& other_filter) const
+      -> bool = default;
+};
+
 struct Song {
   double starting_key;
   double starting_velocity = DEFAULT_STARTING_VELOCITY;
   double starting_tempo = DEFAULT_STARTING_TEMPO;
+  // what the timeline table shows: every voice's notes, or, with a
+  // voice_filter, only that voice's. Use get_full_timeline for the song
+  // itself, e.g. to save it
   QList<TimelineRow> timeline;
+  std::optional<VoiceFilter> voice_filter;
+  // the song's timeline, while voice_filter hides part of it; otherwise empty
+  QList<TimelineRow> full_timeline;
   QList<PitchedVoice> pitched_voices;
   QList<UnpitchedVoice> unpitched_voices;
 
@@ -63,6 +79,24 @@ template <NoteInterface SubNote>
   return current_velocity * rational_to_double(note.velocity_ratio) *
          rational_to_double(get_note_voice(song, note).velocity_ratio);
 }
+
+// every voice's notes, whether or not a voice_filter hides some of them
+[[nodiscard]] auto get_full_timeline(const Song& song)
+    -> const QList<TimelineRow>&;
+
+[[nodiscard]] auto get_full_timeline(Song& song) -> QList<TimelineRow>&;
+
+// sets the song's timeline and voice filter, and so what the timeline table
+// shows; the caller has to tell the models
+void set_full_timeline(Song& song, QList<TimelineRow> full_timeline,
+                       const std::optional<VoiceFilter>& voice_filter);
+
+// updates what the timeline table shows after the full timeline changes in
+// place; the caller has to tell the models
+void update_shown_timeline(Song& song);
+
+// a copy of the song with every voice's notes, e.g. to export
+[[nodiscard]] auto get_full_song(const Song& song) -> Song;
 
 [[nodiscard]] auto get_octave_degree(int midi_interval) -> std::tuple<int, int>;
 

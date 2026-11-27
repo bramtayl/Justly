@@ -55,21 +55,17 @@ template <RowInterface SubRow>
 
 }  // namespace
 
-void update_interval(QUndoStack& undo_stack, SwitchTable& switch_table,
-                     const Interval& interval) {
+void update_interval(SwitchTable& switch_table, const Interval& interval) {
   const auto& range = get_selected_range(switch_table);
 
   switch (switch_table.delegate.current_row_type) {
     case RowType::timeline_type:
-      maybe_push(
-          undo_stack,
-          make_update_interval_command(
-              switch_table, switch_table.timeline_model, range,
-              static_cast<int>(TimelineColumn::interval_column), interval));
+      switch_table.timeline_model.maybe_push_edit(make_update_interval_command(
+          switch_table, switch_table.timeline_model, range,
+          static_cast<int>(TimelineColumn::interval_column), interval));
       return;
     case RowType::pitched_note_type:
-      maybe_push(
-          undo_stack,
+      switch_table.pitched_notes_model.maybe_push_edit(
           make_update_interval_command(
               switch_table, switch_table.pitched_notes_model, range,
               static_cast<int>(PitchedNoteColumn::interval_column), interval));
@@ -87,12 +83,10 @@ void make_square(QPushButton& button) {
   button.setFixedWidth(button.sizeHint().height());
 }
 
-IntervalRow::IntervalRow(QUndoStack& undo_stack_input,
-                         SwitchTable& switch_table_input,
+IntervalRow::IntervalRow(SwitchTable& switch_table_input,
                          const char* const interval_name,
                          Interval interval_input)
-    : undo_stack(undo_stack_input),
-      switch_table(switch_table_input),
+    : switch_table(switch_table_input),
       minus_button(*(new QPushButton("−", this))),
       plus_button(*(new QPushButton("+", this))),
       interval(interval_input) {
@@ -105,13 +99,12 @@ IntervalRow::IntervalRow(QUndoStack& undo_stack_input,
       new QLabel(interval_name));  // NOLINT(cppcoreguidelines-owning-memory)
   row_layout.addWidget(&plus_button);
 
-  QObject::connect(
-      &minus_button, &QPushButton::released, this, [this]() -> auto {
-        update_interval(undo_stack, switch_table, Interval() / interval);
-      });
-
-  QObject::connect(&plus_button, &QPushButton::released, this,
+  QObject::connect(&minus_button, &QPushButton::released, this,
                    [this]() -> auto {
-                     update_interval(undo_stack, switch_table, interval);
+                     update_interval(switch_table, Interval() / interval);
                    });
+
+  QObject::connect(
+      &plus_button, &QPushButton::released, this,
+      [this]() -> auto { update_interval(switch_table, interval); });
 }

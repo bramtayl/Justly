@@ -1,8 +1,41 @@
 #include "song/Song.hpp"
 
 #include "rows/TimelineRow.hpp"
+#include "song/VoiceTimeline.hpp"
 
 Song::Song() : starting_key(midi_number_to_frequency(DEFAULT_STARTING_MIDI)) {}
+
+auto get_full_timeline(const Song& song) -> const QList<TimelineRow>& {
+  return song.voice_filter.has_value() ? song.full_timeline : song.timeline;
+}
+
+auto get_full_timeline(Song& song) -> QList<TimelineRow>& {
+  return song.voice_filter.has_value() ? song.full_timeline : song.timeline;
+}
+
+void set_full_timeline(Song& song, QList<TimelineRow> full_timeline,
+                       const std::optional<VoiceFilter>& voice_filter) {
+  song.voice_filter = voice_filter;
+  if (voice_filter.has_value()) {
+    song.timeline = make_voice_timeline(full_timeline, *voice_filter);
+    song.full_timeline = std::move(full_timeline);
+  } else {
+    song.timeline = std::move(full_timeline);
+    song.full_timeline.clear();
+  }
+}
+
+void update_shown_timeline(Song& song) {
+  if (song.voice_filter.has_value()) {
+    song.timeline = make_voice_timeline(song.full_timeline, *song.voice_filter);
+  }
+}
+
+auto get_full_song(const Song& song) -> Song {
+  auto full_song = song;
+  set_full_timeline(full_song, get_full_timeline(song), std::nullopt);
+  return full_song;
+}
 
 auto get_octave_degree(int midi_interval) -> std::tuple<int, int> {
   const int octave =

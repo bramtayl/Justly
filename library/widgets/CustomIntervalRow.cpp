@@ -31,10 +31,8 @@ void select_matching_preset(QComboBox& presets_box,
 
 }  // namespace
 
-CustomIntervalRow::CustomIntervalRow(QUndoStack& undo_stack_input,
-                                     SwitchTable& switch_table_input)
-    : undo_stack(undo_stack_input),
-      switch_table(switch_table_input),
+CustomIntervalRow::CustomIntervalRow(SwitchTable& switch_table_input)
+    : switch_table(switch_table_input),
       minus_button(*(new QPushButton("−", this))),
       interval_editor(*(new IntervalEditor(this))),
       plus_button(*(new QPushButton("+", this))),
@@ -87,14 +85,13 @@ CustomIntervalRow::CustomIntervalRow(QUndoStack& undo_stack_input,
   interval_editor.setValue(
       Interval(just_scale[MINOR_THIRD_HALFSTEPS].ratio, 0));
 
-  QObject::connect(&minus_button, &QPushButton::released, this,
-                   [this]() -> auto {
-                     update_interval(undo_stack, switch_table,
-                                     Interval() / interval_editor.value());
-                   });
-
   QObject::connect(
-      &plus_button, &QPushButton::released, this, [this]() -> auto {
-        update_interval(undo_stack, switch_table, interval_editor.value());
+      &minus_button, &QPushButton::released, this, [this]() -> auto {
+        update_interval(switch_table, Interval() / interval_editor.value());
       });
+
+  QObject::connect(&plus_button, &QPushButton::released, this,
+                   [this]() -> auto {
+                     update_interval(switch_table, interval_editor.value());
+                   });
 }

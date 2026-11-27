@@ -143,6 +143,31 @@ Modulations have the following fields, each corresponding to a column:
 
 The timeline leaves the columns a row doesn't use empty.
 
+### Viewing one voice
+
+Select a voice from "Voice" in the "View" menu to view and edit only that voice's notes. Select "All voices" to go back.
+
+While viewing one voice:
+
+- A chord with none of the voice's notes merges into the chord before it, except for the first chord after a modulation. So a chord's "Beats" is the time until the voice's next chord.
+- Changing a chord's "Beats", or inserting or removing chords, moves the voice's later chords, but not other voices'. The voice's chords can't start at or after the next modulation. After the last modulation, the song gets longer or shorter instead.
+- If the voice starts a note when no chord starts, Justly splits the song's chord there. If a chord is left with no notes from any voice, Justly merges it into the chord before it.
+- A new chord starts with one of the voice's notes, and new notes are for the voice.
+- Modulations are shown, but can't be changed, since they change every voice.
+- Playing and the piano roll only include the voice. Saving and exporting include every voice.
+
+Undoing or redoing an edit goes back to the view it was made in.
+
+### Keeping later timing
+
+Normally, changing how long chords last moves every chord after them. To keep the chords after an edit where they are, check "Keep later timing" in the "Edit" menu. Then:
+
+- Changing a chord's "Beats" takes the difference from the next chord.
+- Inserted chords take their time from the chord before them.
+- Removed chords give their time to the chord before them, or, if there isn't one, the chord after.
+
+While viewing one voice, this only changes the voice's chords, and never takes time from across a modulation.
+
 Both pitched and unpitched notes both have the following fields:
 
 - "Voice": the name of the pitched/unpitched voice.
@@ -229,6 +254,7 @@ In the "Edit" menu, you can choose among the following options:
   In the timeline, "After" and "Into start" insert chords.
 - "Delete cells" to delete cell contents.
 - "Remove rows" to remove selected rows.
+- "Keep later timing" to keep the chords after an edit where they are (see [Keeping later timing](#keeping-later-timing) above).
 
 ### View Menu
 
@@ -237,6 +263,7 @@ In the "View" menu, you can choose among the following options:
 - "Back to timeline" to view the timeline.
 - "Pitched voices" to view pitched voices.
 - "Unpitched voices" to view unpitched voices.
+- "Voice" to view every voice, or only one (see [Viewing one voice](#viewing-one-voice) above).
 - "Previous chord" to view the pitched or unpitched notes of the previous chord, skipping modulations.
 - "Next chord" to view the pitched or unpitched notes of the next chord, skipping modulations.
 - "Piano roll" to show or hide the piano roll (see [Piano roll](#piano-roll) above).

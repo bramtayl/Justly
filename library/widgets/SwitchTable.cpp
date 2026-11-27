@@ -3,6 +3,7 @@
 #include <QtWidgets/QHeaderView>
 #include <QtWidgets/QScrollBar>
 
+#include "actions/SetTimeline.hpp"
 #include "song/Song.hpp"
 
 SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
@@ -15,6 +16,15 @@ SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
           new SwitchDelegate(  // NOLINT(cppcoreguidelines-owning-memory)
               song, this))) {
   timeline_model.set_rows_pointer(&song.timeline);
+  // edits to the timeline and its notes replace the whole timeline, so they
+  // work the same while viewing every voice or one
+  const auto push_timeline_command = [this, &undo_stack,
+                                      &song](QUndoCommand* const command) {
+    push_timeline_edit(*this, song, undo_stack, command);
+  };
+  timeline_model.push_edit = push_timeline_command;
+  pitched_notes_model.push_edit = push_timeline_command;
+  unpitched_notes_model.push_edit = push_timeline_command;
   pitched_voices_model.set_rows_pointer(&song.pitched_voices);
   unpitched_voices_model.set_rows_pointer(&song.unpitched_voices);
 

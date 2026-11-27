@@ -4,20 +4,31 @@
 
 #include "actions/NoteLocation.hpp"
 #include "rows/Voice.hpp"
+#include "song/Song.hpp"
 
 template <VoiceInterface SubVoice, NoteInterface SubNote>
 struct VoicesModel;
 
+// renames the voice from old_name to name, along with its notes
 template <VoiceInterface SubVoice, NoteInterface SubNote>
 void set_notes_voice_name(VoicesModel<SubVoice, SubNote>& voices_model,
                           const int row_number,
                           const QList<NoteLocation>& note_locations,
-                          const QString& name) {
+                          const QString& old_name, const QString& name) {
   emit voices_model.open_table_for_chord_number(-1);
-  auto& timeline = voices_model.song.timeline;
+  auto& song = voices_model.song;
+  auto& full_timeline = get_full_timeline(song);
   for (const auto& note_location : note_locations) {
-    set_voice_name<SubNote>(timeline, note_location, name);
+    set_voice_name<SubNote>(full_timeline, note_location, name);
   }
+  // viewing the voice keeps viewing it under its new name
+  auto& voice_filter = song.voice_filter;
+  if (voice_filter.has_value() &&
+      voice_filter->is_pitched == SubVoice::is_pitched() &&
+      voice_filter->voice_name == old_name) {
+    voice_filter->voice_name = name;
+  }
+  update_shown_timeline(song);
   voices_model.set_cell(row_number, SubVoice::get_name_column(), name);
 }
 
@@ -36,7 +47,7 @@ struct RenameVoice : public QUndoCommand {
         old_name(voices_model.get_rows().at(row_number).name),
         new_name(std::move(new_name_input)) {
     for_each_note<SubNote>(
-        voices_model.song.timeline,
+        get_full_timeline(voices_model.song),
         [&](const int chord_number, const int note_number,
             const QString& voice_name) -> void {
           if (voice_name == old_name) {
@@ -47,10 +58,12 @@ struct RenameVoice : public QUndoCommand {
   }
 
   void undo() override {
-    set_notes_voice_name(voices_model, row_number, note_locations, old_name);
+    set_notes_voice_name(voices_model, row_number, note_locations, new_name,
+                         old_name);
   }
 
   void redo() override {
-    set_notes_voice_name(voices_model, row_number, note_locations, new_name);
+    set_notes_voice_name(voices_model, row_number, note_locations, old_name,
+                         new_name);
   }
 };

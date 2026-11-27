@@ -13,4 +13,13 @@ struct TimelineModel : public UndoRowsModel<TimelineRow> {
 
   [[nodiscard]] auto make_empty_row_like(const TimelineRow& row) const
       -> TimelineRow override;
+
+  // while viewing one voice, a new chord starts one of the voice's notes, so
+  // it doesn't merge into the chord before it
+  [[nodiscard]] auto make_empty_row() const -> TimelineRow override;
+
+  // while viewing one voice, modulations can't be edited, since they change
+  // every voice
+  [[nodiscard]] auto flags(const QModelIndex& index) const
+      -> Qt::ItemFlags override;
 };

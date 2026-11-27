@@ -2,6 +2,9 @@
 
 #include <QtCore/QCoreApplication>
 #include <QtWidgets/QMainWindow>
+#include <optional>
+
+#include "song/Song.hpp"
 
 struct PianoRollWidget;
 struct SongMenuBar;
@@ -24,3 +27,8 @@ struct MainWindow : public QMainWindow {
 [[nodiscard]] auto get_required_share_files() -> QList<const char*>;
 
 void set_up();
+
+// shows every voice's notes, or, with a voice_filter, one voice's, in the
+// timeline. Not undoable, since it doesn't change the song
+void show_voice(MainWindow& main_window,
+                const std::optional<VoiceFilter>& voice_filter);

@@ -22,4 +22,7 @@ struct UnpitchedNote : Note {
   void set_data(int column_number, const QVariant& new_value);
 
   void column_to_xml(xmlNode& node, int column_number) const;
+
+  [[nodiscard]] auto operator==(const UnpitchedNote& other) const
+      -> bool = default;
 };
