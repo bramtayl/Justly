@@ -47,6 +47,8 @@ struct Chord {
 // included, e.g. to start a new section while viewing one voice
 [[nodiscard]] auto modulates(const Chord& chord) -> bool;
 
+void modulate(PlayState& play_state, const Modulation& modulation);
+
 // applies the chord's modulation
 void modulate(PlayState& play_state, const Chord& chord);
 

@@ -144,7 +144,7 @@ void VoiceViewTests::test_voice_rows() {
            QStringList({"2 A:a0", "1 A:a2", "* 1", "1 A:a5"}));
   QCOMPARE(describe(get_full_timeline(song)), FULL_TIMELINE);
   QCOMPARE(window_body.table_with_heading.heading.text(),
-           QString("Timeline for A"));
+           QString("Section A for A"));
 
   // the status shows when the chord starts in the song
   auto& model = get_model(get_switch_table(main_window));
@@ -155,7 +155,8 @@ void VoiceViewTests::test_voice_rows() {
 
   show_voice(main_window, std::nullopt);
   QCOMPARE(describe(song.timeline), FULL_TIMELINE);
-  QCOMPARE(window_body.table_with_heading.heading.text(), QString("Timeline"));
+  QCOMPARE(window_body.table_with_heading.heading.text(),
+           QString("Section A"));
 }
 
 void VoiceViewTests::test_unpitched_voice_rows() {

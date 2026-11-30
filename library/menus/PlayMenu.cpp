@@ -76,6 +76,25 @@ void play_selection(WindowBody& window_body, const bool to_end) {
       }
       break;
     }
+    case RowType::arrangement_type: {
+      // plays the song itself, from the selected rows' first chord
+      const auto arranged_song = get_arranged_song(song);
+      initialize_play(player, arranged_song);
+      const auto first_chord_number =
+          get_arranged_chord_number(song, first_row_number);
+      const auto end_chord_number =
+          to_end ? static_cast<int>(arranged_song.timeline.size())
+                 : get_arranged_chord_number(song,
+                                             first_row_number + number_of_rows);
+      skip_to_row(arranged_song, play_state, first_chord_number);
+      static_cast<void>(
+          play_timeline_rows(player, arranged_song, first_chord_number,
+                             end_chord_number - first_chord_number));
+      break;
+    }
+    case RowType::section_type:
+      // play is disabled for sections
+      Q_UNREACHABLE();
     case RowType::pitched_voice_type:
     case RowType::unpitched_voice_type:
       Q_ASSERT(!to_end);

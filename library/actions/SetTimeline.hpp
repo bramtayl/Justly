@@ -11,6 +11,10 @@ struct SwitchTable;
 
 // which table is shown, and which of its cells are selected
 struct TableState {
+  // the open section, and the arrangement row it was opened through; -1 to
+  // keep the open one
+  int section_number = -1;
+  int arrangement_row_number = -1;
   RowType row_type = RowType::timeline_type;
   int chord_number = -1;
   bool has_selection = false;
@@ -23,8 +27,9 @@ struct TableState {
 [[nodiscard]] auto get_table_state(const SwitchTable& switch_table)
     -> TableState;
 
-// shows full_timeline as voice_filter sees it, in the table table_state says,
-// if it still exists, and otherwise in the timeline
+// opens the section table_state says, and shows full_timeline, its chords, as
+// voice_filter sees them, in the table table_state says, if it still exists,
+// and otherwise in the timeline
 void show_full_timeline(SwitchTable& switch_table, Song& song,
                         QList<Chord> full_timeline,
                         const std::optional<VoiceFilter>& voice_filter,

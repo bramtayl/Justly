@@ -177,7 +177,10 @@ auto modulates(const Chord& chord) -> bool {
 }
 
 void modulate(PlayState& play_state, const Chord& chord) {
-  const auto& modulation = chord.modulation;
+  modulate(play_state, chord.modulation);
+}
+
+void modulate(PlayState& play_state, const Modulation& modulation) {
   play_state.current_key =
       play_state.current_key * interval_to_double(modulation.interval);
   play_state.current_velocity = play_state.current_velocity *

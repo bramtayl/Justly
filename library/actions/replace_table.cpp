@@ -4,6 +4,7 @@
 #include <QtWidgets/QLabel>
 #include <memory>
 
+#include "column_numbers/ArrangementColumn.hpp"
 #include "column_numbers/TimelineColumn.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/NotesScene.hpp"
@@ -22,6 +23,10 @@ void show_model(SwitchTable& switch_table, RowsModel<SubRow>& rows_model,
     set_column_group(switch_table.grouped_header, SongMenuBar::tr("Modulation"),
                      static_cast<int>(TimelineColumn::interval_column),
                      static_cast<int>(TimelineColumn::words_column));
+  } else if constexpr (std::same_as<SubRow, ArrangementRow>) {
+    set_column_group(switch_table.grouped_header, SongMenuBar::tr("Modulation"),
+                     static_cast<int>(ArrangementColumn::interval_column),
+                     static_cast<int>(ArrangementColumn::words_column));
   } else {
     clear_column_group(switch_table.grouped_header);
   }
@@ -100,34 +105,40 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
 
   const auto current_row_type = switch_table.delegate.current_row_type;
   const auto is_voice = is_voice_type(current_row_type);
+  // sections can only be renamed, inserted, and removed
+  const auto is_section = current_row_type == RowType::section_type;
 
   set_interval_rows_are_enabled(
       controls_column,
       anything_selected && (current_row_type == RowType::timeline_type ||
-                            current_row_type == RowType::pitched_note_type));
+                            current_row_type == RowType::pitched_note_type ||
+                            current_row_type == RowType::arrangement_type));
 
-  song_menu_bar.play_menu.play_action.setEnabled(anything_selected);
-  song_menu_bar.play_menu.play_to_end_action.setEnabled(anything_selected &&
-                                                        !is_voice);
+  song_menu_bar.play_menu.play_action.setEnabled(anything_selected &&
+                                                 !is_section);
+  song_menu_bar.play_menu.play_to_end_action.setEnabled(
+      anything_selected && !is_voice && !is_section);
 
   const auto name_column_selected = apply_to_current_model(
       switch_table, [&selection](const auto& rows_model) -> bool {
         return selects_voice_name(rows_model, selection);
       });
-  const auto can_copy_paste = anything_selected && !name_column_selected;
+  const auto can_copy_paste =
+      anything_selected && !name_column_selected && !is_section;
 
   edit_menu.cut_action.setEnabled(can_copy_paste);
   edit_menu.copy_action.setEnabled(can_copy_paste);
   auto& paste_menu = edit_menu.paste_menu;
   paste_menu.paste_over_action.setEnabled(can_copy_paste);
   paste_menu.paste_after_action.setEnabled(can_copy_paste && !is_voice);
-  paste_menu.paste_into_start_action.setEnabled(!is_voice);
+  paste_menu.paste_into_start_action.setEnabled(!is_voice && !is_section);
   edit_menu.delete_cells_action.setEnabled(can_copy_paste);
-  const auto removing_every_voice_row =
-      is_voice &&
+  // there's always at least one voice of each kind, and one section
+  const auto removing_every_row =
+      (is_voice || is_section) &&
       every_row_selected(get_reference(switch_table.model()), selection);
   edit_menu.remove_rows_action.setEnabled(anything_selected &&
-                                          !removing_every_voice_row);
+                                          !removing_every_row);
 
   edit_menu.insert_menu.insert_after_action.setEnabled(anything_selected);
 }
@@ -157,15 +168,21 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
                                                   RowType::pitched_voice_type);
   view_menu.edit_unpitched_voices_action.setEnabled(
       new_row_type != RowType::unpitched_voice_type);
+  view_menu.edit_sections_action.setEnabled(new_row_type !=
+                                            RowType::section_type);
+  view_menu.edit_arrangement_action.setEnabled(new_row_type !=
+                                               RowType::arrangement_type);
 
   QString label_text;
 
   if (new_row_type == RowType::timeline_type) {
-    const auto& voice_filter = window_body.song.voice_filter;
-    label_text =
-        voice_filter.has_value()
-            ? SongMenuBar::tr("Timeline for %1").arg(voice_filter->voice_name)
-            : SongMenuBar::tr("Timeline");
+    const auto& song = window_body.song;
+    const auto& voice_filter = song.voice_filter;
+    const auto& section_name = song.sections.at(song.section_number).name;
+    label_text = voice_filter.has_value()
+                     ? SongMenuBar::tr("Section %1 for %2")
+                           .arg(section_name, voice_filter->voice_name)
+                     : SongMenuBar::tr("Section %1").arg(section_name);
 
     const auto old_parent_chord_number = get_parent_chord_number(switch_table);
 
@@ -180,6 +197,8 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
       case RowType::timeline_type:
       case RowType::pitched_voice_type:
       case RowType::unpitched_voice_type:
+      case RowType::section_type:
+      case RowType::arrangement_type:
         break;
       case RowType::pitched_note_type:
         switch_table.pitched_notes_model.set_rows_pointer();
@@ -200,6 +219,18 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
     switch_table.unpitched_notes_model.set_rows_pointer();
     label_text = SongMenuBar::tr("Unpitched voices");
     show_model(switch_table, switch_table.unpitched_voices_model, new_row_type);
+  } else if (new_row_type == RowType::section_type) {
+    // the notes tables point into the timeline, which opening another
+    // section replaces
+    switch_table.pitched_notes_model.set_rows_pointer();
+    switch_table.unpitched_notes_model.set_rows_pointer();
+    label_text = SongMenuBar::tr("Sections");
+    show_model(switch_table, switch_table.sections_model, new_row_type);
+  } else if (new_row_type == RowType::arrangement_type) {
+    switch_table.pitched_notes_model.set_rows_pointer();
+    switch_table.unpitched_notes_model.set_rows_pointer();
+    label_text = SongMenuBar::tr("Arrangement");
+    show_model(switch_table, switch_table.arrangement_model, new_row_type);
   } else {
     auto& chord = timeline[new_chord_number];
     if (new_row_type == RowType::pitched_note_type) {

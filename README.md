@@ -137,7 +137,7 @@ Chords have the following fields, each corresponding to a column. The modulation
 - "Pitched notes": the number of pitched notes in the chord.
 - "Unpitched notes": the number of unpitched notes in the chord.
 
-A chord that modulates starts a new section while viewing one voice (see below), even if it only has words.
+A chord that modulates never merges into the chord before it while viewing one voice (see below), even if it only has words.
 
 Both pitched and unpitched notes both have the following fields:
 
@@ -149,6 +149,28 @@ Both pitched and unpitched notes both have the following fields:
 Pitched notes have the following additional fields.
 
 - "Interval": Justly sets the note's pitch to this interval times the current key.
+
+### Sections and the arrangement
+
+A song is made of sections, each with its own timeline, and an arrangement, which plays the sections in order. The arrangement can play a section any number of times, e.g. a chorus between each verse.
+
+To edit the sections, select "Sections" from the "View" menu. Sections have the following fields:
+
+- "Name": the section's name, which the arrangement uses to play it.
+- "Chords": the number of chords in the section.
+
+Renaming a section renames it in the arrangement too. A new section is named with the next free letter. You can't remove a section the arrangement plays, or remove every section.
+
+To edit the arrangement, select "Arrangement" from the "View" menu. Each row of the arrangement plays a section, and can also modulate, like a chord, before the section starts. The modulation's columns come first, grouped under "Modulation", then:
+
+- "Section": the section to play.
+- "Chords": the number of chords in the section.
+
+Modulations last after the section ends, just like a chord's. So if a section ends in a different key than it started, the next time it plays, it starts from that key. For example, a section that goes up a fifth, down a fourth, up a fifth, down a fourth, and down a major third ends a syntonic comma (81/80) higher than it started, so each time it plays, it plays a comma higher. To play it in the same key each time, modulate back by the opposite ratio, e.g. 80/81, in the arrangement row that plays it again.
+
+To edit a section's timeline, double click its "Chords" cell, in either the sections or the arrangement. The timeline starts with the key, velocity, and tempo that the arrangement row plays it with. Opening a section from the sections table uses the first arrangement row that plays it, or, if the arrangement doesn't play it, the starting key, velocity, and tempo. The timeline's heading names the section, e.g. "Section A".
+
+Undoing or redoing an edit to a timeline goes back to the section it was made in.
 
 ### Viewing one voice
 
@@ -216,6 +238,8 @@ When you select a chord or pitched note cell, Justly will show corresponding fre
 - To edit the pitched voices, select "Pitched voices" from the "View" menu.
 - To edit the pitched notes of a chord, double click its "Pitched notes" cell. 
 - To edit the unpitched notes of a chord, double click its "Unpitched notes" cell.
+- To edit the sections or the arrangement, select "Sections" or "Arrangement" from the "View" menu.
+- To edit a section's timeline, double click its "Chords" cell in the sections or the arrangement.
 - To go back to the timeline, select "Back to timeline" from the "View" menu (see [View Menu](#view-menu) below).
 
 ### Piano roll
@@ -235,7 +259,7 @@ In the "File" menu, you can choose among the following options:
 - "Open" to open a previously saved song (a .justly file), or to import a MusicXML file, compressed (.mxl) or uncompressed (see [Import](#import) below). On Linux and MacOS, you can also open a song, or import a MusicXML file, from your file manager.
 - "Save" to save the song in the previous location.
 - "Save As" to save the song in a new location.
-- "Export recording" to export a recording of the song as a wav file.
+- "Export recording" to export a recording of the song, playing the whole arrangement, as a wav file.
 
 ### Edit Menu
 
@@ -265,6 +289,8 @@ In the "View" menu, you can choose among the following options:
 - "Back to timeline" to view the timeline.
 - "Pitched voices" to view pitched voices.
 - "Unpitched voices" to view unpitched voices.
+- "Sections" to view the sections (see [Sections and the arrangement](#sections-and-the-arrangement) above).
+- "Arrangement" to view the arrangement.
 - "Voice" to view every voice, or only one (see [Viewing one voice](#viewing-one-voice) above).
 - "Previous chord" to view the pitched or unpitched notes of the previous chord.
 - "Next chord" to view the pitched or unpitched notes of the next chord.
@@ -277,7 +303,9 @@ In the "View" menu, you can choose among the following options:
 In the play menu, you can choose among the following options:
 
 - "Play selection" to play a selection of chords or notes. If you play a selection of chords, you will skip any previous chords, and only play the selected chords. If you play a selection of notes within a chord, you will skip any previous chords, and only play the selected notes within the current chord.
-- "Play to end" like "Play selection", but instead of stopping after the selection, Justly continues playing through to the end of the song.
+- "Play to end" like "Play selection", but instead of stopping after the selection, Justly continues playing through to the end of the section, or, in the arrangement, to the end of the song.
+
+Playing arrangement rows plays their sections, starting with the key, velocity, and tempo the arrangement reaches there.
 - "Stop Playing" to stop playing.
 
 ### Keyboard shortcuts
@@ -306,7 +334,7 @@ In the play menu, you can choose among the following options:
 | Play to end | Shift+Space | Play |
 | Stop playing | Escape | Play |
 
-"Export recording", Paste "Into start", "Pitched voices", "Unpitched voices", and "Piano roll" have no keyboard shortcut; use the menus above instead.
+"Export recording", Paste "Into start", "Pitched voices", "Unpitched voices", "Sections", "Arrangement", and "Piano roll" have no keyboard shortcut; use the menus above instead.
 
 On macOS, Ctrl in the table above is usually Cmd; a few navigation shortcuts (Back to chords, Previous chord, Next chord) use different key combinations on macOS, shown in the menu itself.
 

@@ -3,6 +3,7 @@
 #include "actions/InsertRemoveRows.hpp"
 #include "common/helpers.hpp"
 #include "models/NotesModel.hpp"
+#include "models/SectionsModel.hpp"
 #include "models/VoicesModel.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
@@ -46,6 +47,13 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
   sub_voice.name =
       get_unused_name(voices, get_default_voice_name(SubVoice::is_pitched()));
   return make_insert_row(voices_model, row_number, std::move(sub_voice));
+}
+
+// a section with a new name
+[[nodiscard]] auto make_insert_command(SectionsModel& sections_model,
+                                       const int row_number) -> QUndoCommand* {
+  return new InsertRemoveSections(  // NOLINT(cppcoreguidelines-owning-memory)
+      sections_model, row_number, {sections_model.make_empty_row()}, false);
 }
 
 }  // namespace

@@ -12,6 +12,8 @@ SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
       unpitched_notes_model(*this, undo_stack, song),
       pitched_voices_model(*this, undo_stack, song),
       unpitched_voices_model(*this, undo_stack, song),
+      sections_model(*this, undo_stack, song),
+      arrangement_model(*this, undo_stack, song),
       delegate(get_reference(
           new SwitchDelegate(  // NOLINT(cppcoreguidelines-owning-memory)
               song, this))),
@@ -30,6 +32,8 @@ SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
   unpitched_notes_model.push_edit = push_timeline_command;
   pitched_voices_model.set_rows_pointer(&song.pitched_voices);
   unpitched_voices_model.set_rows_pointer(&song.unpitched_voices);
+  sections_model.set_rows_pointer(&song.sections);
+  arrangement_model.set_rows_pointer(&song.arrangement);
 
   setItemDelegate(&delegate);
   auto& horizontal_header = get_reference(horizontalHeader());

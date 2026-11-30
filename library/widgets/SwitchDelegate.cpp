@@ -6,8 +6,10 @@
 #include "cell_editors/RationalEditor.hpp"
 #include "cell_editors/StringPicker.hpp"
 #include "cell_editors/TextEditor.hpp"
+#include "column_numbers/ArrangementColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/SectionColumn.hpp"
 #include "column_numbers/TimelineColumn.hpp"
 #include "column_numbers/UnpitchedNoteColumn.hpp"
 #include "column_numbers/UnpitchedVoiceColumn.hpp"
@@ -132,6 +134,24 @@ auto create_switch_editor(const SwitchDelegate& delegate,
           return create_midi_number_editor(parent_pointer);
         case UnpitchedVoiceColumn::velocity_ratio_column:
           return create_rational_editor(parent_pointer);
+        default:
+          Q_UNREACHABLE();
+      }
+    case RowType::section_type:
+      Q_ASSERT(column == static_cast<int>(SectionColumn::name_column));
+      return create_text_editor(parent_pointer);
+    case RowType::arrangement_type:
+      switch (static_cast<ArrangementColumn>(column)) {
+        case ArrangementColumn::interval_column:
+          return create_interval_editor(parent_pointer);
+        case ArrangementColumn::velocity_ratio_column:
+        case ArrangementColumn::tempo_ratio_column:
+          return create_rational_editor(parent_pointer);
+        case ArrangementColumn::words_column:
+          return create_text_editor(parent_pointer);
+        case ArrangementColumn::section_name_column:
+          return create_string_picker(delegate, parent_pointer,
+                                      get_names(song.sections));
         default:
           Q_UNREACHABLE();
       }

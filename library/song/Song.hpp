@@ -42,6 +42,10 @@ struct Song {
   // is empty; see get_section_timeline. There is always at least one section
   QList<Section> sections;
   int section_number = 0;
+  // the arrangement row the open section was opened through, which sets the
+  // key, velocity, and tempo its chords start with; see
+  // get_opening_arrangement_row
+  int arrangement_row_number = -1;
   // the sections in the order they play; see get_arranged_timeline
   QList<ArrangementRow> arrangement;
   QList<PitchedVoice> pitched_voices;
@@ -110,6 +114,25 @@ void update_shown_timeline(Song& song);
 // every section, each with its chords, e.g. to save
 [[nodiscard]] auto get_full_sections(const Song& song) -> QList<Section>;
 
+// opens section_number, through arrangement_row_number, keeping the voice
+// filter; the caller has to tell the models
+void open_section(Song& song, int section_number,
+                  int arrangement_row_number = -1);
+
+// arrangement_row_number, if it plays the open section; or else the first
+// arrangement row that does, or -1 if none does
+[[nodiscard]] auto get_opening_arrangement_row(const Song& song) -> int;
+
+// the play state once every arrangement row before row_number has played,
+// and row_number has modulated it
+[[nodiscard]] auto get_arrangement_play_state(const Song& song, int row_number)
+    -> PlayState;
+
+// how many chords the arrangement rows before row_number play, i.e. the
+// number in get_arranged_timeline of row_number's first chord
+[[nodiscard]] auto get_arranged_chord_number(const Song& song, int row_number)
+    -> int;
+
 // replaces every section and the arrangement, and opens the first section,
 // showing every voice; the caller has to tell the models. Every section name
 // must be unique, and every arrangement row's section must exist
@@ -132,6 +155,15 @@ void set_sections(Song& song, QList<Section> sections,
 
 [[nodiscard]] auto get_octave_degree(int midi_interval) -> std::tuple<int, int>;
 
+// the starting key, velocity, and tempo
+[[nodiscard]] auto get_starting_play_state(const Song& song,
+                                           double current_time = 0)
+    -> PlayState;
+
+// where the open section starts: the key, velocity, and tempo the opening
+// arrangement row plays it with (see get_opening_arrangement_row), or, if
+// the arrangement doesn't play it, the starting ones. Times are from the
+// start of the section
 [[nodiscard]] auto initialize_playstate(const Song& song,
                                         double current_time = 0) -> PlayState;
 
@@ -156,6 +188,11 @@ void set_sections(Song& song, QList<Section> sections,
 [[nodiscard]] auto get_pitched_status(double frequency,
                                       const PlayState& play_state,
                                       double velocity, double beats_double)
+    -> QString;
+
+// the status tip for arrangement rows, e.g. "Key 261.626 Hz ≈ C4 + 5 cents;
+// Velocity 64; 100 bpm; Start at 0 ms"
+[[nodiscard]] auto get_modulation_status(const PlayState& play_state)
     -> QString;
 
 // the status tip for unpitched notes, e.g. "Velocity 64; 100 bpm; Start at 0

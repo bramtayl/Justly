@@ -2,11 +2,18 @@
 
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QUndoStack>
+#include <QtWidgets/QLabel>
+#include <QtWidgets/QPushButton>
 
+#include "column_numbers/ArrangementColumn.hpp"
 #include "column_numbers/PitchedVoiceColumn.hpp"
+#include "column_numbers/SectionColumn.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "io/song_file.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "song/Song.hpp"
+#include "widgets/ControlsColumn.hpp"
+#include "widgets/IntervalRow.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
@@ -104,6 +111,32 @@ auto make_comma_song() -> Song {
                 Section{.name = "B", .timeline = {}}},
                arrangement);
   return song;
+}
+
+const auto SECTION_NAME_COLUMN = static_cast<int>(SectionColumn::name_column);
+const auto SECTION_CHORDS_COLUMN =
+    static_cast<int>(SectionColumn::chords_column);
+const auto ARRANGEMENT_CHORDS_COLUMN =
+    static_cast<int>(ArrangementColumn::chords_column);
+const auto ARRANGEMENT_SECTION_COLUMN =
+    static_cast<int>(ArrangementColumn::section_name_column);
+const auto ARRANGEMENT_INTERVAL_COLUMN =
+    static_cast<int>(ArrangementColumn::interval_column);
+
+// section A drifts a comma, B has one chord, and C has two, played A, B, A
+auto make_three_section_text() -> QString {
+  return make_song_text(make_section("A", make_comma_chords()) +
+                            make_section("B", make_chord()) +
+                            make_section("C", make_chord() + make_chord()),
+                        make_arrangement({"A", "B", "A"}));
+}
+
+auto get_arrangement_section_names(const Song& song) -> QStringList {
+  QStringList names;
+  for (const auto& arrangement_row : song.arrangement) {
+    names.push_back(arrangement_row.section_name);
+  }
+  return names;
 }
 
 auto get_end_key(const Song& song) -> double {
@@ -284,6 +317,347 @@ void ArrangementTests::test_remove_voice_in_other_section() {
   window_body.undo_stack.undo();
   QCOMPARE(get_other_voice_name(), QString("Q"));
   maybe_switch_back_to_timeline(main_window, RowType::pitched_voice_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+void ArrangementTests::test_sections_table() {
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  auto& heading = main_window.window_body.table_with_heading.heading;
+  open_text(main_window, make_three_section_text());
+  QCOMPARE(heading.text(), QString("Section A"));
+
+  switch_to(main_window, RowType::section_type, -1);
+  QCOMPARE(heading.text(), QString("Sections"));
+  auto& model = get_model(switch_table);
+  QCOMPARE(model.rowCount(), 3);
+  // the open section's chords count too
+  QCOMPARE(model.index(0, SECTION_CHORDS_COLUMN).data().toInt(), 5);
+  QCOMPARE(model.index(2, SECTION_CHORDS_COLUMN).data().toInt(), 2);
+  // sections can't be copied
+  select_cell(switch_table, 0, SECTION_CHORDS_COLUMN);
+  QVERIFY(!main_window.song_menu_bar.edit_menu.copy_action.isEnabled());
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// renaming a section renames the arrangement rows that play it
+void ArrangementTests::test_rename_section() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::section_type, -1);
+  auto& model = get_model(switch_table);
+  QVERIFY(model.setData(model.index(0, SECTION_NAME_COLUMN), QString("Verse"),
+                        Qt::EditRole));
+  QCOMPARE(song.sections.at(0).name, QString("Verse"));
+  QCOMPARE(get_arrangement_section_names(song),
+           QStringList({"Verse", "B", "Verse"}));
+  window_body.undo_stack.undo();
+  QCOMPARE(song.sections.at(0).name, QString("A"));
+  QCOMPARE(get_arrangement_section_names(song), QStringList({"A", "B", "A"}));
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+void ArrangementTests::test_rename_section_error_data() {
+  QTest::addColumn<QString>("new_name");
+  QTest::addColumn<QString>("error_message");
+
+  QTest::newRow("empty") << "" << "Section name is empty!";
+  QTest::newRow("duplicate") << "B" << "Section \"B\" already exists!";
+}
+
+void ArrangementTests::test_rename_section_error() {
+  QFETCH(const QString, new_name);
+  QFETCH(const QString, error_message);
+
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  open_text(main_window, make_three_section_text());
+  switch_to(main_window, RowType::section_type, -1);
+  auto& model = get_model(switch_table);
+  close_message_later(main_window, waiting_for_message, error_message);
+  QVERIFY(!model.setData(model.index(0, SECTION_NAME_COLUMN), new_name,
+                         Qt::EditRole));
+  QCOMPARE(model.index(0, SECTION_NAME_COLUMN).data().toString(), QString("A"));
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// a new section gets the next free letter, and inserting before the open
+// section keeps it open
+void ArrangementTests::test_insert_section() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::section_type, -1);
+  main_window.song_menu_bar.edit_menu.insert_menu.insert_into_start_action
+      .trigger();
+  QCOMPARE(song.sections.size(), 4);
+  QCOMPARE(song.sections.at(0).name, QString("D"));
+  QCOMPARE(song.section_number, 1);
+  QCOMPARE(song.timeline.size(), 5);
+  QCOMPARE(get_section_timeline(song, 0).size(), 0);
+  window_body.undo_stack.undo();
+  QCOMPARE(song.sections.size(), 3);
+  QCOMPARE(song.section_number, 0);
+  QCOMPARE(get_model(switch_table).rowCount(), 3);
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+void ArrangementTests::test_remove_played_section() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::section_type, -1);
+  select_cell(switch_table, 1, SECTION_NAME_COLUMN);
+  close_message_later(main_window, waiting_for_message,
+                      "The arrangement plays section \"B\"; remove it from "
+                      "the arrangement first");
+  main_window.song_menu_bar.edit_menu.remove_rows_action.trigger();
+  QCOMPARE(window_body.song.sections.size(), 3);
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// removing the open section opens the first one left, and undoing reopens it
+void ArrangementTests::test_remove_open_section() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window, make_song_text(make_section("A", make_comma_chords()) +
+                                            make_section("B", make_chord()),
+                                        make_arrangement({"B"})));
+
+  switch_to(main_window, RowType::section_type, -1);
+  select_cell(switch_table, 0, SECTION_NAME_COLUMN);
+  main_window.song_menu_bar.edit_menu.remove_rows_action.trigger();
+  QCOMPARE(song.sections.size(), 1);
+  QCOMPARE(song.sections.at(0).name, QString("B"));
+  QCOMPARE(song.section_number, 0);
+  QCOMPARE(song.timeline.size(), 1);
+
+  window_body.undo_stack.undo();
+  QCOMPARE(song.sections.size(), 2);
+  QCOMPARE(song.section_number, 0);
+  QCOMPARE(song.timeline.size(), 5);
+  QCOMPARE(get_section_timeline(song, 1).size(), 1);
+
+  window_body.undo_stack.redo();
+  QCOMPARE(song.timeline.size(), 1);
+  window_body.undo_stack.undo();
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// the timeline of a section opened through an arrangement row starts where
+// that row plays it: the second time A plays, a comma higher
+void ArrangementTests::test_open_section_from_arrangement() {
+  static const auto COMMA = 81.0 / 80.0;
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  auto& heading = window_body.table_with_heading.heading;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  QCOMPARE(heading.text(), QString("Arrangement"));
+  QCOMPARE(get_model(switch_table)
+               .index(1, ARRANGEMENT_CHORDS_COLUMN)
+               .data()
+               .toInt(),
+           1);
+  double_click_cell(switch_table, 2, ARRANGEMENT_CHORDS_COLUMN);
+  QCOMPARE(switch_table.delegate.current_row_type, RowType::timeline_type);
+  QCOMPARE(song.section_number, 0);
+  QCOMPARE(initialize_playstate(song).current_key, STARTING_KEY * COMMA);
+
+  switch_to(main_window, RowType::section_type, -1);
+  double_click_cell(switch_table, 1, SECTION_CHORDS_COLUMN);
+  QCOMPARE(heading.text(), QString("Section B"));
+  QCOMPARE(song.section_number, 1);
+  QCOMPARE(song.timeline.size(), 1);
+  QCOMPARE(initialize_playstate(song).current_key, STARTING_KEY * COMMA);
+
+  // a section the arrangement doesn't play starts at the start
+  switch_to(main_window, RowType::section_type, -1);
+  double_click_cell(switch_table, 2, SECTION_CHORDS_COLUMN);
+  QCOMPARE(song.timeline.size(), 2);
+  QCOMPARE(initialize_playstate(song).current_key, STARTING_KEY);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// undoing an edit made in another section reopens that section
+void ArrangementTests::test_undo_reopens_section() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::section_type, -1);
+  double_click_cell(switch_table, 1, SECTION_CHORDS_COLUMN);
+  auto& model = get_model(switch_table);
+  QVERIFY(model.setData(
+      model.index(0, static_cast<int>(TimelineColumn::beats_column)),
+      QVariant::fromValue(Rational(2)), Qt::EditRole));
+  QCOMPARE(song.timeline.at(0).beats, Rational(2));
+
+  switch_to(main_window, RowType::section_type, -1);
+  double_click_cell(switch_table, 0, SECTION_CHORDS_COLUMN);
+  QCOMPARE(song.section_number, 0);
+
+  window_body.undo_stack.undo();
+  QCOMPARE(song.section_number, 1);
+  QCOMPARE(switch_table.delegate.current_row_type, RowType::timeline_type);
+  QCOMPARE(song.timeline.at(0).beats, Rational(1));
+  QCOMPARE(get_section_timeline(song, 0).size(), 5);
+
+  window_body.undo_stack.redo();
+  QCOMPARE(song.timeline.at(0).beats, Rational(2));
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// a new arrangement row plays the open section
+void ArrangementTests::test_arrangement_insert() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::section_type, -1);
+  double_click_cell(switch_table, 2, SECTION_CHORDS_COLUMN);
+  switch_to(main_window, RowType::arrangement_type, -1);
+  select_cell(switch_table, 2, 0);
+  main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();
+  QCOMPARE(get_arrangement_section_names(song),
+           QStringList({"A", "B", "A", "C"}));
+  QCOMPARE(get_arranged_timeline(song).size(), 5 + 1 + 5 + 2);
+
+  auto& model = get_model(switch_table);
+  QVERIFY(model.setData(model.index(3, ARRANGEMENT_SECTION_COLUMN),
+                        QString("B"), Qt::EditRole));
+  QCOMPARE(song.arrangement.at(3).section_name, QString("B"));
+  QCOMPARE(model.index(3, ARRANGEMENT_CHORDS_COLUMN).data().toInt(), 1);
+  maybe_switch_back_to_timeline(main_window, RowType::arrangement_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+void ArrangementTests::test_arrangement_interval_button() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  select_cell(switch_table, 1, ARRANGEMENT_INTERVAL_COLUMN);
+  window_body.controls_column.octave_row.plus_button.click();
+  QCOMPARE(song.arrangement.at(1).modulation.interval, Interval(Rational(2)));
+  QVERIFY(get_model(switch_table)
+              .index(1, ARRANGEMENT_INTERVAL_COLUMN)
+              .data(Qt::StatusTipRole)
+              .toString()
+              .startsWith("Key "));
+  window_body.undo_stack.undo();
+  QCOMPARE(song.arrangement.at(1).modulation.interval, Interval());
+  maybe_switch_back_to_timeline(main_window, RowType::arrangement_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// arrangement rows copied before their section was removed can't be pasted
+void ArrangementTests::test_paste_missing_section() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  auto& edit_menu = main_window.song_menu_bar.edit_menu;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  select_cell(switch_table, 1, ARRANGEMENT_SECTION_COLUMN);
+  edit_menu.copy_action.trigger();
+  edit_menu.paste_menu.paste_after_action.trigger();
+  QCOMPARE(get_arrangement_section_names(song),
+           QStringList({"A", "B", "B", "A"}));
+  window_body.undo_stack.undo();
+
+  select_cell(switch_table, 1, 0);
+  edit_menu.remove_rows_action.trigger();
+  switch_to(main_window, RowType::section_type, -1);
+  select_cell(switch_table, 1, SECTION_NAME_COLUMN);
+  edit_menu.remove_rows_action.trigger();
+  QCOMPARE(song.sections.size(), 2);
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  select_cell(switch_table, 0, 0);
+  close_message_later(main_window, waiting_for_message,
+                      "Section \"B\" doesn't exist");
+  edit_menu.paste_menu.paste_after_action.trigger();
+  QCOMPARE(get_arrangement_section_names(song), QStringList({"A", "A"}));
+  maybe_switch_back_to_timeline(main_window, RowType::arrangement_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+void ArrangementTests::test_play_arrangement() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  auto& play_menu = main_window.song_menu_bar.play_menu;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  select_cell(switch_table, 1, 0);
+  static const auto COMMA = 81.0 / 80.0;
+  const auto& play_state = window_body.player.play_state;
+  // B plays after A has drifted a comma
+  play_menu.play_action.trigger();
+  QCOMPARE(play_state.current_key, STARTING_KEY * COMMA);
+  // and A drifts again after it
+  play_menu.play_to_end_action.trigger();
+  QCOMPARE(play_state.current_key, STARTING_KEY * COMMA * COMMA);
+  play_menu.stop_playing_action.trigger();
+  maybe_switch_back_to_timeline(main_window, RowType::arrangement_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// viewing one voice keeps viewing it in other sections
+void ArrangementTests::test_voice_view_across_sections() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& song = window_body.song;
+  open_text(main_window,
+            make_song_text(make_section("A", make_chord()) +
+                           make_section("B", make_chord(1, 1, "Q") +
+                                                 make_chord(1, 1, "P"))));
+  show_voice(main_window, VoiceFilter{.is_pitched = true, .voice_name = "P"});
+
+  switch_to(main_window, RowType::section_type, -1);
+  double_click_cell(switch_table, 1, SECTION_CHORDS_COLUMN);
+  QCOMPARE(window_body.table_with_heading.heading.text(),
+           QString("Section B for P"));
+  QVERIFY(song.voice_filter.has_value());
+  // B's first chord stays, though it has no notes for P
+  QCOMPARE(song.timeline.size(), 2);
+  QCOMPARE(song.timeline.at(0).pitched_notes.size(), 0);
+  QCOMPARE(get_full_timeline(song).at(0).pitched_notes.size(), 1);
+  // A keeps every voice's notes
+  QCOMPARE(get_full_sections(song).at(0).timeline.size(), 1);
+  show_voice(main_window, std::nullopt);
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }

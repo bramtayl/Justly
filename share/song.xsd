@@ -35,17 +35,6 @@
             <xs:element name="section" type="section_type" minOccurs="1" maxOccurs="unbounded" />
         </xs:sequence>
     </xs:complexType>
-    <xs:complexType name="arrangement_row_type">
-        <xs:all>
-            <xs:element name="modulation" type="modulation_type" minOccurs="0" />
-            <xs:element name="section_name" type="xs:string" />
-        </xs:all>
-    </xs:complexType>
-    <xs:complexType name="arrangement_type">
-        <xs:sequence>
-            <xs:element name="arrangement_row" type="arrangement_row_type" minOccurs="1" maxOccurs="unbounded" />
-        </xs:sequence>
-    </xs:complexType>
     <xs:complexType name="song_type">
         <xs:all>
             <xs:element name="gain" type="gain_type" />

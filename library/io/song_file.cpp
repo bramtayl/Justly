@@ -43,16 +43,8 @@ void populate_song_document(WindowBody& window_body, XMLDocument& document) {
   set_xml_double(song_node, "starting_tempo", song.starting_tempo);
   set_xml_double(song_node, "starting_velocity", song.starting_velocity);
 
-  auto& sections_node = get_new_child(song_node, "sections");
-  for (const auto& section : get_full_sections(song)) {
-    section.to_xml(sections_node);
-  }
-  if (!song.arrangement.empty()) {
-    auto& arrangement_node = get_new_child(song_node, "arrangement");
-    for (const auto& arrangement_row : song.arrangement) {
-      arrangement_row.to_xml(arrangement_node);
-    }
-  }
+  maybe_set_xml_rows(song_node, "sections", get_full_sections(song));
+  maybe_set_xml_rows(song_node, "arrangement", song.arrangement);
   maybe_set_xml_rows(song_node, "pitched_voices", song.pitched_voices);
   maybe_set_xml_rows(song_node, "unpitched_voices", song.unpitched_voices);
 }
@@ -135,6 +127,8 @@ void replace_song(MainWindow& main_window, QList<Section> sections,
   // a new song shows every voice
   set_sections(window_body.song, std::move(sections), std::move(arrangement));
   switch_table.timeline_model.replace_all_rows(window_body.song.timeline);
+  switch_table.sections_model.replace_all_rows(window_body.song.sections);
+  switch_table.arrangement_model.replace_all_rows(window_body.song.arrangement);
   switch_table.pitched_voices_model.replace_all_rows(std::move(pitched_voices));
   switch_table.unpitched_voices_model.replace_all_rows(
       std::move(unpitched_voices));
@@ -297,17 +291,9 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
       xml_to_rows(old_timeline, field_node);
       maybe_old_timeline = std::move(old_timeline);
     } else if (name == "sections") {
-      for (auto& section_node : get_xml_children(field_node)) {
-        Section section;
-        section.from_xml(section_node);
-        new_sections.push_back(std::move(section));
-      }
+      xml_to_rows(new_sections, field_node);
     } else if (name == "arrangement") {
-      for (auto& row_node : get_xml_children(field_node)) {
-        ArrangementRow arrangement_row;
-        arrangement_row.from_xml(row_node);
-        new_arrangement.push_back(std::move(arrangement_row));
-      }
+      xml_to_rows(new_arrangement, field_node);
     } else if (name == "pitched_voices") {
       xml_to_rows(new_pitched_voices, field_node);
     } else if (name == "unpitched_voices") {

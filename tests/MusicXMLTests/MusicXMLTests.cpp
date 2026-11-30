@@ -136,7 +136,7 @@ void MusicXMLTests::test_open_after_editing_chord_notes_resets_menu() {
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 
-  QCOMPARE(table_with_heading.heading.text(), "Timeline");
+  QCOMPARE(table_with_heading.heading.text(), "Section A");
   QVERIFY(!view_menu.back_to_timeline_action.isEnabled());
   QVERIFY(view_menu.edit_pitched_voices_action.isEnabled());
   QVERIFY(view_menu.edit_unpitched_voices_action.isEnabled());

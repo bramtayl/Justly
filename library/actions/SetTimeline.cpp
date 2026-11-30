@@ -26,6 +26,10 @@ namespace {
       return switch_table.pitched_voices_model;
     case RowType::unpitched_voice_type:
       return switch_table.unpitched_voices_model;
+    case RowType::section_type:
+      return switch_table.sections_model;
+    case RowType::arrangement_type:
+      return switch_table.arrangement_model;
   }
   Q_UNREACHABLE();
 }
@@ -353,7 +357,10 @@ void select_table_state(SwitchTable& switch_table,
 }  // namespace
 
 auto get_table_state(const SwitchTable& switch_table) -> TableState {
-  TableState table_state{.row_type = switch_table.delegate.current_row_type,
+  const auto& song = switch_table.timeline_model.song;
+  TableState table_state{.section_number = song.section_number,
+                         .arrangement_row_number = song.arrangement_row_number,
+                         .row_type = switch_table.delegate.current_row_type,
                          .chord_number = get_parent_chord_number(switch_table)};
   if (!get_selection_model(switch_table).selection().empty()) {
     const auto& range = get_selected_range(switch_table);
@@ -373,6 +380,10 @@ void show_full_timeline(SwitchTable& switch_table, Song& song,
   // the notes tables point into the timeline, which is about to be replaced
   switch_table.pitched_notes_model.set_rows_pointer();
   switch_table.unpitched_notes_model.set_rows_pointer();
+  if (table_state.section_number >= 0) {
+    open_section(song, table_state.section_number,
+                 table_state.arrangement_row_number);
+  }
   set_full_timeline(song, std::move(full_timeline), voice_filter);
   switch_table.timeline_model.replace_all_rows(song.timeline);
 
@@ -460,7 +471,9 @@ void push_timeline_edit(SwitchTable& switch_table, Song& song,
   if (voice_filter.has_value() &&
       make_voice_timeline(*maybe_new_full_timeline, *voice_filter) !=
           new_timeline) {
-    new_table_state = TableState();
+    new_table_state = TableState{
+        .section_number = new_table_state.section_number,
+        .arrangement_row_number = new_table_state.arrangement_row_number};
   }
   undo_stack.push(new SetTimeline(  // NOLINT(cppcoreguidelines-owning-memory)
       switch_table, song, voice_filter, old_full_timeline,

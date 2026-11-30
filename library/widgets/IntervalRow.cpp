@@ -6,6 +6,7 @@
 
 #include "actions/SetCells.hpp"
 #include "cell_editors/IntervalEditor.hpp"
+#include "column_numbers/ArrangementColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/TimelineColumn.hpp"
 #include "widgets/SwitchTable.hpp"
@@ -19,6 +20,10 @@ namespace {
 
 [[nodiscard]] auto get_interval(Chord& chord) -> Interval& {
   return chord.modulation.interval;
+}
+
+[[nodiscard]] auto get_interval(ArrangementRow& arrangement_row) -> Interval& {
+  return arrangement_row.modulation.interval;
 }
 
 // multiplies the interval column of each selected row by interval, or
@@ -62,9 +67,16 @@ void update_interval(SwitchTable& switch_table, const Interval& interval) {
               switch_table, switch_table.pitched_notes_model, range,
               static_cast<int>(PitchedNoteColumn::interval_column), interval));
       return;
+    case RowType::arrangement_type:
+      switch_table.arrangement_model.maybe_push_edit(
+          make_update_interval_command(
+              switch_table, switch_table.arrangement_model, range,
+              static_cast<int>(ArrangementColumn::interval_column), interval));
+      return;
     case RowType::unpitched_note_type:
     case RowType::pitched_voice_type:
     case RowType::unpitched_voice_type:
+    case RowType::section_type:
       // interval rows are disabled for these row types; see
       // replace_table.cpp's update_actions/set_interval_rows_are_enabled
       Q_UNREACHABLE();

@@ -6,6 +6,7 @@
 #include "actions/InsertRemoveRows.hpp"
 #include "actions/OrphanedVoiceNameLocation.hpp"
 #include "actions/SetCells.hpp"
+#include "column_numbers/ArrangementColumn.hpp"
 #include "column_numbers/PitchedNoteColumn.hpp"
 #include "column_numbers/TimelineColumn.hpp"
 #include "column_numbers/UnpitchedNoteColumn.hpp"
@@ -29,6 +30,7 @@ namespace {
       {get_cells_mime<PitchedVoice>(), PasteMenu::tr("pitched voices cells")},
       {get_cells_mime<UnpitchedVoice>(),
        PasteMenu::tr("unpitched voices cells")},
+      {get_cells_mime<ArrangementRow>(), PasteMenu::tr("arrangement cells")},
   };
   // a type from another program is shown as is
   return descriptions.value(mime_type, mime_type);
@@ -111,6 +113,31 @@ void reassign_unknown_pasted_voices(QWidget& parent, const Song& song,
   }
 }
 
+// warns and returns false if a pasted arrangement row plays a section that
+// doesn't exist, e.g. one copied before its section was removed
+template <RowInterface SubRow>
+[[nodiscard]] auto check_pasted_sections(QWidget& parent, const Song& song,
+                                         const int left_column,
+                                         const int right_column,
+                                         const QList<SubRow>& rows) -> bool {
+  if constexpr (std::same_as<SubRow, ArrangementRow>) {
+    if (!includes_column(
+            left_column, right_column,
+            static_cast<int>(ArrangementColumn::section_name_column))) {
+      return true;
+    }
+    for (const auto& row : rows) {
+      if (get_section_number(song.sections, row.section_name) < 0) {
+        QMessageBox::warning(&parent, PasteMenu::tr("Paste error"),
+                             PasteMenu::tr("Section \"%1\" doesn't exist")
+                                 .arg(row.section_name));
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 // a validated clipboard document, and where in it the cells are
 struct ClipboardXML {
   XMLDocument document;
@@ -190,6 +217,10 @@ template <RowInterface SubRow>
   xml_to_rows(new_rows, get_reference(clipboard.rows_pointer), max_rows);
   reassign_unknown_pasted_voices(parent, song, clipboard.left_column,
                                  clipboard.right_column, new_rows);
+  if (!check_pasted_sections(parent, song, clipboard.left_column,
+                             clipboard.right_column, new_rows)) {
+    return {};
+  }
   return Cells(clipboard.left_column, clipboard.right_column,
                std::move(new_rows));
 }

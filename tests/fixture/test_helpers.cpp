@@ -62,6 +62,14 @@ void switch_to(MainWindow& main_window, const RowType row_type,
       main_window.song_menu_bar.view_menu.edit_unpitched_voices_action
           .trigger();
       break;
+    case RowType::section_type:
+      QVERIFY(chord_number == -1);
+      main_window.song_menu_bar.view_menu.edit_sections_action.trigger();
+      break;
+    case RowType::arrangement_type:
+      QVERIFY(chord_number == -1);
+      main_window.song_menu_bar.view_menu.edit_arrangement_action.trigger();
+      break;
   }
   // e.g. double clicking a modulation's notes cell doesn't switch tables
   QCOMPARE(switch_table.delegate.current_row_type, row_type);

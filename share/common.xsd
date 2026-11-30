@@ -332,6 +332,30 @@
             <xs:element name="chord" type="chord_type" minOccurs="1" maxOccurs="unbounded" />
         </xs:sequence>
     </xs:complexType>
+    <xs:complexType name="arrangement_row_type">
+        <xs:all>
+            <xs:element name="modulation" type="modulation_type" minOccurs="0" />
+            <xs:element name="section_name" type="xs:string" />
+        </xs:all>
+    </xs:complexType>
+    <xs:complexType name="arrangement_type">
+        <xs:sequence>
+            <xs:element name="arrangement_row" type="arrangement_row_type" minOccurs="1" maxOccurs="unbounded" />
+        </xs:sequence>
+    </xs:complexType>
+    <!-- copied arrangement cells only include the copied columns, which
+    might not include the section -->
+    <xs:complexType name="arrangement_row_cells_type">
+        <xs:all>
+            <xs:element name="modulation" type="modulation_type" minOccurs="0" />
+            <xs:element name="section_name" type="xs:string" minOccurs="0" />
+        </xs:all>
+    </xs:complexType>
+    <xs:complexType name="arrangement_cells_type">
+        <xs:sequence>
+            <xs:element name="arrangement_row" type="arrangement_row_cells_type" minOccurs="1" maxOccurs="unbounded" />
+        </xs:sequence>
+    </xs:complexType>
     <xs:complexType name="pitched_voice_type">
         <xs:all>
             <xs:element name="name" type="xs:string" minOccurs="0" />

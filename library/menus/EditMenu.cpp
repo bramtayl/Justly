@@ -34,6 +34,15 @@ template <VoiceInterface SubVoice, NoteInterface SubNote>
       SubVoice, SubNote>(voices_model, first_row_number, number_of_rows);
 }
 
+// removing sections keeps the open section's chords where they belong
+[[nodiscard]] auto make_remove_command(SectionsModel& sections_model,
+                                       const int first_row_number,
+                                       const int number_of_rows)
+    -> QUndoCommand* {
+  return make_remove_sections_command(sections_model, first_row_number,
+                                      number_of_rows);
+}
+
 // starts a clipboard document for range's columns, returning the node for
 // their rows
 [[nodiscard]] auto make_clipboard_rows(XMLDocument& document,

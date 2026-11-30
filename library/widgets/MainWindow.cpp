@@ -9,6 +9,8 @@
 
 #include "actions/SetTimeline.hpp"
 #include "actions/replace_table.hpp"
+#include "column_numbers/ArrangementColumn.hpp"
+#include "column_numbers/SectionColumn.hpp"
 #include "column_numbers/TimelineColumn.hpp"
 #include "io/song_file.hpp"
 #include "menus/InsertMenu.hpp"
@@ -107,6 +109,18 @@ void connect_switch_to_table(QAction& action, QObject& context,
       });
 }
 
+// shows the timeline of section_number, played as arrangement_row_number
+// plays it, or, if -1, as the arrangement first plays it
+void show_section(MainWindow& main_window, const int section_number,
+                  const int arrangement_row_number) {
+  auto& window_body = main_window.window_body;
+  auto& song = window_body.song;
+  open_section(song, section_number, arrangement_row_number);
+  reset_timeline_models(window_body.table_with_heading.switch_table, song);
+  show_table(main_window.song_menu_bar, window_body, RowType::timeline_type, -1,
+             main_window.piano_roll_widget);
+}
+
 void connect_navigate_chord_action(QAction& action, QObject& context,
                                    SongMenuBar& song_menu_bar,
                                    WindowBody& window_body,
@@ -159,6 +173,10 @@ MainWindow::MainWindow()
   connect_show_rows(switch_table.unpitched_voices_model, *this, song_menu_bar,
                     window_body, piano_roll_widget,
                     RowType::unpitched_voice_type);
+  connect_show_rows(switch_table.sections_model, *this, song_menu_bar,
+                    window_body, piano_roll_widget, RowType::section_type);
+  connect_show_rows(switch_table.arrangement_model, *this, song_menu_bar,
+                    window_body, piano_roll_widget, RowType::arrangement_type);
 
   connect_switch_to_table(song_menu_bar.view_menu.back_to_timeline_action,
                           *this, song_menu_bar, window_body, piano_roll_widget,
@@ -169,13 +187,34 @@ MainWindow::MainWindow()
   connect_switch_to_table(song_menu_bar.view_menu.edit_unpitched_voices_action,
                           *this, song_menu_bar, window_body, piano_roll_widget,
                           RowType::unpitched_voice_type);
+  connect_switch_to_table(song_menu_bar.view_menu.edit_sections_action, *this,
+                          song_menu_bar, window_body, piano_roll_widget,
+                          RowType::section_type);
+  connect_switch_to_table(song_menu_bar.view_menu.edit_arrangement_action,
+                          *this, song_menu_bar, window_body, piano_roll_widget,
+                          RowType::arrangement_type);
 
   QObject::connect(
       &switch_table, &QAbstractItemView::doubleClicked, this,
       [this](const QModelIndex& index) -> auto {
-        if (window_body.table_with_heading.switch_table.delegate
-                .current_row_type == RowType::timeline_type) {
-          const auto column = index.column();
+        const auto row_type = window_body.table_with_heading.switch_table
+                                  .delegate.current_row_type;
+        const auto column = index.column();
+        const auto row_number = index.row();
+        // double clicking a section's chords opens its timeline
+        if (row_type == RowType::section_type &&
+            column == static_cast<int>(SectionColumn::chords_column)) {
+          show_section(*this, row_number, -1);
+        } else if (row_type == RowType::arrangement_type &&
+                   column ==
+                       static_cast<int>(ArrangementColumn::chords_column)) {
+          const auto& song = window_body.song;
+          show_section(
+              *this,
+              get_section_number(song.sections,
+                                 song.arrangement.at(row_number).section_name),
+              row_number);
+        } else if (row_type == RowType::timeline_type) {
           const auto is_pitched_notes =
               column == static_cast<int>(TimelineColumn::pitched_notes_column);
           const auto is_unpitched_notes =
@@ -263,7 +302,8 @@ MainWindow::MainWindow()
       &play_menu.play_action, &QAction::triggered, this, [this]() -> auto {
         play_selection(window_body, false);
         const auto selection = get_body_table_selection(window_body);
-        if (is_voice_type(selection.row_type)) {
+        // the piano roll only shows the open section's timeline
+        if (!is_section_timeline_type(selection.row_type)) {
           stop_piano_roll_playhead(piano_roll_widget.notes_scene);
           return;
         }
@@ -278,7 +318,10 @@ MainWindow::MainWindow()
         play_selection(window_body, true);
         const auto& song = window_body.song;
         const auto selection = get_body_table_selection(window_body);
-        Q_ASSERT(!is_voice_type(selection.row_type));
+        if (!is_section_timeline_type(selection.row_type)) {
+          stop_piano_roll_playhead(piano_roll_widget.notes_scene);
+          return;
+        }
         const auto first_row_number =
             selection.row_type == RowType::timeline_type
                 ? selection.first_row_number
@@ -319,6 +362,7 @@ auto get_required_share_files() -> QList<const char*> {
           PitchedVoice::get_clipboard_schema(),
           UnpitchedNote::get_clipboard_schema(),
           UnpitchedVoice::get_clipboard_schema(),
+          ArrangementRow::get_clipboard_schema(),
           // musicxml.xsd imports xml.xsd and xlink.xsd
           "musicxml/musicxml.xsd", "musicxml/xml.xsd", "musicxml/xlink.xsd",
           "musicxml/container.xsd"};
