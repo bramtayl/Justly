@@ -14,6 +14,7 @@ endif()
 # declares the suite's QObject test class, and <Suite>/<Suite>.cpp defines it
 # and has its own QTEST_MAIN. CTest runs them all
 set(test_targets
+    ArrangementTests
     CellTypeTests
     ExportTests
     IOTests

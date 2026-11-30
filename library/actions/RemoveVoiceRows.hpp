@@ -31,16 +31,14 @@ struct RemoveVoiceRows : public QUndoCommand {
                         ? first_deleted_row_number + number_of_deleted_rows
                         : 0)
                 .name) {
-    for_each_note<SubNote>(get_full_timeline(voices_model.song),
-                           [&](const int chord_number, const int note_number,
-                               const QString& voice_name) -> void {
-                             if (has_voice(old_voice_rows, voice_name)) {
-                               orphaned_locations.push_back(
-                                   {.location = {.chord_number = chord_number,
-                                                 .note_number = note_number},
-                                    .old_voice_name = voice_name});
-                             }
-                           });
+    for_each_note<SubNote>(
+        voices_model.song,
+        [&](const NoteLocation& location, const QString& voice_name) -> void {
+          if (has_voice(old_voice_rows, voice_name)) {
+            orphaned_locations.push_back(
+                {.location = location, .old_voice_name = voice_name});
+          }
+        });
   }
 
   void undo() override {
@@ -48,9 +46,8 @@ struct RemoveVoiceRows : public QUndoCommand {
     voices_model.insert_rows(first_deleted_row_number, old_voice_rows, 0,
                              SubVoice::get_number_of_columns() - 1);
     auto& song = voices_model.song;
-    auto& full_timeline = get_full_timeline(song);
     for (const auto& orphaned_location : orphaned_locations) {
-      set_voice_name<SubNote>(full_timeline, orphaned_location.location,
+      set_voice_name<SubNote>(song, orphaned_location.location,
                               orphaned_location.old_voice_name);
     }
     update_shown_timeline(song);
@@ -59,10 +56,8 @@ struct RemoveVoiceRows : public QUndoCommand {
   void redo() override {
     emit voices_model.open_table_for_chord_number(-1);
     auto& song = voices_model.song;
-    auto& full_timeline = get_full_timeline(song);
-
     for (const auto& orphaned_location : orphaned_locations) {
-      set_voice_name<SubNote>(full_timeline, orphaned_location.location,
+      set_voice_name<SubNote>(song, orphaned_location.location,
                               first_remaining_voice_name);
     }
     // stop viewing a removed voice
@@ -70,7 +65,7 @@ struct RemoveVoiceRows : public QUndoCommand {
     if (voice_filter.has_value() &&
         voice_filter->is_pitched == SubVoice::is_pitched() &&
         has_voice(old_voice_rows, voice_filter->voice_name)) {
-      set_full_timeline(song, full_timeline, std::nullopt);
+      set_full_timeline(song, get_full_timeline(song), std::nullopt);
     } else {
       update_shown_timeline(song);
     }

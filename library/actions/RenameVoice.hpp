@@ -17,9 +17,8 @@ void set_notes_voice_name(VoicesModel<SubVoice, SubNote>& voices_model,
                           const QString& old_name, const QString& name) {
   emit voices_model.open_table_for_chord_number(-1);
   auto& song = voices_model.song;
-  auto& full_timeline = get_full_timeline(song);
   for (const auto& note_location : note_locations) {
-    set_voice_name<SubNote>(full_timeline, note_location, name);
+    set_voice_name<SubNote>(song, note_location, name);
   }
   // viewing the voice keeps viewing it under its new name
   auto& voice_filter = song.voice_filter;
@@ -47,12 +46,10 @@ struct RenameVoice : public QUndoCommand {
         old_name(voices_model.get_rows().at(row_number).name),
         new_name(std::move(new_name_input)) {
     for_each_note<SubNote>(
-        get_full_timeline(voices_model.song),
-        [&](const int chord_number, const int note_number,
-            const QString& voice_name) -> void {
+        voices_model.song,
+        [&](const NoteLocation& location, const QString& voice_name) -> void {
           if (voice_name == old_name) {
-            note_locations.push_back(
-                {.chord_number = chord_number, .note_number = note_number});
+            note_locations.push_back(location);
           }
         });
   }

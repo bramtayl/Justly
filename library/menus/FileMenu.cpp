@@ -79,8 +79,8 @@ FileMenu::FileMenu(WindowBody& window_body)
             FileMenu::tr("Export"));
         if (maybe_file.has_value()) {
           // every voice, even while viewing one
-          export_to_file(window_body.player, get_full_song(window_body.song),
-                         *maybe_file);
+          export_to_file(window_body.player,
+                         get_arranged_song(window_body.song), *maybe_file);
         }
       });
 }

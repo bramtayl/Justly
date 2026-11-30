@@ -24,13 +24,38 @@
             <xs:maxInclusive value="127" />
         </xs:restriction>
     </xs:simpleType>
+    <xs:complexType name="section_type">
+        <xs:all>
+            <xs:element name="name" type="xs:string" minOccurs="0" />
+            <xs:element name="timeline" type="timeline_type" minOccurs="0" />
+        </xs:all>
+    </xs:complexType>
+    <xs:complexType name="sections_type">
+        <xs:sequence>
+            <xs:element name="section" type="section_type" minOccurs="1" maxOccurs="unbounded" />
+        </xs:sequence>
+    </xs:complexType>
+    <xs:complexType name="arrangement_row_type">
+        <xs:all>
+            <xs:element name="modulation" type="modulation_type" minOccurs="0" />
+            <xs:element name="section_name" type="xs:string" />
+        </xs:all>
+    </xs:complexType>
+    <xs:complexType name="arrangement_type">
+        <xs:sequence>
+            <xs:element name="arrangement_row" type="arrangement_row_type" minOccurs="1" maxOccurs="unbounded" />
+        </xs:sequence>
+    </xs:complexType>
     <xs:complexType name="song_type">
         <xs:all>
             <xs:element name="gain" type="gain_type" />
             <xs:element name="starting_key" type="starting_key_type" />
             <xs:element name="starting_tempo" type="starting_tempo_type" />
             <xs:element name="starting_velocity" type="starting_velocity_type" />
+            <!-- songs saved before sections have a timeline instead -->
             <xs:element name="timeline" type="timeline_type" minOccurs="0" />
+            <xs:element name="sections" type="sections_type" minOccurs="0" />
+            <xs:element name="arrangement" type="arrangement_type" minOccurs="0" />
             <xs:element name="pitched_voices" type="pitched_voices_type" minOccurs="1" />
             <xs:element name="unpitched_voices" type="unpitched_voices_type" minOccurs="1" />
         </xs:all>

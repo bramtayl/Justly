@@ -377,7 +377,8 @@ void VoiceViewTests::test_save_while_viewing() {
   QVERIFY(open_file(main_window, file_path));
   QVERIFY(!window_body.song.voice_filter.has_value());
   QCOMPARE(describe(window_body.song.timeline), FULL_TIMELINE);
-  QCOMPARE(describe(get_full_song(window_body.song).timeline), FULL_TIMELINE);
+  QCOMPARE(describe(get_arranged_song(window_body.song).timeline),
+           FULL_TIMELINE);
 }
 
 void VoiceViewTests::test_rename_viewed_voice() {

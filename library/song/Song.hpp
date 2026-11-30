@@ -5,11 +5,11 @@
 
 #include "rows/Note.hpp"
 #include "rows/PitchedVoice.hpp"
+#include "rows/Section.hpp"
 #include "rows/UnpitchedVoice.hpp"
 #include "sound/PlayState.hpp"
 
 struct PitchedNote;
-struct Chord;
 
 static const auto C_0_MIDI = 12;
 static const auto DEFAULT_STARTING_MIDI = MIDDLE_C_MIDI;
@@ -38,6 +38,12 @@ struct Song {
   std::optional<VoiceFilter> voice_filter;
   // the song's timeline, while voice_filter hides part of it; otherwise empty
   QList<Chord> full_timeline;
+  // the open section's chords are the full timeline, and its timeline here
+  // is empty; see get_section_timeline. There is always at least one section
+  QList<Section> sections;
+  int section_number = 0;
+  // the sections in the order they play; see get_arranged_timeline
+  QList<ArrangementRow> arrangement;
   QList<PitchedVoice> pitched_voices;
   QList<UnpitchedVoice> unpitched_voices;
 
@@ -94,8 +100,35 @@ void set_full_timeline(Song& song, QList<Chord> full_timeline,
 // place; the caller has to tell the models
 void update_shown_timeline(Song& song);
 
-// a copy of the song with every voice's notes, e.g. to export
-[[nodiscard]] auto get_full_song(const Song& song) -> Song;
+// the chords of section_number, whether or not it's open
+[[nodiscard]] auto get_section_timeline(const Song& song, int section_number)
+    -> const QList<Chord>&;
+
+[[nodiscard]] auto get_section_timeline(Song& song, int section_number)
+    -> QList<Chord>&;
+
+// every section, each with its chords, e.g. to save
+[[nodiscard]] auto get_full_sections(const Song& song) -> QList<Section>;
+
+// replaces every section and the arrangement, and opens the first section,
+// showing every voice; the caller has to tell the models. Every section name
+// must be unique, and every arrangement row's section must exist
+void set_sections(Song& song, QList<Section> sections,
+                  QList<ArrangementRow> arrangement);
+
+// one section with the default name, holding timeline
+[[nodiscard]] auto make_single_section(QList<Chord> timeline) -> QList<Section>;
+
+// plays the one section make_single_section makes once
+[[nodiscard]] auto make_single_section_arrangement() -> QList<ArrangementRow>;
+
+// the chords the arrangement plays, in order, with every voice's notes. Each
+// arrangement row's modulation is combined into the first chord after it
+[[nodiscard]] auto get_arranged_timeline(const Song& song) -> QList<Chord>;
+
+// a copy of the song as it plays, e.g. to export: one open section, holding
+// get_arranged_timeline, played once
+[[nodiscard]] auto get_arranged_song(const Song& song) -> Song;
 
 [[nodiscard]] auto get_octave_degree(int midi_interval) -> std::tuple<int, int>;
 

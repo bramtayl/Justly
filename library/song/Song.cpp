@@ -3,7 +3,10 @@
 #include "rows/Chord.hpp"
 #include "song/VoiceTimeline.hpp"
 
-Song::Song() : starting_key(midi_number_to_frequency(DEFAULT_STARTING_MIDI)) {}
+Song::Song()
+    : starting_key(midi_number_to_frequency(DEFAULT_STARTING_MIDI)),
+      sections(make_single_section({})),
+      arrangement(make_single_section_arrangement()) {}
 
 auto get_full_timeline(const Song& song) -> const QList<Chord>& {
   return song.voice_filter.has_value() ? song.full_timeline : song.timeline;
@@ -31,10 +34,73 @@ void update_shown_timeline(Song& song) {
   }
 }
 
-auto get_full_song(const Song& song) -> Song {
-  auto full_song = song;
-  set_full_timeline(full_song, get_full_timeline(song), std::nullopt);
-  return full_song;
+auto get_section_timeline(const Song& song, const int section_number)
+    -> const QList<Chord>& {
+  return section_number == song.section_number
+             ? get_full_timeline(song)
+             : song.sections.at(section_number).timeline;
+}
+
+auto get_section_timeline(Song& song, const int section_number)
+    -> QList<Chord>& {
+  return section_number == song.section_number
+             ? get_full_timeline(song)
+             : song.sections[section_number].timeline;
+}
+
+auto get_full_sections(const Song& song) -> QList<Section> {
+  auto sections = song.sections;
+  sections[song.section_number].timeline = get_full_timeline(song);
+  return sections;
+}
+
+void set_sections(Song& song, QList<Section> sections,
+                  QList<ArrangementRow> arrangement) {
+  Q_ASSERT(!sections.empty());
+  auto first_timeline = std::move(sections[0].timeline);
+  sections[0].timeline.clear();
+  song.sections = std::move(sections);
+  song.section_number = 0;
+  song.arrangement = std::move(arrangement);
+  set_full_timeline(song, std::move(first_timeline), std::nullopt);
+}
+
+auto make_single_section(QList<Chord> timeline) -> QList<Section> {
+  return {Section{.name = get_default_section_name(),
+                  .timeline = std::move(timeline)}};
+}
+
+auto make_single_section_arrangement() -> QList<ArrangementRow> {
+  ArrangementRow arrangement_row;
+  arrangement_row.section_name = get_default_section_name();
+  return {arrangement_row};
+}
+
+auto get_arranged_timeline(const Song& song) -> QList<Chord> {
+  QList<Chord> arranged_timeline;
+  // from arrangement rows whose sections haven't had a chord to put it on yet
+  Modulation waiting_modulation;
+  for (const auto& arrangement_row : song.arrangement) {
+    waiting_modulation =
+        combine_modulations(waiting_modulation, arrangement_row.modulation);
+    const auto section_number =
+        get_section_number(song.sections, arrangement_row.section_name);
+    Q_ASSERT(section_number >= 0);
+    for (auto chord : get_section_timeline(song, section_number)) {
+      chord.modulation =
+          combine_modulations(waiting_modulation, chord.modulation);
+      waiting_modulation = Modulation();
+      arranged_timeline.push_back(std::move(chord));
+    }
+  }
+  return arranged_timeline;
+}
+
+auto get_arranged_song(const Song& song) -> Song {
+  auto arranged_song = song;
+  set_sections(arranged_song, make_single_section(get_arranged_timeline(song)),
+               make_single_section_arrangement());
+  return arranged_song;
 }
 
 auto get_octave_degree(int midi_interval) -> std::tuple<int, int> {

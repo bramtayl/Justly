@@ -43,7 +43,16 @@ void populate_song_document(WindowBody& window_body, XMLDocument& document) {
   set_xml_double(song_node, "starting_tempo", song.starting_tempo);
   set_xml_double(song_node, "starting_velocity", song.starting_velocity);
 
-  maybe_set_xml_rows(song_node, "timeline", get_full_timeline(song));
+  auto& sections_node = get_new_child(song_node, "sections");
+  for (const auto& section : get_full_sections(song)) {
+    section.to_xml(sections_node);
+  }
+  if (!song.arrangement.empty()) {
+    auto& arrangement_node = get_new_child(song_node, "arrangement");
+    for (const auto& arrangement_row : song.arrangement) {
+      arrangement_row.to_xml(arrangement_node);
+    }
+  }
   maybe_set_xml_rows(song_node, "pitched_voices", song.pitched_voices);
   maybe_set_xml_rows(song_node, "unpitched_voices", song.unpitched_voices);
 }
@@ -110,7 +119,8 @@ void maybe_set_value(QDoubleSpinBox& spin_box,
   }
 }
 
-void replace_song(MainWindow& main_window, QList<Chord> timeline,
+void replace_song(MainWindow& main_window, QList<Section> sections,
+                  QList<ArrangementRow> arrangement,
                   QList<PitchedVoice> pitched_voices,
                   QList<UnpitchedVoice> unpitched_voices,
                   const std::optional<double> gain = {},
@@ -123,7 +133,7 @@ void replace_song(MainWindow& main_window, QList<Chord> timeline,
   switch_table.pitched_notes_model.set_rows_pointer();
   switch_table.unpitched_notes_model.set_rows_pointer();
   // a new song shows every voice
-  set_full_timeline(window_body.song, std::move(timeline), std::nullopt);
+  set_sections(window_body.song, std::move(sections), std::move(arrangement));
   switch_table.timeline_model.replace_all_rows(window_body.song.timeline);
   switch_table.pitched_voices_model.replace_all_rows(std::move(pitched_voices));
   switch_table.unpitched_voices_model.replace_all_rows(
@@ -173,21 +183,74 @@ template <VoiceInterface SubVoice>
   return true;
 }
 
+// section_name is empty if the song only has one section
 template <NoteInterface SubNote, VoiceInterface SubVoice>
 [[nodiscard]] auto check_note_voices(QWidget& parent,
                                      const QList<SubNote>& notes,
                                      const QList<SubVoice>& voices,
+                                     const QString& section_name,
                                      const int chord_number) -> bool {
   for (auto note_number = 0; note_number < notes.size(); ++note_number) {
     if (!has_voice(voices, notes.at(note_number).voice_name)) {
-      warn_voice_name(
-          parent, (SubNote::is_pitched()
-                       ? WindowBody::tr("Voice for chord %1, pitched note %2 "
-                                        "has no corresponding voice")
-                       : WindowBody::tr("Voice for chord %1, unpitched note "
-                                        "%2 has no corresponding voice"))
-                      .arg(chord_number + 1)
-                      .arg(note_number + 1));
+      const auto is_pitched = SubNote::is_pitched();
+      const auto message =
+          section_name.isEmpty()
+              ? (is_pitched
+                     ? WindowBody::tr("Voice for chord %1, pitched note %2 "
+                                      "has no corresponding voice")
+                     : WindowBody::tr("Voice for chord %1, unpitched note "
+                                      "%2 has no corresponding voice"))
+                    .arg(chord_number + 1)
+                    .arg(note_number + 1)
+              : (is_pitched
+                     ? WindowBody::tr("Voice for section \"%1\", chord %2, "
+                                      "pitched note %3 has no corresponding "
+                                      "voice")
+                     : WindowBody::tr("Voice for section \"%1\", chord %2, "
+                                      "unpitched note %3 has no "
+                                      "corresponding voice"))
+                    .arg(section_name)
+                    .arg(chord_number + 1)
+                    .arg(note_number + 1);
+      warn_voice_name(parent, message);
+      return false;
+    }
+  }
+  return true;
+}
+
+void warn_section_name(QWidget& parent, const QString& message) {
+  QMessageBox::warning(&parent, WindowBody::tr("Section name error"), message);
+}
+
+// every section is uniquely and non-emptily named, and every arrangement row
+// plays one of them
+[[nodiscard]] auto check_section_names(QWidget& parent,
+                                       const QList<Section>& sections,
+                                       const QList<ArrangementRow>& arrangement)
+    -> bool {
+  QSet<QString> seen_names;
+  for (const auto& section : sections) {
+    if (section.name.isEmpty()) {
+      warn_section_name(parent, WindowBody::tr("Section name is empty!"));
+      return false;
+    }
+    if (seen_names.contains(section.name)) {
+      warn_section_name(
+          parent,
+          WindowBody::tr("Duplicate section name \"%1\"!").arg(section.name));
+      return false;
+    }
+    seen_names.insert(section.name);
+  }
+  for (auto row_number = 0; row_number < arrangement.size(); ++row_number) {
+    const auto& section_name = arrangement.at(row_number).section_name;
+    if (!seen_names.contains(section_name)) {
+      warn_section_name(parent,
+                        WindowBody::tr("Arrangement row %1 plays section "
+                                       "\"%2\", which doesn't exist")
+                            .arg(row_number + 1)
+                            .arg(section_name));
       return false;
     }
   }
@@ -209,7 +272,10 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
 
   auto& song_node = get_root(document);
 
-  QList<Chord> new_timeline;
+  // only in songs saved before sections
+  std::optional<QList<Chord>> maybe_old_timeline;
+  QList<Section> new_sections;
+  QList<ArrangementRow> new_arrangement;
   QList<PitchedVoice> new_pitched_voices;
   QList<UnpitchedVoice> new_unpitched_voices;
   std::optional<double> gain;
@@ -227,7 +293,21 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
     } else if (name == "starting_tempo") {
       starting_tempo = xml_to_double(field_node);
     } else if (name == "timeline") {
-      xml_to_rows(new_timeline, field_node);
+      QList<Chord> old_timeline;
+      xml_to_rows(old_timeline, field_node);
+      maybe_old_timeline = std::move(old_timeline);
+    } else if (name == "sections") {
+      for (auto& section_node : get_xml_children(field_node)) {
+        Section section;
+        section.from_xml(section_node);
+        new_sections.push_back(std::move(section));
+      }
+    } else if (name == "arrangement") {
+      for (auto& row_node : get_xml_children(field_node)) {
+        ArrangementRow arrangement_row;
+        arrangement_row.from_xml(row_node);
+        new_arrangement.push_back(std::move(arrangement_row));
+      }
     } else if (name == "pitched_voices") {
       xml_to_rows(new_pitched_voices, field_node);
     } else if (name == "unpitched_voices") {
@@ -235,31 +315,48 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
     }
   }
 
-  auto names_and_voices_ok =
-      check_duplicate_or_empty_voice_names(window_body, new_pitched_voices) &&
-      check_duplicate_or_empty_voice_names(window_body, new_unpitched_voices);
-  if (names_and_voices_ok) {
-    for (auto chord_number = 0; chord_number < new_timeline.size();
-         ++chord_number) {
-      const auto& chord = new_timeline.at(chord_number);
-      if (!check_note_voices(window_body, chord.pitched_notes,
-                             new_pitched_voices, chord_number) ||
-          !check_note_voices(window_body, chord.unpitched_notes,
-                             new_unpitched_voices, chord_number)) {
-        names_and_voices_ok = false;
-        break;
-      }
+  if (maybe_old_timeline.has_value()) {
+    // a song saved before sections can't have them too
+    if (!new_sections.empty() || !new_arrangement.empty()) {
+      QMessageBox::warning(&window_body, WindowBody::tr("Validation Error"),
+                           WindowBody::tr("Invalid song file"));
+      return false;
     }
+    new_sections = make_single_section(std::move(*maybe_old_timeline));
+    new_arrangement = make_single_section_arrangement();
+  } else if (new_sections.empty()) {
+    new_sections = make_single_section({});
+    new_arrangement = make_single_section_arrangement();
   }
 
-  if (!names_and_voices_ok) {
+  if (!check_duplicate_or_empty_voice_names(window_body, new_pitched_voices) ||
+      !check_duplicate_or_empty_voice_names(window_body,
+                                            new_unpitched_voices) ||
+      !check_section_names(window_body, new_sections, new_arrangement)) {
     return false;
+  }
+  for (const auto& section : new_sections) {
+    // only name the section when there's more than one
+    const auto section_name =
+        new_sections.size() > 1 ? section.name : QString();
+    const auto& timeline = section.timeline;
+    for (auto chord_number = 0; chord_number < timeline.size();
+         ++chord_number) {
+      const auto& chord = timeline.at(chord_number);
+      if (!check_note_voices(window_body, chord.pitched_notes,
+                             new_pitched_voices, section_name, chord_number) ||
+          !check_note_voices(window_body, chord.unpitched_notes,
+                             new_unpitched_voices, section_name,
+                             chord_number)) {
+        return false;
+      }
+    }
   }
 
   // before replace_song, which updates the save action
   window_body.current_file = filename;
 
-  replace_song(main_window, std::move(new_timeline),
+  replace_song(main_window, std::move(new_sections), std::move(new_arrangement),
                std::move(new_pitched_voices), std::move(new_unpitched_voices),
                gain, starting_key, starting_velocity, starting_tempo);
   return true;
@@ -386,7 +483,8 @@ auto import_musicxml(MainWindow& main_window, const QString& filename) -> bool {
   }
   auto& score = maybe_score.value();
 
-  replace_song(main_window, std::move(score.timeline),
+  replace_song(main_window, make_single_section(std::move(score.timeline)),
+               make_single_section_arrangement(),
                make_imported_voices<PitchedVoice>(score.voices.pitched),
                make_imported_voices<UnpitchedVoice>(score.voices.unpitched), {},
                midi_number_to_frequency(score.starting_midi_key), {},
