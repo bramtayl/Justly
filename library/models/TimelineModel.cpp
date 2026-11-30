@@ -10,10 +10,6 @@ auto TimelineModel::get_status(const int row_number, const Chord& chord) const
                             rational_to_double(chord.beats));
 }
 
-auto TimelineModel::make_empty_row_like(const Chord& row) const -> Chord {
-  return make_empty_chord_like(row);
-}
-
 auto TimelineModel::make_empty_row() const -> Chord {
   const auto& voice_filter = song.voice_filter;
   if (!voice_filter.has_value()) {
@@ -38,15 +34,4 @@ auto TimelineModel::flags(const QModelIndex& index) const -> Qt::ItemFlags {
     return row_flags & ~Qt::ItemIsEditable;
   }
   return row_flags;
-}
-
-auto TimelineModel::data(const QModelIndex& index, const int role) const
-    -> QVariant {
-  // a dash shows the chord doesn't modulate, unlike a blank, which shows it
-  // modulates by a default value
-  if (role == Qt::DisplayRole && is_modulation_column(index.column()) &&
-      !get_rows().at(index.row()).modulation.has_value()) {
-    return NO_MODULATION_TEXT;
-  }
-  return UndoRowsModel::data(index, role);
 }

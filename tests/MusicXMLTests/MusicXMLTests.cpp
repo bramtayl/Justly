@@ -252,10 +252,9 @@ void MusicXMLTests::test_import_musicxml_tempo() {
   const auto& timeline = song.timeline;
   QCOMPARE(timeline.size(), 6);
   for (auto chord_number = 0; chord_number < timeline.size(); ++chord_number) {
-    QCOMPARE(timeline.at(chord_number).modulation.has_value(),
-             chord_number == 5);
+    QCOMPARE(modulates(timeline.at(chord_number)), chord_number == 5);
   }
-  QCOMPARE(timeline.at(5).modulation->tempo_ratio, Rational(5, 3));
+  QCOMPARE(timeline.at(5).modulation.tempo_ratio, Rational(5, 3));
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }

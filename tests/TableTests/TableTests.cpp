@@ -232,10 +232,7 @@ void TableTests::test_cut() {
   selector.select(second_index, SELECT_AND_CLEAR);
   edit_menu.cut_action.trigger();
 
-  // compares edit values, since cutting a modulation's cells resets the
-  // modulation, which shows as a blank, but doesn't remove it, which would
-  // show as a dash
-  QCOMPARE(second_index.data(Qt::EditRole), first_index.data(Qt::EditRole));
+  QCOMPARE(second_index.data(), first_value);
 
   selector.select(first_index, SELECT_AND_CLEAR);
   edit_menu.paste_menu.paste_over_action.trigger();
@@ -603,11 +600,8 @@ void TableTests::test_to_string_data() {
       << 2 << static_cast<int>(TimelineColumn::beats_column) << "/5";
   QTest::newRow("chord 3 beats")
       << 3 << static_cast<int>(TimelineColumn::beats_column) << "3/5";
-  // a dash shows a chord doesn't modulate
   QTest::newRow("chord 0 interval")
-      << 0 << static_cast<int>(TimelineColumn::interval_column) << "—";
-  QTest::newRow("chord 0 words")
-      << 0 << static_cast<int>(TimelineColumn::words_column) << "—";
+      << 0 << static_cast<int>(TimelineColumn::interval_column) << "";
 }
 
 void TableTests::test_to_string() {

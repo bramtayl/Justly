@@ -1,7 +1,5 @@
 #pragma once
 
-#include <optional>
-
 #include "rows/Modulation.hpp"
 #include "rows/PitchedNote.hpp"
 #include "rows/UnpitchedNote.hpp"
@@ -10,9 +8,9 @@ struct PlayState;
 
 // notes that start together, and the beats until the next chord starts. A
 // chord can also modulate, changing the key, velocity, and tempo from its
-// start on
+// start on; see modulates
 struct Chord {
-  std::optional<Modulation> modulation;
+  Modulation modulation;
   Rational beats;
   QList<PitchedNote> pitched_notes;
   QList<UnpitchedNote> unpitched_notes;
@@ -32,15 +30,10 @@ struct Chord {
   // the notes are edited in their own tables
   [[nodiscard]] static auto is_column_editable(int column_number) -> bool;
 
-  // modulation columns get the modulation's values, or, without a
-  // modulation, an unmodulated value, e.g. for an editor to start from
   [[nodiscard]] auto get_data(int column_number) const -> QVariant;
 
-  // setting a modulation column of a chord without a modulation adds one
   void set_data(int column_number, const QVariant& new_value);
 
-  // copying a modulation column from a chord without a modulation removes
-  // this chord's modulation, so undoing an edit that added one removes it
   void copy_column_from(const Chord& template_row, int column_number);
 
   void column_to_xml(xmlNode& chord_node, int column_number) const;
@@ -50,11 +43,11 @@ struct Chord {
 
 [[nodiscard]] auto is_modulation_column(int column_number) -> bool;
 
-// an empty chord that modulates if chord does, e.g. for deleting cells,
-// which resets a modulation, but doesn't remove it
-[[nodiscard]] auto make_empty_chord_like(const Chord& chord) -> Chord;
+// whether any of the chord's modulation fields isn't its default, words
+// included, e.g. to start a new section while viewing one voice
+[[nodiscard]] auto modulates(const Chord& chord) -> bool;
 
-// applies the chord's modulation, if it has one
+// applies the chord's modulation
 void modulate(PlayState& play_state, const Chord& chord);
 
 void move_time(PlayState& play_state, const Chord& chord);

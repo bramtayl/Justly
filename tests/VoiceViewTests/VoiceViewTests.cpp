@@ -84,7 +84,7 @@ const auto BEATS_COLUMN = static_cast<int>(TimelineColumn::beats_column);
 auto describe(const Chord& chord) -> QString {
   const auto& beats = chord.beats;
   QStringList parts;
-  if (chord.modulation.has_value()) {
+  if (modulates(chord)) {
     parts.push_back("*");
   }
   parts.push_back(
@@ -281,7 +281,6 @@ void VoiceViewTests::test_past_modulation_rejected() {
 void VoiceViewTests::test_modulations_read_only() {
   auto& window_body = main_window.window_body;
   auto& switch_table = get_switch_table(main_window);
-  auto& edit_menu = main_window.song_menu_bar.edit_menu;
   show_voice(main_window, VOICE_A);
   select_cell(switch_table, 2, 0);
 
@@ -296,8 +295,6 @@ void VoiceViewTests::test_modulations_read_only() {
   QVERIFY(!(model.index(0, static_cast<int>(TimelineColumn::interval_column))
                 .flags() &
             Qt::ItemIsEditable));
-  QVERIFY(!edit_menu.modulate_action.isEnabled());
-  QVERIFY(!edit_menu.remove_modulations_action.isEnabled());
 
   get_selection_model(switch_table).select(interval_index, SELECT_AND_CLEAR);
   close_message_later(main_window, waiting_for_message,

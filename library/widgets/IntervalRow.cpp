@@ -13,20 +13,16 @@
 
 namespace {
 
-[[nodiscard]] auto get_interval_pointer(PitchedNote& pitched_note)
-    -> Interval* {
-  return &pitched_note.interval;
+[[nodiscard]] auto get_interval(PitchedNote& pitched_note) -> Interval& {
+  return pitched_note.interval;
 }
 
-// chords without a modulation have no interval
-[[nodiscard]] auto get_interval_pointer(Chord& chord) -> Interval* {
-  auto& modulation = chord.modulation;
-  return modulation.has_value() ? &modulation->interval : nullptr;
+[[nodiscard]] auto get_interval(Chord& chord) -> Interval& {
+  return chord.modulation.interval;
 }
 
-// multiplies the interval column of each selected row that has one by
-// interval, or returns nullptr (after warning) if any result would be out of
-// range
+// multiplies the interval column of each selected row by interval, or
+// returns nullptr (after warning) if any result would be out of range
 template <RowInterface SubRow>
 [[nodiscard]] auto make_update_interval_command(
     QWidget& parent_widget, RowsModel<SubRow>& rows_model,
@@ -37,16 +33,12 @@ template <RowInterface SubRow>
   auto new_rows =
       copy_items(rows_model.get_rows(), first_row_number, number_of_rows);
   for (auto& row : new_rows) {
-    auto* const interval_pointer = get_interval_pointer(row);
-    // e.g. a chord that doesn't modulate
-    if (interval_pointer == nullptr) {
-      continue;
-    }
-    const auto new_interval = *interval_pointer * interval;
+    auto& row_interval = get_interval(row);
+    const auto new_interval = row_interval * interval;
     if (!check_interval(parent_widget, new_interval)) {
       return nullptr;
     }
-    *interval_pointer = new_interval;
+    row_interval = new_interval;
   }
   return new SetCells(  // NOLINT(cppcoreguidelines-owning-memory)
       rows_model, first_row_number, number_of_rows, interval_column,

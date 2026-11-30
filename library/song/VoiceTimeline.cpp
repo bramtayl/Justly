@@ -13,7 +13,7 @@ namespace {
     -> QList<QList<const Chord*>> {
   QList<QList<const Chord*>> regions = {{}};
   for (const auto& chord : timeline) {
-    if (chord.modulation.has_value() && !regions.last().empty()) {
+    if (modulates(chord) && !regions.last().empty()) {
       regions.push_back({});
     }
     regions.last().push_back(&chord);
@@ -284,11 +284,11 @@ auto merge_voice_timeline(const QList<Chord>& full_timeline,
     const auto& full_chords = full_regions.at(region_number);
     const auto& voice_chords = voice_regions.at(region_number);
     // e.g. after removing a chord that doesn't modulate, at the start
-    const auto& full_modulation =
-        full_chords.empty() ? std::nullopt
+    const auto full_modulation =
+        full_chords.empty() ? Modulation()
                             : get_reference(full_chords.first()).modulation;
-    const auto& voice_modulation =
-        voice_chords.empty() ? std::nullopt
+    const auto voice_modulation =
+        voice_chords.empty() ? Modulation()
                              : get_reference(voice_chords.first()).modulation;
     if (full_modulation != voice_modulation) {
       error_message = VoiceTimeline::tr(

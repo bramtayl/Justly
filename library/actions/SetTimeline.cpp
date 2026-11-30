@@ -51,7 +51,7 @@ namespace {
     return nullptr;
   }
   auto& chord = timeline[chord_number];
-  if (is_after && is_voice_view && chord.modulation.has_value()) {
+  if (is_after && is_voice_view && modulates(chord)) {
     return nullptr;
   }
   return &chord;

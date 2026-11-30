@@ -21,8 +21,7 @@ void modulation_from_xml(Modulation& modulation, xmlNode& node) {
   }
 }
 
-// the chord's <modulation>, added if it isn't there yet, so that a
-// modulation with every field at its default is still written
+// the chord's <modulation>, added if it isn't there yet
 [[nodiscard]] auto get_modulation_node(xmlNode& chord_node) -> xmlNode& {
   for (auto& field_node : get_xml_children(chord_node)) {
     if (get_xml_name(field_node) == "modulation") {
@@ -52,9 +51,7 @@ void Chord::from_xml(xmlNode& node) {
     if (name == "beats") {
       set_rational_from_xml(beats, field_node);
     } else if (name == "modulation") {
-      Modulation new_modulation;
-      modulation_from_xml(new_modulation, field_node);
-      modulation = std::move(new_modulation);
+      modulation_from_xml(modulation, field_node);
     } else if (name == "pitched_notes") {
       xml_to_rows(pitched_notes, field_node);
     } else {
@@ -106,20 +103,17 @@ auto Chord::is_column_editable(const int column_number) -> bool {
 }
 
 auto Chord::get_data(const int column_number) const -> QVariant {
-  static const Modulation unmodulated;
-  const auto& shown_modulation =
-      modulation.has_value() ? *modulation : unmodulated;
   switch (static_cast<TimelineColumn>(column_number)) {
     case TimelineColumn::number_of_columns:
       Q_UNREACHABLE();
     case TimelineColumn::interval_column:
-      return QVariant::fromValue(shown_modulation.interval);
+      return QVariant::fromValue(modulation.interval);
     case TimelineColumn::velocity_ratio_column:
-      return QVariant::fromValue(shown_modulation.velocity_ratio);
+      return QVariant::fromValue(modulation.velocity_ratio);
     case TimelineColumn::tempo_ratio_column:
-      return QVariant::fromValue(shown_modulation.tempo_ratio);
+      return QVariant::fromValue(modulation.tempo_ratio);
     case TimelineColumn::words_column:
-      return shown_modulation.words;
+      return modulation.words;
     case TimelineColumn::beats_column:
       return QVariant::fromValue(beats);
     case TimelineColumn::pitched_notes_column:
@@ -131,23 +125,20 @@ auto Chord::get_data(const int column_number) const -> QVariant {
 }
 
 void Chord::set_data(const int column_number, const QVariant& new_value) {
-  if (is_modulation_column(column_number) && !modulation.has_value()) {
-    modulation = Modulation();
-  }
   switch (static_cast<TimelineColumn>(column_number)) {
     case TimelineColumn::number_of_columns:
       Q_UNREACHABLE();
     case TimelineColumn::interval_column:
-      modulation->interval = variant_to<Interval>(new_value);
+      modulation.interval = variant_to<Interval>(new_value);
       break;
     case TimelineColumn::velocity_ratio_column:
-      modulation->velocity_ratio = variant_to<Rational>(new_value);
+      modulation.velocity_ratio = variant_to<Rational>(new_value);
       break;
     case TimelineColumn::tempo_ratio_column:
-      modulation->tempo_ratio = variant_to<Rational>(new_value);
+      modulation.tempo_ratio = variant_to<Rational>(new_value);
       break;
     case TimelineColumn::words_column:
-      modulation->words = variant_to<QString>(new_value);
+      modulation.words = variant_to<QString>(new_value);
       break;
     case TimelineColumn::beats_column:
       beats = variant_to<Rational>(new_value);
@@ -161,11 +152,6 @@ void Chord::set_data(const int column_number, const QVariant& new_value) {
 
 void Chord::copy_column_from(const Chord& template_row,
                              const int column_number) {
-  if (is_modulation_column(column_number) &&
-      !template_row.modulation.has_value()) {
-    modulation.reset();
-    return;
-  }
   // get_data only has the number of notes, so copy the notes themselves
   switch (static_cast<TimelineColumn>(column_number)) {
     case TimelineColumn::pitched_notes_column:
@@ -180,28 +166,35 @@ void Chord::copy_column_from(const Chord& template_row,
 }
 
 void Chord::column_to_xml(xmlNode& chord_node, const int column_number) const {
-  if (is_modulation_column(column_number)) {
-    if (!modulation.has_value()) {
+  // only adds <modulation> for fields that aren't their defaults
+  static const Modulation unmodulated;
+  switch (static_cast<TimelineColumn>(column_number)) {
+    case TimelineColumn::interval_column:
+      if (modulation.interval != unmodulated.interval) {
+        maybe_add_interval_to_xml(get_modulation_node(chord_node), "interval",
+                                  modulation.interval);
+      }
       return;
-    }
-    auto& modulation_node = get_modulation_node(chord_node);
-    switch (static_cast<TimelineColumn>(column_number)) {
-      case TimelineColumn::interval_column:
-        maybe_add_interval_to_xml(modulation_node, "interval",
-                                  modulation->interval);
-        break;
-      case TimelineColumn::velocity_ratio_column:
-        maybe_add_rational_to_xml(modulation_node, "velocity_ratio",
-                                  modulation->velocity_ratio);
-        break;
-      case TimelineColumn::tempo_ratio_column:
-        maybe_add_rational_to_xml(modulation_node, "tempo_ratio",
-                                  modulation->tempo_ratio);
-        break;
-      default:
-        maybe_add_qstring_to_xml(modulation_node, "words", modulation->words);
-    }
-    return;
+    case TimelineColumn::velocity_ratio_column:
+      if (modulation.velocity_ratio != unmodulated.velocity_ratio) {
+        maybe_add_rational_to_xml(get_modulation_node(chord_node),
+                                  "velocity_ratio", modulation.velocity_ratio);
+      }
+      return;
+    case TimelineColumn::tempo_ratio_column:
+      if (modulation.tempo_ratio != unmodulated.tempo_ratio) {
+        maybe_add_rational_to_xml(get_modulation_node(chord_node),
+                                  "tempo_ratio", modulation.tempo_ratio);
+      }
+      return;
+    case TimelineColumn::words_column:
+      if (!modulation.words.isEmpty()) {
+        maybe_add_qstring_to_xml(get_modulation_node(chord_node), "words",
+                                 modulation.words);
+      }
+      return;
+    default:
+      break;
   }
   switch (static_cast<TimelineColumn>(column_number)) {
     case TimelineColumn::beats_column:
@@ -218,19 +211,12 @@ void Chord::column_to_xml(xmlNode& chord_node, const int column_number) const {
   }
 }
 
-auto make_empty_chord_like(const Chord& chord) -> Chord {
-  Chord empty_chord;
-  if (chord.modulation.has_value()) {
-    empty_chord.modulation = Modulation();
-  }
-  return empty_chord;
+auto modulates(const Chord& chord) -> bool {
+  return chord.modulation != Modulation();
 }
 
 void modulate(PlayState& play_state, const Chord& chord) {
-  if (!chord.modulation.has_value()) {
-    return;
-  }
-  const auto& modulation = *chord.modulation;
+  const auto& modulation = chord.modulation;
   play_state.current_key =
       play_state.current_key * interval_to_double(modulation.interval);
   play_state.current_velocity = play_state.current_velocity *

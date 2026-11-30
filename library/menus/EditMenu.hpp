@@ -12,9 +12,6 @@ struct EditMenu : public QMenu {
   InsertMenu insert_menu;
   QAction delete_cells_action;
   QAction remove_rows_action;
-  // for the selected chords
-  QAction modulate_action;
-  QAction remove_modulations_action;
   // whether timeline edits keep the timing of the chords after them
   QAction keep_later_timing_action;
 

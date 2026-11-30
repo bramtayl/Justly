@@ -125,7 +125,7 @@ Unpitched voices have the following fields:
 
 The timeline is a list of chords, in the order they play.
 
-A chord is a set of pitched and unpitched notes that begin playing simultaneously. A chord can also modulate, changing the key, velocity, and tempo from its start on.
+A chord is a set of pitched and unpitched notes that begin playing simultaneously. A chord can also modulate, changing the key, velocity, and tempo from its start on. A chord modulates if any of its modulation fields, including words, isn't blank.
 
 Chords have the following fields, each corresponding to a column. The modulation's columns come first, grouped under "Modulation".
 
@@ -137,9 +137,7 @@ Chords have the following fields, each corresponding to a column. The modulation
 - "Pitched notes": the number of pitched notes in the chord.
 - "Unpitched notes": the number of unpitched notes in the chord.
 
-A dash in a modulation cell means the chord doesn't modulate. A blank means it modulates by a default value, e.g. an interval of 1. A modulation that changes nothing can still hold words, and starts a new section while viewing one voice (see below).
-
-To make a chord modulate, edit one of its modulation cells, or select it and choose "Modulate" from the "Edit" menu. To stop it modulating, choose "Remove modulations". Deleting a modulation's cells resets them, but the chord still modulates.
+A chord that modulates starts a new section while viewing one voice (see below), even if it only has words.
 
 ### Viewing one voice
 
@@ -181,11 +179,11 @@ Pitched notes have the following additional fields.
 
 ### Controls
 
-You can edit the gain, starting key, starting velocity, and starting tempo using the controls on the left. There are also buttons for raising or lowering the interval of selected chords that modulate (see [Interval buttons](#interval-buttons) below).
+You can edit the gain, starting key, starting velocity, and starting tempo using the controls on the left. There are also buttons for raising or lowering the interval of selected chords (see [Interval buttons](#interval-buttons) below).
 
 ### Interval buttons
 
-There are buttons on the left for raising (+) or lowering (-) the pitch ratio of selected chords that modulate, or pitched notes, by:
+There are buttons on the left for raising (+) or lowering (-) the pitch ratio of selected chords or pitched notes by:
 
 - A major third (5/4)
 - A perfect fifth (3/2)
@@ -242,14 +240,11 @@ In the "Edit" menu, you can choose among the following options:
   - "Into start" to paste rows into the start of the table.
   - "After" to paste rows after the selected cells.
 
-  Pasting a modulation cell from a chord that doesn't modulate stops the chord it's pasted over from modulating.
 - "Insert" to choose among the following:
   - "After" to insert a row after the selected cells.
   - "Into start" to insert a row into the start of the table.
 - "Delete cells" to delete cell contents.
 - "Remove rows" to remove selected rows.
-- "Modulate" to make the selected chords modulate.
-- "Remove modulations" to stop the selected chords from modulating.
 - "Keep later timing" to keep the chords after an edit where they are (see [Keeping later timing](#keeping-later-timing) above).
 
 ### View Menu

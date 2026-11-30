@@ -130,12 +130,6 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
                                           !removing_every_voice_row);
 
   edit_menu.insert_menu.insert_after_action.setEnabled(anything_selected);
-  // modulations change every voice, so they can't change while viewing one
-  const auto can_change_modulations =
-      anything_selected && current_row_type == RowType::timeline_type &&
-      !window_body.song.voice_filter.has_value();
-  edit_menu.modulate_action.setEnabled(can_change_modulations);
-  edit_menu.remove_modulations_action.setEnabled(can_change_modulations);
 }
 
 }  // namespace
