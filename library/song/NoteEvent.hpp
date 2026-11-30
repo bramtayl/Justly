@@ -2,7 +2,7 @@
 
 #include <QtCore/QList>
 
-#include "rows/TimelineRow.hpp"
+#include "rows/Chord.hpp"
 #include "song/Song.hpp"
 
 // one note as it plays, e.g. to draw in the piano roll, or to check before

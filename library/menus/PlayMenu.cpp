@@ -1,7 +1,7 @@
 #include "menus/PlayMenu.hpp"
 
 #include "common/helpers.hpp"
-#include "rows/TimelineRow.hpp"
+#include "rows/Chord.hpp"
 #include "sound/playback.hpp"
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
@@ -56,8 +56,8 @@ void play_selection(WindowBody& window_body, const bool to_end) {
     case RowType::unpitched_note_type: {
       const auto chord_number = selection.chord_number;
       skip_to_row(song, play_state, chord_number);
-      const auto& row = song.timeline.at(chord_number);
-      const auto& chord = get_chord(row);
+      const auto& chord = song.timeline.at(chord_number);
+      modulate(play_state, chord);
       QList<NoteEvent> events;
       if (row_type == RowType::pitched_note_type) {
         append_selected_note_events(events, song, play_state, selection,
@@ -67,7 +67,7 @@ void play_selection(WindowBody& window_body, const bool to_end) {
                                     chord.unpitched_notes, to_end);
       }
       if (to_end) {
-        move_time(play_state, row);
+        move_time(play_state, chord);
         append_timeline_events(events, song, play_state, chord_number + 1,
                                number_of_timeline_rows);
       }

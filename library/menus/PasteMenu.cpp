@@ -23,7 +23,7 @@ namespace {
 [[nodiscard]] auto get_mime_description(const QString& mime_type) -> QString {
   Q_ASSERT(mime_type.isValidUtf16());
   static const QMap<QString, QString> descriptions{
-      {get_cells_mime<TimelineRow>(), PasteMenu::tr("timeline cells")},
+      {get_cells_mime<Chord>(), PasteMenu::tr("timeline cells")},
       {get_cells_mime<PitchedNote>(), PasteMenu::tr("pitched notes cells")},
       {get_cells_mime<UnpitchedNote>(), PasteMenu::tr("unpitched notes cells")},
       {get_cells_mime<PitchedVoice>(), PasteMenu::tr("pitched voices cells")},
@@ -81,19 +81,16 @@ void reassign_unknown_pasted_voices(QWidget& parent, const Song& song,
     const auto& voices = get_voices<SubRow>(song);
     maybe_warn_reassigned_voices<SubRow>(
         parent, reassign_unknown_voices(rows, voices), voices);
-  } else if constexpr (std::same_as<SubRow, TimelineRow>) {
+  } else if constexpr (std::same_as<SubRow, Chord>) {
     if (includes_column(
             left_column, right_column,
             static_cast<int>(TimelineColumn::pitched_notes_column))) {
       const auto& pitched_voices = song.pitched_voices;
       auto pitched_count = 0;
-      for (auto& row : rows) {
-        auto* const chord_pointer = get_chord_pointer(row);
-        if (chord_pointer != nullptr) {
-          pitched_count =
-              pitched_count + reassign_unknown_voices(
-                                  chord_pointer->pitched_notes, pitched_voices);
-        }
+      for (auto& chord : rows) {
+        pitched_count =
+            pitched_count +
+            reassign_unknown_voices(chord.pitched_notes, pitched_voices);
       }
       maybe_warn_reassigned_voices<PitchedNote>(parent, pitched_count,
                                                 pitched_voices);
@@ -103,14 +100,10 @@ void reassign_unknown_pasted_voices(QWidget& parent, const Song& song,
             static_cast<int>(TimelineColumn::unpitched_notes_column))) {
       const auto& unpitched_voices = song.unpitched_voices;
       auto unpitched_count = 0;
-      for (auto& row : rows) {
-        auto* const chord_pointer = get_chord_pointer(row);
-        if (chord_pointer != nullptr) {
-          unpitched_count =
-              unpitched_count +
-              reassign_unknown_voices(chord_pointer->unpitched_notes,
-                                      unpitched_voices);
-        }
+      for (auto& chord : rows) {
+        unpitched_count =
+            unpitched_count +
+            reassign_unknown_voices(chord.unpitched_notes, unpitched_voices);
       }
       maybe_warn_reassigned_voices<UnpitchedNote>(parent, unpitched_count,
                                                   unpitched_voices);

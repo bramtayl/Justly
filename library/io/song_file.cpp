@@ -110,7 +110,7 @@ void maybe_set_value(QDoubleSpinBox& spin_box,
   }
 }
 
-void replace_song(MainWindow& main_window, QList<TimelineRow> timeline,
+void replace_song(MainWindow& main_window, QList<Chord> timeline,
                   QList<PitchedVoice> pitched_voices,
                   QList<UnpitchedVoice> unpitched_voices,
                   const std::optional<double> gain = {},
@@ -209,7 +209,7 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
 
   auto& song_node = get_root(document);
 
-  QList<TimelineRow> new_timeline;
+  QList<Chord> new_timeline;
   QList<PitchedVoice> new_pitched_voices;
   QList<UnpitchedVoice> new_unpitched_voices;
   std::optional<double> gain;
@@ -241,12 +241,7 @@ auto open_file(MainWindow& main_window, const QString& filename) -> bool {
   if (names_and_voices_ok) {
     for (auto chord_number = 0; chord_number < new_timeline.size();
          ++chord_number) {
-      const auto* const chord_pointer =
-          get_chord_pointer(new_timeline.at(chord_number));
-      if (chord_pointer == nullptr) {
-        continue;
-      }
-      const auto& chord = *chord_pointer;
+      const auto& chord = new_timeline.at(chord_number);
       if (!check_note_voices(window_body, chord.pitched_notes,
                              new_pitched_voices, chord_number) ||
           !check_note_voices(window_body, chord.unpitched_notes,

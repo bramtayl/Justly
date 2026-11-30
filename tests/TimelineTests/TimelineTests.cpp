@@ -1,9 +1,11 @@
 #include "TimelineTests.hpp"
 
+#include <QtCore/QTemporaryDir>
 #include <QtGui/QUndoStack>
 #include <QtWidgets/QPushButton>
 
 #include "column_numbers/TimelineColumn.hpp"
+#include "io/song_file.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/IntervalRow.hpp"
@@ -11,190 +13,182 @@
 #include "widgets/TableWithHeading.hpp"
 #include "widgets/WindowBody.hpp"
 
-// in test_song.justly, row 0 is an empty chord, row 1 is an empty
-// modulation, row 2 is a modulation with every field set, and row 3 is the
-// chord with notes
+// in test_song.justly, chord 0 doesn't modulate, and chord 1 modulates with
+// every field set
 
 namespace {
 
-void select_whole_rows(QAbstractItemView& table, const int first_row_number,
-                       const int last_row_number) {
+const auto INTERVAL_COLUMN = static_cast<int>(TimelineColumn::interval_column);
+const auto WORDS_COLUMN = static_cast<int>(TimelineColumn::words_column);
+
+void select_chords(QAbstractItemView& table, const int first_chord_number,
+                   const int last_chord_number, const int left_column,
+                   const int right_column) {
   auto& model = get_model(table);
   get_selection_model(table).select(
-      QItemSelection(model.index(first_row_number, 0),
-                     model.index(last_row_number,
-                                 TimelineRow::get_number_of_columns() - 1)),
+      QItemSelection(model.index(first_chord_number, left_column),
+                     model.index(last_chord_number, right_column)),
       SELECT_AND_CLEAR);
 }
 
 }  // namespace
 
-void TimelineTests::test_insert_modulation() {
-  auto& window_body = main_window.window_body;
-  const auto& timeline = window_body.song.timeline;
-  auto& insert_menu = main_window.song_menu_bar.edit_menu.insert_menu;
-  auto& undo_stack = window_body.undo_stack;
-  const auto old_size = timeline.size();
-
-  select_cell(window_body.table_with_heading.switch_table, 0, 0);
-  insert_menu.insert_modulation_after_action.trigger();
-  QCOMPARE(timeline.size(), old_size + 1);
-  QVERIFY(is_chord(timeline.at(0)));
-  QVERIFY(!is_chord(timeline.at(1)));
-  undo_stack.undo();
-  QCOMPARE(timeline.size(), old_size);
-
-  insert_menu.insert_modulation_into_start_action.trigger();
-  QCOMPARE(timeline.size(), old_size + 1);
-  QVERIFY(!is_chord(timeline.at(0)));
-  undo_stack.undo();
-  QCOMPARE(timeline.size(), old_size);
-  QVERIFY(is_chord(timeline.at(0)));
+// a dash shows a chord doesn't modulate, and a blank, that it modulates by a
+// default value
+void TimelineTests::test_no_modulation_shown() {
+  auto& model =
+      get_model(main_window.window_body.table_with_heading.switch_table);
+  for (auto column = INTERVAL_COLUMN; column <= WORDS_COLUMN; column++) {
+    QCOMPARE(model.index(0, column).data().toString(), QString("—"));
+  }
+  QCOMPARE(model.index(1, INTERVAL_COLUMN).data().toString(), QString("3"));
+  // the editor still starts from an unmodulated value
+  QCOMPARE(model.index(0, INTERVAL_COLUMN).data(Qt::EditRole),
+           QVariant::fromValue(Interval()));
 }
 
-// notes and voices have no modulations
-void TimelineTests::test_insert_modulation_only_in_timeline() {
-  auto& insert_menu = main_window.song_menu_bar.edit_menu.insert_menu;
-  select_cell(main_window.window_body.table_with_heading.switch_table, 0, 0);
-  QVERIFY(insert_menu.insert_modulation_after_action.isEnabled());
-  QVERIFY(insert_menu.insert_modulation_into_start_action.isEnabled());
-
-  switch_to(main_window, RowType::pitched_note_type, 3);
-  select_cell(main_window.window_body.table_with_heading.switch_table, 0, 0);
-  QVERIFY(!insert_menu.insert_modulation_after_action.isEnabled());
-  QVERIFY(!insert_menu.insert_modulation_into_start_action.isEnabled());
-  maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
-
-  switch_to(main_window, RowType::pitched_voice_type, -1);
-  QVERIFY(!insert_menu.insert_modulation_into_start_action.isEnabled());
-  maybe_switch_back_to_timeline(main_window, RowType::pitched_voice_type);
-}
-
-void TimelineTests::test_paste_over_other_kind_data() {
-  QTest::addColumn<int>("copied_row_number");
-  QTest::addColumn<int>("pasted_row_number");
-
-  QTest::newRow("modulation over chord") << 2 << 3;
-  QTest::newRow("chord over modulation") << 3 << 2;
-}
-
-// pasting a row over a row of the other kind replaces it, and undoing
-// restores the original row
-void TimelineTests::test_paste_over_other_kind() {
-  QFETCH(const int, copied_row_number);
-  QFETCH(const int, pasted_row_number);
-
+void TimelineTests::test_modulate_and_remove() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
   const auto& timeline = window_body.song.timeline;
   auto& edit_menu = main_window.song_menu_bar.edit_menu;
-  const auto copied_is_chord = is_chord(timeline.at(copied_row_number));
-  QCOMPARE_NE(is_chord(timeline.at(pasted_row_number)), copied_is_chord);
+  const auto old_modulation = timeline.at(1).modulation;
 
-  auto& model = get_model(switch_table);
-  QList<QVariant> copied_data;
-  QList<QVariant> original_data;
-  for (auto column_number = 0;
-       column_number < TimelineRow::get_number_of_columns(); ++column_number) {
-    copied_data.push_back(model.index(copied_row_number, column_number).data());
-    original_data.push_back(
-        model.index(pasted_row_number, column_number).data());
-  }
-
-  select_whole_rows(switch_table, copied_row_number, copied_row_number);
-  edit_menu.copy_action.trigger();
-  select_whole_rows(switch_table, pasted_row_number, pasted_row_number);
-  edit_menu.paste_menu.paste_over_action.trigger();
-
-  QCOMPARE(is_chord(timeline.at(pasted_row_number)), copied_is_chord);
-  for (auto column_number = 0;
-       column_number < TimelineRow::get_number_of_columns(); ++column_number) {
-    QCOMPARE(model.index(pasted_row_number, column_number).data(),
-             copied_data.at(column_number));
-  }
-
+  // modulating keeps modulations chords already have
+  select_chords(switch_table, 0, 1, 0, 0);
+  edit_menu.modulate_action.trigger();
+  QCOMPARE(timeline.at(0).modulation, std::optional(Modulation()));
+  QCOMPARE(timeline.at(1).modulation, old_modulation);
+  QCOMPARE(get_model(switch_table).index(0, INTERVAL_COLUMN).data().toString(),
+           QString(""));
   window_body.undo_stack.undo();
-  QCOMPARE(is_chord(timeline.at(pasted_row_number)), !copied_is_chord);
-  for (auto column_number = 0;
-       column_number < TimelineRow::get_number_of_columns(); ++column_number) {
-    QCOMPARE(model.index(pasted_row_number, column_number).data(),
-             original_data.at(column_number));
-  }
+  QVERIFY(!timeline.at(0).modulation.has_value());
+
+  select_chords(switch_table, 0, 1, 0, 0);
+  edit_menu.remove_modulations_action.trigger();
+  QVERIFY(!timeline.at(0).modulation.has_value());
+  QVERIFY(!timeline.at(1).modulation.has_value());
+  window_body.undo_stack.undo();
+  QCOMPARE(timeline.at(1).modulation, old_modulation);
 }
 
-// deleting a modulation's cells empties it, but leaves it a modulation
-void TimelineTests::test_delete_modulation_cells() {
+void TimelineTests::test_set_cell_adds_modulation() {
   auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.table_with_heading.switch_table;
   const auto& timeline = window_body.song.timeline;
-  auto& model = get_model(switch_table);
-  const auto interval_index =
-      model.index(2, static_cast<int>(TimelineColumn::interval_column));
-  const auto old_interval = interval_index.data();
-
-  select_whole_rows(switch_table, 0, 3);
-  main_window.song_menu_bar.edit_menu.delete_cells_action.trigger();
-
-  QVERIFY(is_chord(timeline.at(0)));
-  QVERIFY(!is_chord(timeline.at(1)));
-  QVERIFY(!is_chord(timeline.at(2)));
-  QVERIFY(is_chord(timeline.at(3)));
-  QCOMPARE(interval_index.data().toString(), "");
-  QVERIFY(get_chord(timeline.at(3)).pitched_notes.empty());
-
-  window_body.undo_stack.undo();
-  QCOMPARE(interval_index.data(), old_interval);
-  QVERIFY(!get_chord(timeline.at(3)).pitched_notes.empty());
-}
-
-// chords have no interval, so the interval buttons only change modulations
-void TimelineTests::test_interval_button_skips_chords() {
-  auto& window_body = main_window.window_body;
-  auto& switch_table = window_body.table_with_heading.switch_table;
-  const auto& timeline = window_body.song.timeline;
-  auto& model = get_model(switch_table);
-  const auto interval_column =
-      static_cast<int>(TimelineColumn::interval_column);
-
-  get_selection_model(switch_table)
-      .select(QItemSelection(model.index(2, interval_column),
-                             model.index(3, interval_column)),
-              SELECT_AND_CLEAR);
-  window_body.controls_column.octave_row.plus_button.click();
-
-  QCOMPARE(model.index(2, interval_column).data().toString(), "3o1");
-  QVERIFY(is_chord(timeline.at(3)));
-  QCOMPARE(model.index(3, interval_column).data().toString(), "");
-
-  window_body.undo_stack.undo();
-  QCOMPARE(model.index(2, interval_column).data().toString(), "3");
-}
-
-// setting a cell a row's kind doesn't use, e.g. a chord's interval, does
-// nothing
-void TimelineTests::test_set_unused_cell_rejected() {
-  auto& window_body = main_window.window_body;
   auto& model = get_model(window_body.table_with_heading.switch_table);
-  const auto old_undo_count = window_body.undo_stack.count();
+  QVERIFY(model.setData(model.index(0, INTERVAL_COLUMN),
+                        QVariant::fromValue(Interval(Rational(3, 2))),
+                        Qt::EditRole));
+  QVERIFY(timeline.at(0).modulation.has_value());
+  QCOMPARE(timeline.at(0).modulation->interval, Interval(Rational(3, 2)));
+  QCOMPARE(timeline.at(0).modulation->words, QString());
 
-  QVERIFY(!model.setData(
-      model.index(0, static_cast<int>(TimelineColumn::interval_column)),
-      QVariant::fromValue(Interval(Rational(3, 2))), Qt::EditRole));
-  QVERIFY(!model.setData(
-      model.index(1, static_cast<int>(TimelineColumn::beats_column)),
-      QVariant::fromValue(Rational(2)), Qt::EditRole));
-  QCOMPARE(window_body.undo_stack.count(), old_undo_count);
-  QVERIFY(is_chord(window_body.song.timeline.at(0)));
+  window_body.undo_stack.undo();
+  QVERIFY(!timeline.at(0).modulation.has_value());
 }
 
-void TimelineTests::test_modulations_take_no_time() {
-  const auto row_start_times =
-      get_row_start_times(main_window.window_body.song);
-  // chord 0 lasts a beat at 100 bpm, then the modulations start with chord 3
-  QCOMPARE(row_start_times.at(0), 0.0);
-  QCOMPARE(row_start_times.at(1), 600.0);
-  QCOMPARE(row_start_times.at(2), 600.0);
-  QCOMPARE(row_start_times.at(3), 600.0);
+// pasting a chord's modulation cells over another chord's copies whether it
+// modulates
+void TimelineTests::test_paste_no_modulation_removes_it() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& timeline = window_body.song.timeline;
+  auto& edit_menu = main_window.song_menu_bar.edit_menu;
+  const auto old_modulation = timeline.at(1).modulation;
+
+  select_chords(switch_table, 0, 0, INTERVAL_COLUMN, WORDS_COLUMN);
+  edit_menu.copy_action.trigger();
+  select_chords(switch_table, 1, 1, INTERVAL_COLUMN, WORDS_COLUMN);
+  edit_menu.paste_menu.paste_over_action.trigger();
+  QVERIFY(!timeline.at(1).modulation.has_value());
+
+  window_body.undo_stack.undo();
+  QCOMPARE(timeline.at(1).modulation, old_modulation);
+
+  select_chords(switch_table, 1, 1, INTERVAL_COLUMN, WORDS_COLUMN);
+  edit_menu.copy_action.trigger();
+  select_chords(switch_table, 0, 0, INTERVAL_COLUMN, WORDS_COLUMN);
+  edit_menu.paste_menu.paste_over_action.trigger();
+  QCOMPARE(timeline.at(0).modulation, old_modulation);
+  window_body.undo_stack.undo();
+  QVERIFY(!timeline.at(0).modulation.has_value());
+}
+
+// deleting a modulation's cells resets the modulation, but doesn't remove it
+void TimelineTests::test_delete_cells_keeps_modulation() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& timeline = window_body.song.timeline;
+  const auto old_modulation = timeline.at(1).modulation;
+
+  select_chords(switch_table, 0, 1, 0, Chord::get_number_of_columns() - 1);
+  main_window.song_menu_bar.edit_menu.delete_cells_action.trigger();
+  QVERIFY(!timeline.at(0).modulation.has_value());
+  QCOMPARE(timeline.at(1).modulation, std::optional(Modulation()));
+  QVERIFY(timeline.at(1).pitched_notes.empty());
+
+  window_body.undo_stack.undo();
+  QCOMPARE(timeline.at(1).modulation, old_modulation);
+  QVERIFY(!timeline.at(1).pitched_notes.empty());
+}
+
+// the interval buttons only change chords that modulate
+void TimelineTests::test_interval_button_skips_unmodulated() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& timeline = window_body.song.timeline;
+  auto& model = get_model(switch_table);
+
+  select_chords(switch_table, 0, 1, INTERVAL_COLUMN, INTERVAL_COLUMN);
+  window_body.controls_column.octave_row.plus_button.click();
+  QVERIFY(!timeline.at(0).modulation.has_value());
+  QCOMPARE(model.index(1, INTERVAL_COLUMN).data().toString(), QString("3o1"));
+
+  window_body.undo_stack.undo();
+  QCOMPARE(model.index(1, INTERVAL_COLUMN).data().toString(), QString("3"));
+}
+
+// a modulation with every field at its default is still saved
+void TimelineTests::test_save_default_modulation() {
+  auto& window_body = main_window.window_body;
+  select_chords(window_body.table_with_heading.switch_table, 0, 0, 0, 0);
+  main_window.song_menu_bar.edit_menu.modulate_action.trigger();
+
+  const QTemporaryDir temporary_folder;
+  const auto file_path = temporary_folder.filePath("modulated.justly");
+  save_as_file(window_body, file_path);
+  QVERIFY(open_file(main_window, file_path));
+  QCOMPARE(window_body.song.timeline.at(0).modulation,
+           std::optional(Modulation()));
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+void TimelineTests::test_grouped_header() {
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  const auto& header = switch_table.grouped_header;
+  QCOMPARE(header.group_label, QString("Modulation"));
+  QCOMPARE(header.first_grouped_column, INTERVAL_COLUMN);
+  QCOMPARE(header.last_grouped_column, WORDS_COLUMN);
+
+  switch_to(main_window, RowType::pitched_note_type, 1);
+  QCOMPARE(header.first_grouped_column, -1);
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
+  QCOMPARE(header.first_grouped_column, INTERVAL_COLUMN);
+}
+
+void TimelineTests::test_modulation_actions_enabled() {
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  auto& edit_menu = main_window.song_menu_bar.edit_menu;
+  select_cell(switch_table, 0, 0);
+  QVERIFY(edit_menu.modulate_action.isEnabled());
+  QVERIFY(edit_menu.remove_modulations_action.isEnabled());
+
+  switch_to(main_window, RowType::pitched_note_type, 1);
+  select_cell(switch_table, 0, 0);
+  QVERIFY(!edit_menu.modulate_action.isEnabled());
+  QVERIFY(!edit_menu.remove_modulations_action.isEnabled());
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
 }
 
 QTEST_MAIN(TimelineTests)

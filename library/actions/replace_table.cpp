@@ -4,6 +4,7 @@
 #include <QtWidgets/QLabel>
 #include <memory>
 
+#include "column_numbers/TimelineColumn.hpp"
 #include "menus/SongMenuBar.hpp"
 #include "piano_roll/NotesScene.hpp"
 #include "piano_roll/PianoRollWidget.hpp"
@@ -16,6 +17,14 @@ namespace {
 template <RowInterface SubRow>
 void show_model(SwitchTable& switch_table, RowsModel<SubRow>& rows_model,
                 const RowType row_type) {
+  // before showing the model, so the table makes room for the group's label
+  if constexpr (std::same_as<SubRow, Chord>) {
+    set_column_group(switch_table.grouped_header, SongMenuBar::tr("Modulation"),
+                     static_cast<int>(TimelineColumn::interval_column),
+                     static_cast<int>(TimelineColumn::words_column));
+  } else {
+    clear_column_group(switch_table.grouped_header);
+  }
   set_model(switch_table, rows_model);
   const auto grid_width = switch_table.showGrid() ? 1 : 0;
   auto row_height = 0;
@@ -120,16 +129,13 @@ void update_actions(SongMenuBar& song_menu_bar, WindowBody& window_body,
   edit_menu.remove_rows_action.setEnabled(anything_selected &&
                                           !removing_every_voice_row);
 
-  auto& insert_menu = edit_menu.insert_menu;
-  insert_menu.insert_after_action.setEnabled(anything_selected);
-  const auto is_timeline = current_row_type == RowType::timeline_type;
-  // modulations change every voice
-  const auto can_insert_modulation =
-      is_timeline && !window_body.song.voice_filter.has_value();
-  insert_menu.insert_modulation_after_action.setEnabled(can_insert_modulation &&
-                                                        anything_selected);
-  insert_menu.insert_modulation_into_start_action.setEnabled(
-      can_insert_modulation);
+  edit_menu.insert_menu.insert_after_action.setEnabled(anything_selected);
+  // modulations change every voice, so they can't change while viewing one
+  const auto can_change_modulations =
+      anything_selected && current_row_type == RowType::timeline_type &&
+      !window_body.song.voice_filter.has_value();
+  edit_menu.modulate_action.setEnabled(can_change_modulations);
+  edit_menu.remove_modulations_action.setEnabled(can_change_modulations);
 }
 
 }  // namespace
@@ -148,10 +154,9 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
   const auto old_row_type = switch_table.delegate.current_row_type;
   const auto row_type_changed = old_row_type != new_row_type;
 
-  view_menu.previous_chord_action.setEnabled(
-      to_notes && find_chord_number(timeline, new_chord_number, -1) >= 0);
-  view_menu.next_chord_action.setEnabled(
-      to_notes && find_chord_number(timeline, new_chord_number, 1) >= 0);
+  view_menu.previous_chord_action.setEnabled(to_notes && new_chord_number > 0);
+  view_menu.next_chord_action.setEnabled(to_notes && new_chord_number <
+                                                         timeline.size() - 1);
   view_menu.back_to_timeline_action.setEnabled(new_row_type !=
                                                RowType::timeline_type);
   view_menu.edit_pitched_voices_action.setEnabled(new_row_type !=
@@ -202,7 +207,7 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
     label_text = SongMenuBar::tr("Unpitched voices");
     show_model(switch_table, switch_table.unpitched_voices_model, new_row_type);
   } else {
-    auto& chord = get_chord(timeline[new_chord_number]);
+    auto& chord = timeline[new_chord_number];
     if (new_row_type == RowType::pitched_note_type) {
       label_text = SongMenuBar::tr("Pitched notes for chord %1")
                        .arg(new_chord_number + 1);

@@ -27,17 +27,17 @@ void PlaybackTests::test_play_data() {
       << RowType::timeline_type << -1 << 3 << 3
       << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("two pitched notes")
-      << RowType::pitched_note_type << 3 << 0 << 1
+      << RowType::pitched_note_type << 1 << 0 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("one pitched note")
-      << RowType::pitched_note_type << 3 << 1 << 1
+      << RowType::pitched_note_type << 1 << 1 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("two unpitched notes")
-      << RowType::unpitched_note_type << 3 << 0 << 1
+      << RowType::unpitched_note_type << 1 << 0 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
   QTest::newRow("one unpitched note")
-      << RowType::unpitched_note_type << 3 << 1 << 1
+      << RowType::unpitched_note_type << 1 << 1 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
   QTest::newRow("two pitched voices")
@@ -114,10 +114,10 @@ void PlaybackTests::test_play_to_end_data() {
   QTest::newRow("chord") << RowType::timeline_type << -1 << 3
                          << static_cast<int>(TimelineColumn::interval_column);
   QTest::newRow("pitched note")
-      << RowType::pitched_note_type << 3 << 1
+      << RowType::pitched_note_type << 1 << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column);
   QTest::newRow("unpitched note")
-      << RowType::unpitched_note_type << 3 << 1
+      << RowType::unpitched_note_type << 1 << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_voice_name_column);
 }

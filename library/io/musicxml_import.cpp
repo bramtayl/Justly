@@ -324,15 +324,15 @@ auto import_score(QWidget& parent, const QString& filename)
                        get_max_duration(chord.unpitched_notes))
             : next_iterator.key() - time;
     const auto measure_words = get_measure_words(measure_number);
+    Chord new_chord;
     // a modulation only where the key or tempo changes
     if (midi_key != last_midi_key || tempo != last_tempo) {
       Modulation modulation;
       modulation.interval = get_interval(midi_key - last_midi_key);
       modulation.tempo_ratio = Rational(tempo, last_tempo);
       modulation.words = measure_words;
-      score.timeline.push_back({.content = std::move(modulation)});
+      new_chord.modulation = std::move(modulation);
     }
-    Chord new_chord;
     new_chord.beats = Rational(time_delta, quarter_divisions);
     new_chord.pitched_notes =
         make_notes<PitchedNote>(chord.pitched_notes, score.voices.pitched,
@@ -351,7 +351,7 @@ auto import_score(QWidget& parent, const QString& filename)
               .arg(measure_number));
       return std::nullopt;
     }
-    score.timeline.push_back({.content = std::move(new_chord)});
+    score.timeline.push_back(std::move(new_chord));
     last_midi_key = midi_key;
     last_tempo = tempo;
   }

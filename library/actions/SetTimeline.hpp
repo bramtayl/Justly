@@ -26,7 +26,7 @@ struct TableState {
 // shows full_timeline as voice_filter sees it, in the table table_state says,
 // if it still exists, and otherwise in the timeline
 void show_full_timeline(SwitchTable& switch_table, Song& song,
-                        QList<TimelineRow> full_timeline,
+                        QList<Chord> full_timeline,
                         const std::optional<VoiceFilter>& voice_filter,
                         const TableState& table_state);
 
@@ -37,15 +37,15 @@ struct SetTimeline : public QUndoCommand {
   SwitchTable& switch_table;
   Song& song;
   const std::optional<VoiceFilter> voice_filter;
-  const QList<TimelineRow> old_full_timeline;
-  const QList<TimelineRow> new_full_timeline;
+  const QList<Chord> old_full_timeline;
+  const QList<Chord> new_full_timeline;
   const TableState old_table_state;
   const TableState new_table_state;
 
   SetTimeline(SwitchTable& switch_table_input, Song& song_input,
               std::optional<VoiceFilter> voice_filter_input,
-              QList<TimelineRow> old_full_timeline_input,
-              QList<TimelineRow> new_full_timeline_input,
+              QList<Chord> old_full_timeline_input,
+              QList<Chord> new_full_timeline_input,
               const TableState& old_table_state_input,
               const TableState& new_table_state_input);
 

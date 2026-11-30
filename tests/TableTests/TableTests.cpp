@@ -84,36 +84,36 @@ void TableTests::test_column_header_data() {
       << static_cast<int>(TimelineColumn::unpitched_notes_column)
       << "Unpitched notes";
   QTest::newRow("pitched note voice")
-      << RowType::pitched_note_type << 3
+      << RowType::pitched_note_type << 1
       << static_cast<int>(PitchedNoteColumn::voice_name_column) << "Voice";
   QTest::newRow("pitched note interval")
-      << RowType::pitched_note_type << 3
+      << RowType::pitched_note_type << 1
       << static_cast<int>(PitchedNoteColumn::interval_column) << "Interval";
   QTest::newRow("pitched note beats")
-      << RowType::pitched_note_type << 3
+      << RowType::pitched_note_type << 1
       << static_cast<int>(PitchedNoteColumn::beats_column) << "Beats";
   QTest::newRow("pitched note velocity ratio")
-      << RowType::pitched_note_type << 3
+      << RowType::pitched_note_type << 1
       << static_cast<int>(PitchedNoteColumn::velocity_ratio_column)
       << "Velocity ratio";
   QTest::newRow("pitched note words")
-      << RowType::pitched_note_type << 3
+      << RowType::pitched_note_type << 1
       << static_cast<int>(PitchedNoteColumn::words_column) << "Words";
   QTest::newRow("unpitched note voice")
-      << RowType::unpitched_note_type << 3
+      << RowType::unpitched_note_type << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_voice_name_column)
       << "Voice";
   QTest::newRow("unpitched note beats")
-      << RowType::unpitched_note_type << 3
+      << RowType::unpitched_note_type << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_beats_column)
       << "Beats";
   QTest::newRow("unpitched note velocity ratio")
-      << RowType::unpitched_note_type << 3
+      << RowType::unpitched_note_type << 1
       << static_cast<int>(
              UnpitchedNoteColumn::unpitched_note_velocity_ratio_column)
       << "Velocity ratio";
   QTest::newRow("unpitched note words")
-      << RowType::unpitched_note_type << 3
+      << RowType::unpitched_note_type << 1
       << static_cast<int>(UnpitchedNoteColumn::unpitched_note_words_column)
       << "Words";
   QTest::newRow("pitched voice name")
@@ -232,7 +232,10 @@ void TableTests::test_cut() {
   selector.select(second_index, SELECT_AND_CLEAR);
   edit_menu.cut_action.trigger();
 
-  QCOMPARE(second_index.data(), first_value);
+  // compares edit values, since cutting a modulation's cells resets the
+  // modulation, which shows as a blank, but doesn't remove it, which would
+  // show as a dash
+  QCOMPARE(second_index.data(Qt::EditRole), first_index.data(Qt::EditRole));
 
   selector.select(first_index, SELECT_AND_CLEAR);
   edit_menu.paste_menu.paste_over_action.trigger();
@@ -289,11 +292,10 @@ void TableTests::test_delete() {
 void TableTests::test_next_previous_data() {
   add_table_columns();
 
-  QTest::newRow("pitched note") << RowType::pitched_note_type << 3;
-  QTest::newRow("unpitched note") << RowType::unpitched_note_type << 3;
+  QTest::newRow("pitched note") << RowType::pitched_note_type << 1;
+  QTest::newRow("unpitched note") << RowType::unpitched_note_type << 1;
 }
 
-// previous and next skip modulations, which have no notes
 void TableTests::test_next_previous() {
   QFETCH(const RowType, row_type);
   QFETCH(const int, chord_number);
@@ -305,14 +307,12 @@ void TableTests::test_next_previous() {
   switch_to(main_window, row_type, chord_number);
   QCOMPARE(get_parent_chord_number(switch_table), chord_number);
   view_menu.previous_chord_action.trigger();
-  // rows 1 and 2 are modulations
-  QCOMPARE(get_parent_chord_number(switch_table), 0);
+  QCOMPARE(get_parent_chord_number(switch_table), chord_number - 1);
   QVERIFY(!view_menu.previous_chord_action.isEnabled());
   view_menu.next_chord_action.trigger();
   QCOMPARE(get_parent_chord_number(switch_table), chord_number);
   view_menu.next_chord_action.trigger();
-  // row 4 is a modulation
-  QCOMPARE(get_parent_chord_number(switch_table), FIVE);
+  QCOMPARE(get_parent_chord_number(switch_table), chord_number + 1);
   maybe_switch_back_to_timeline(main_window, row_type);
 }
 
@@ -367,7 +367,7 @@ void TableTests::
 // switching tables doesn't change the song, so there's nothing to undo
 void TableTests::test_switching_tables_not_undoable() {
   auto& undo_stack = main_window.window_body.undo_stack;
-  switch_to(main_window, RowType::unpitched_note_type, 3);
+  switch_to(main_window, RowType::unpitched_note_type, 1);
   main_window.song_menu_bar.view_menu.next_chord_action.trigger();
   main_window.song_menu_bar.view_menu.back_to_timeline_action.trigger();
   QVERIFY(!undo_stack.canUndo());
@@ -378,40 +378,39 @@ void TableTests::test_row_count_data() {
   add_table_columns();
   QTest::addColumn<int>("number_of_rows");
 
-  QTest::newRow("timeline") << RowType::timeline_type << -1 << 16;
-  // chords are every row but 1, 2, and the even rows after
+  QTest::newRow("timeline") << RowType::timeline_type << -1 << EIGHT;
   QTest::newRow("chord 0 pitched notes")
       << RowType::pitched_note_type << 0 << 0;
+  QTest::newRow("chord 1 pitched notes")
+      << RowType::pitched_note_type << 1 << EIGHT;
+  QTest::newRow("chord 2 pitched notes")
+      << RowType::pitched_note_type << 2 << 0;
   QTest::newRow("chord 3 pitched notes")
-      << RowType::pitched_note_type << 3 << 8;
+      << RowType::pitched_note_type << 3 << 0;
+  QTest::newRow("chord 4 pitched notes")
+      << RowType::pitched_note_type << 4 << 0;
   QTest::newRow("chord 5 pitched notes")
-      << RowType::pitched_note_type << 5 << 0;
+      << RowType::pitched_note_type << FIVE << 0;
+  QTest::newRow("chord 6 pitched notes")
+      << RowType::pitched_note_type << SIX << 0;
   QTest::newRow("chord 7 pitched notes")
-      << RowType::pitched_note_type << 7 << 0;
-  QTest::newRow("chord 9 pitched notes")
-      << RowType::pitched_note_type << 9 << 0;
-  QTest::newRow("chord 11 pitched notes")
-      << RowType::pitched_note_type << 11 << 0;
-  QTest::newRow("chord 13 pitched notes")
-      << RowType::pitched_note_type << 13 << 0;
-  QTest::newRow("chord 15 pitched notes")
-      << RowType::pitched_note_type << 15 << 0;
+      << RowType::pitched_note_type << SEVEN << 0;
   QTest::newRow("chord 0 unpitched notes")
       << RowType::unpitched_note_type << 0 << 0;
+  QTest::newRow("chord 1 unpitched notes")
+      << RowType::unpitched_note_type << 1 << 4;
+  QTest::newRow("chord 2 unpitched notes")
+      << RowType::unpitched_note_type << 2 << 0;
   QTest::newRow("chord 3 unpitched notes")
-      << RowType::unpitched_note_type << 3 << 4;
+      << RowType::unpitched_note_type << 3 << 0;
+  QTest::newRow("chord 4 unpitched notes")
+      << RowType::unpitched_note_type << 4 << 0;
   QTest::newRow("chord 5 unpitched notes")
-      << RowType::unpitched_note_type << 5 << 0;
+      << RowType::unpitched_note_type << FIVE << 0;
+  QTest::newRow("chord 6 unpitched notes")
+      << RowType::unpitched_note_type << SIX << 0;
   QTest::newRow("chord 7 unpitched notes")
-      << RowType::unpitched_note_type << 7 << 0;
-  QTest::newRow("chord 9 unpitched notes")
-      << RowType::unpitched_note_type << 9 << 0;
-  QTest::newRow("chord 11 unpitched notes")
-      << RowType::unpitched_note_type << 11 << 0;
-  QTest::newRow("chord 13 unpitched notes")
-      << RowType::unpitched_note_type << 13 << 0;
-  QTest::newRow("chord 15 unpitched notes")
-      << RowType::unpitched_note_type << 15 << 0;
+      << RowType::unpitched_note_type << SEVEN << 0;
   QTest::newRow("pitched voices") << RowType::pitched_voice_type << -1 << 2;
   QTest::newRow("unpitched voices") << RowType::unpitched_voice_type << -1 << 3;
 }
@@ -496,15 +495,16 @@ void TableTests::test_status_data() {
   QTest::newRow("chord")
       << RowType::timeline_type << -1 << 0
       << "220 Hz ≈ A3; Velocity 10; 100 bpm; Start at 0 ms; Duration 600 ms";
-  QTest::newRow("modulation")
-      << RowType::timeline_type << -1 << 2
-      << "Key 660 Hz ≈ E5 + 2 cents; Velocity 30; 300 bpm; Start at 600 ms";
+  QTest::newRow("modulating chord")
+      << RowType::timeline_type << -1 << 1
+      << "660 Hz ≈ E5 + 2 cents; Velocity 30; 300 bpm; Start at 600 ms; "
+         "Duration 600 ms";
   QTest::newRow("pitched note")
-      << RowType::pitched_note_type << 3 << 0
+      << RowType::pitched_note_type << 1 << 0
       << "660 Hz ≈ E5 + 2 cents; Velocity 30; 300 bpm; Start at 600 ms; "
          "Duration 200 ms";
   QTest::newRow("unpitched note")
-      << RowType::unpitched_note_type << 3 << 0
+      << RowType::unpitched_note_type << 1 << 0
       << "Velocity 30; 300 bpm; Start at 600 ms; Duration 200 ms";
   // voice rows have no status tip; exercises RowsModel's default
   // get_status
@@ -581,37 +581,33 @@ void TableTests::test_to_string_data() {
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("text");
 
-  QTest::newRow("modulation 1 interval")
-      << 1 << static_cast<int>(TimelineColumn::interval_column) << "";
-  QTest::newRow("modulation 2 interval")
-      << 2 << static_cast<int>(TimelineColumn::interval_column) << "3";
-  QTest::newRow("modulation 4 interval")
-      << 4 << static_cast<int>(TimelineColumn::interval_column) << "/5";
-  QTest::newRow("modulation 6 interval")
-      << 6 << static_cast<int>(TimelineColumn::interval_column) << "3/5";
-  QTest::newRow("modulation 8 interval")
-      << 8 << static_cast<int>(TimelineColumn::interval_column) << "o1";
-  QTest::newRow("modulation 10 interval")
-      << 10 << static_cast<int>(TimelineColumn::interval_column) << "3o1";
-  QTest::newRow("modulation 12 interval")
-      << 12 << static_cast<int>(TimelineColumn::interval_column) << "/5o1";
-  QTest::newRow("modulation 14 interval")
-      << 14 << static_cast<int>(TimelineColumn::interval_column) << "3/5o1";
+  QTest::newRow("chord 1 interval")
+      << 1 << static_cast<int>(TimelineColumn::interval_column) << "3";
+  QTest::newRow("chord 2 interval")
+      << 2 << static_cast<int>(TimelineColumn::interval_column) << "/5";
+  QTest::newRow("chord 3 interval")
+      << 3 << static_cast<int>(TimelineColumn::interval_column) << "3/5";
+  QTest::newRow("chord 4 interval")
+      << 4 << static_cast<int>(TimelineColumn::interval_column) << "o1";
+  QTest::newRow("chord 5 interval")
+      << FIVE << static_cast<int>(TimelineColumn::interval_column) << "3o1";
+  QTest::newRow("chord 6 interval")
+      << SIX << static_cast<int>(TimelineColumn::interval_column) << "/5o1";
+  QTest::newRow("chord 7 interval")
+      << SEVEN << static_cast<int>(TimelineColumn::interval_column) << "3/5o1";
   QTest::newRow("chord 0 beats")
       << 0 << static_cast<int>(TimelineColumn::beats_column) << "";
+  QTest::newRow("chord 1 beats")
+      << 1 << static_cast<int>(TimelineColumn::beats_column) << "3";
+  QTest::newRow("chord 2 beats")
+      << 2 << static_cast<int>(TimelineColumn::beats_column) << "/5";
   QTest::newRow("chord 3 beats")
-      << 3 << static_cast<int>(TimelineColumn::beats_column) << "3";
-  QTest::newRow("chord 5 beats")
-      << 5 << static_cast<int>(TimelineColumn::beats_column) << "/5";
-  QTest::newRow("chord 7 beats")
-      << 7 << static_cast<int>(TimelineColumn::beats_column) << "3/5";
-  // cells a row's kind doesn't use are empty
-  QTest::newRow("chord 3 interval")
-      << 3 << static_cast<int>(TimelineColumn::interval_column) << "";
-  QTest::newRow("modulation 2 beats")
-      << 2 << static_cast<int>(TimelineColumn::beats_column) << "";
-  QTest::newRow("modulation 2 pitched notes")
-      << 2 << static_cast<int>(TimelineColumn::pitched_notes_column) << "";
+      << 3 << static_cast<int>(TimelineColumn::beats_column) << "3/5";
+  // a dash shows a chord doesn't modulate
+  QTest::newRow("chord 0 interval")
+      << 0 << static_cast<int>(TimelineColumn::interval_column) << "—";
+  QTest::newRow("chord 0 words")
+      << 0 << static_cast<int>(TimelineColumn::words_column) << "—";
 }
 
 void TableTests::test_to_string() {
@@ -733,33 +729,32 @@ void TableTests::test_undo_shows_changed_rows() {
   auto& undo_stack = window_body.undo_stack;
   auto& view_menu = main_window.song_menu_bar.view_menu;
   const auto words_column = static_cast<int>(PitchedNoteColumn::words_column);
-  const auto& notes = get_chord(window_body.song.timeline.at(3)).pitched_notes;
+  const auto& notes = window_body.song.timeline.at(1).pitched_notes;
 
-  switch_to(main_window, RowType::pitched_note_type, 3);
+  switch_to(main_window, RowType::pitched_note_type, 1);
   auto& model = get_model(switch_table);
   const auto old_words = notes.at(0).words;
   QVERIFY(model.setData(model.index(0, words_column), "edited", Qt::EditRole));
 
   view_menu.next_chord_action.trigger();
-  QCOMPARE(get_parent_chord_number(switch_table), FIVE);
+  QCOMPARE(get_parent_chord_number(switch_table), 2);
 
   undo_stack.undo();
   QCOMPARE(switch_table.delegate.current_row_type, RowType::pitched_note_type);
-  QCOMPARE(get_parent_chord_number(switch_table), 3);
+  QCOMPARE(get_parent_chord_number(switch_table), 1);
   QCOMPARE(notes.at(0).words, old_words);
 
   view_menu.back_to_timeline_action.trigger();
   undo_stack.redo();
   QCOMPARE(switch_table.delegate.current_row_type, RowType::pitched_note_type);
-  QCOMPARE(get_parent_chord_number(switch_table), 3);
+  QCOMPARE(get_parent_chord_number(switch_table), 1);
   QCOMPARE(notes.at(0).words, "edited");
 
   undo_stack.undo();
   maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
 }
 
-// double-clicking only opens notes from a chord's notes columns, not a
-// modulation's
+// double-clicking only opens notes from a chord's notes columns
 void TableTests::test_double_click_outside_notes_columns() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
@@ -768,15 +763,10 @@ void TableTests::test_double_click_outside_notes_columns() {
                     static_cast<int>(TimelineColumn::interval_column));
   QCOMPARE(switch_table.delegate.current_row_type, RowType::timeline_type);
 
-  // row 1 is a modulation, which has no notes
-  double_click_cell(switch_table, 1,
-                    static_cast<int>(TimelineColumn::pitched_notes_column));
-  QCOMPARE(switch_table.delegate.current_row_type, RowType::timeline_type);
-
-  switch_to(main_window, RowType::pitched_note_type, 3);
+  switch_to(main_window, RowType::pitched_note_type, 1);
   double_click_cell(switch_table, 0, 0);
   QCOMPARE(switch_table.delegate.current_row_type, RowType::pitched_note_type);
-  QCOMPARE(get_parent_chord_number(switch_table), 3);
+  QCOMPARE(get_parent_chord_number(switch_table), 1);
   maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
 }
 

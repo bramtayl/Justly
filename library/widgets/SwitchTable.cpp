@@ -14,7 +14,10 @@ SwitchTable::SwitchTable(QUndoStack& undo_stack, Song& song)
       unpitched_voices_model(*this, undo_stack, song),
       delegate(get_reference(
           new SwitchDelegate(  // NOLINT(cppcoreguidelines-owning-memory)
-              song, this))) {
+              song, this))),
+      grouped_header(get_reference(new GroupedHeader(
+          this))) {  // NOLINT(cppcoreguidelines-owning-memory)
+  setHorizontalHeader(&grouped_header);
   timeline_model.set_rows_pointer(&song.timeline);
   // edits to the timeline and its notes replace the whole timeline, so they
   // work the same while viewing every voice or one

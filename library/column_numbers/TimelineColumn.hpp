@@ -2,14 +2,14 @@
 
 #include <cstdint>
 
-// chords use the notes and beats columns; modulations use the rest
+// the modulation columns come first, and are shown grouped together
 enum class TimelineColumn : std::uint8_t {
-  pitched_notes_column,
-  unpitched_notes_column,
   interval_column,
-  beats_column,
   velocity_ratio_column,
   tempo_ratio_column,
   words_column,
+  beats_column,
+  pitched_notes_column,
+  unpitched_notes_column,
   number_of_columns
 };

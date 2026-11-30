@@ -5,6 +5,7 @@
 #include "models/NotesModel.hpp"
 #include "models/TimelineModel.hpp"
 #include "models/VoicesModel.hpp"
+#include "widgets/GroupedHeader.hpp"
 #include "widgets/SwitchDelegate.hpp"
 
 template <RowInterface SubRow>
@@ -20,6 +21,7 @@ struct SwitchTable : public QTableView {
   PitchedVoicesModel pitched_voices_model;
   UnpitchedVoicesModel unpitched_voices_model;
   SwitchDelegate& delegate;
+  GroupedHeader& grouped_header;
   // whether timeline edits keep the timing of the chords after them; see
   // push_timeline_edit
   bool keep_later_timing = false;

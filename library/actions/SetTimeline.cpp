@@ -29,39 +29,32 @@ namespace {
   Q_UNREACHABLE();
 }
 
-[[nodiscard]] auto sum_chord_beats(const QList<TimelineRow>& rows,
-                                   const int first_row_number,
-                                   const int number_of_rows) -> Fraction {
+[[nodiscard]] auto sum_chord_beats(const QList<Chord>& chords,
+                                   const int first_chord_number,
+                                   const int number_of_chords) -> Fraction {
   Fraction beats;
-  for (auto row_number = first_row_number;
-       row_number < first_row_number + number_of_rows; row_number++) {
-    const auto* const chord_pointer = get_chord_pointer(rows.at(row_number));
-    if (chord_pointer != nullptr) {
-      beats = beats + to_fraction(chord_pointer->beats);
-    }
+  for (auto chord_number = first_chord_number;
+       chord_number < first_chord_number + number_of_chords; chord_number++) {
+    beats = beats + to_fraction(chords.at(chord_number).beats);
   }
   return beats;
 }
 
-// the nearest chord from row_number (included) in direction (1 or -1), or
-// nullptr. While viewing one voice, the voice's chords can't take time from
-// across a modulation, which would move the modulation
-[[nodiscard]] auto find_neighbor_chord(QList<TimelineRow>& timeline,
-                                       const int row_number,
-                                       const int direction,
+// the chord at chord_number, or nullptr if there isn't one. While viewing
+// one voice, a chord can't take time from the next chord if that chord
+// modulates, since that would move the modulation
+[[nodiscard]] auto find_neighbor_chord(QList<Chord>& timeline,
+                                       const int chord_number,
+                                       const bool is_after,
                                        const bool is_voice_view) -> Chord* {
-  for (auto neighbor_number = row_number;
-       neighbor_number >= 0 && neighbor_number < timeline.size();
-       neighbor_number += direction) {
-    auto* const chord_pointer = get_chord_pointer(timeline[neighbor_number]);
-    if (chord_pointer != nullptr) {
-      return chord_pointer;
-    }
-    if (is_voice_view) {
-      return nullptr;
-    }
+  if (chord_number < 0 || chord_number >= timeline.size()) {
+    return nullptr;
   }
-  return nullptr;
+  auto& chord = timeline[chord_number];
+  if (is_after && is_voice_view && chord.modulation.has_value()) {
+    return nullptr;
+  }
+  return &chord;
 }
 
 // adds change_in_beats to the chord's beats, or returns false after setting
@@ -86,13 +79,13 @@ namespace {
 
 // makes a timeline edit keep the timing of the chords after it (see
 // push_timeline_edit), or returns false after setting error_message
-[[nodiscard]] auto keep_later_timing(QList<TimelineRow>& new_timeline,
-                                     const QList<TimelineRow>& old_timeline,
+[[nodiscard]] auto keep_later_timing(QList<Chord>& new_timeline,
+                                     const QList<Chord>& old_timeline,
                                      QUndoCommand& command,
                                      const bool is_voice_view,
                                      QString& error_message) -> bool {
   const auto* const set_cells_pointer =
-      dynamic_cast<SetCells<TimelineRow>*>(&command);
+      dynamic_cast<SetCells<Chord>*>(&command);
   if (set_cells_pointer != nullptr) {
     const auto first_row_number = set_cells_pointer->first_row_number;
     const auto number_of_rows = set_cells_pointer->number_of_rows;
@@ -103,7 +96,7 @@ namespace {
       return true;
     }
     auto* const next_chord_pointer = find_neighbor_chord(
-        new_timeline, first_row_number + number_of_rows, 1, is_voice_view);
+        new_timeline, first_row_number + number_of_rows, true, is_voice_view);
     // nothing after to keep the timing of
     if (next_chord_pointer == nullptr) {
       return true;
@@ -113,7 +106,7 @@ namespace {
   }
 
   const auto* const insert_remove_pointer =
-      dynamic_cast<InsertRemoveRows<TimelineRow>*>(&command);
+      dynamic_cast<InsertRemoveRows<Chord>*>(&command);
   if (insert_remove_pointer == nullptr) {
     return true;
   }
@@ -124,7 +117,7 @@ namespace {
     return true;
   }
   auto* const previous_chord_pointer = find_neighbor_chord(
-      new_timeline, first_row_number - 1, -1, is_voice_view);
+      new_timeline, first_row_number - 1, false, is_voice_view);
   // inserting: the new rows take their time from the chord before them
   if (!insert_remove_pointer->backwards) {
     if (previous_chord_pointer == nullptr) {
@@ -140,7 +133,7 @@ namespace {
   auto* const receiving_chord_pointer =
       previous_chord_pointer != nullptr
           ? previous_chord_pointer
-          : find_neighbor_chord(new_timeline, first_row_number, 1,
+          : find_neighbor_chord(new_timeline, first_row_number, true,
                                 is_voice_view);
   if (receiving_chord_pointer == nullptr) {
     return true;
@@ -150,8 +143,7 @@ namespace {
 
 // a copy that doesn't share storage with timeline, which the notes tables
 // point into, and so can change without timeline knowing to copy itself first
-[[nodiscard]] auto copy_timeline(const QList<TimelineRow>& timeline)
-    -> QList<TimelineRow> {
+[[nodiscard]] auto copy_timeline(const QList<Chord>& timeline) -> QList<Chord> {
   return {timeline.cbegin(), timeline.cend()};
 }
 
@@ -197,7 +189,7 @@ auto get_table_state(const SwitchTable& switch_table) -> TableState {
 }
 
 void show_full_timeline(SwitchTable& switch_table, Song& song,
-                        QList<TimelineRow> full_timeline,
+                        QList<Chord> full_timeline,
                         const std::optional<VoiceFilter>& voice_filter,
                         const TableState& table_state) {
   // the notes tables point into the timeline, which is about to be replaced
@@ -209,8 +201,7 @@ void show_full_timeline(SwitchTable& switch_table, Song& song,
   auto row_type = table_state.row_type;
   auto chord_number = table_state.chord_number;
   if (is_note_type(row_type) &&
-      (chord_number < 0 || chord_number >= song.timeline.size() ||
-       !is_chord(song.timeline.at(chord_number)))) {
+      (chord_number < 0 || chord_number >= song.timeline.size())) {
     row_type = RowType::timeline_type;
     chord_number = -1;
   }
@@ -223,8 +214,8 @@ void show_full_timeline(SwitchTable& switch_table, Song& song,
 
 SetTimeline::SetTimeline(SwitchTable& switch_table_input, Song& song_input,
                          std::optional<VoiceFilter> voice_filter_input,
-                         QList<TimelineRow> old_full_timeline_input,
-                         QList<TimelineRow> new_full_timeline_input,
+                         QList<Chord> old_full_timeline_input,
+                         QList<Chord> new_full_timeline_input,
                          const TableState& old_table_state_input,
                          const TableState& new_table_state_input)
     : switch_table(switch_table_input),
@@ -253,7 +244,7 @@ void push_timeline_edit(SwitchTable& switch_table, Song& song,
   const auto old_timeline = copy_timeline(song.timeline);
 
   command->redo();
-  const auto new_table_state = get_table_state(switch_table);
+  auto new_table_state = get_table_state(switch_table);
   auto new_timeline = copy_timeline(song.timeline);
   command->undo();
   const auto old_table_state = get_table_state(switch_table);
@@ -276,6 +267,14 @@ void push_timeline_edit(SwitchTable& switch_table, Song& song,
     QMessageBox::warning(&switch_table, TimelineEdit::tr("Voice edit error"),
                          error_message);
     return;
+  }
+  // if merging changed which chords the voice shows, e.g. by merging a chord
+  // whose notes were removed, the edit's row numbers no longer fit, so show
+  // the voice's timeline instead
+  if (voice_filter.has_value() &&
+      make_voice_timeline(*maybe_new_full_timeline, *voice_filter) !=
+          new_timeline) {
+    new_table_state = TableState();
   }
   undo_stack.push(new SetTimeline(  // NOLINT(cppcoreguidelines-owning-memory)
       switch_table, song, voice_filter, old_full_timeline,

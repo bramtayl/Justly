@@ -18,10 +18,10 @@ namespace {
   return &pitched_note.interval;
 }
 
-[[nodiscard]] auto get_interval_pointer(TimelineRow& row) -> Interval* {
-  auto* const modulation_pointer = get_modulation_pointer(row);
-  return modulation_pointer == nullptr ? nullptr
-                                       : &modulation_pointer->interval;
+// chords without a modulation have no interval
+[[nodiscard]] auto get_interval_pointer(Chord& chord) -> Interval* {
+  auto& modulation = chord.modulation;
+  return modulation.has_value() ? &modulation->interval : nullptr;
 }
 
 // multiplies the interval column of each selected row that has one by
@@ -38,7 +38,7 @@ template <RowInterface SubRow>
       copy_items(rows_model.get_rows(), first_row_number, number_of_rows);
   for (auto& row : new_rows) {
     auto* const interval_pointer = get_interval_pointer(row);
-    // chords have no interval
+    // e.g. a chord that doesn't modulate
     if (interval_pointer == nullptr) {
       continue;
     }

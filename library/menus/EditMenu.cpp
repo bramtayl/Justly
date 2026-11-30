@@ -6,6 +6,7 @@
 #include "actions/InsertRemoveRows.hpp"
 #include "actions/RemoveVoiceRows.hpp"
 #include "actions/SetCells.hpp"
+#include "column_numbers/TimelineColumn.hpp"
 #include "common/helpers.hpp"
 #include "io/XMLDocument.hpp"
 #include "widgets/SwitchTable.hpp"
@@ -81,6 +82,32 @@ void add_delete_cells(WindowBody& window_body) {
       });
 }
 
+// makes the selected chords modulate, keeping any modulations they already
+// have, or stop modulating
+void set_selected_modulations(WindowBody& window_body, const bool modulates) {
+  auto& timeline_model =
+      window_body.table_with_heading.switch_table.timeline_model;
+  const auto& range =
+      get_selected_range(window_body.table_with_heading.switch_table);
+  const auto first_chord_number = range.top();
+  const auto number_of_chords = get_number_of_rows(range);
+  auto new_chords = copy_items(timeline_model.get_rows(), first_chord_number,
+                               number_of_chords);
+  for (auto& chord : new_chords) {
+    if (!modulates) {
+      chord.modulation.reset();
+    } else if (!chord.modulation.has_value()) {
+      chord.modulation = Modulation();
+    }
+  }
+  timeline_model.push_edit(
+      new SetCells(  // NOLINT(cppcoreguidelines-owning-memory)
+          timeline_model, first_chord_number, number_of_chords,
+          static_cast<int>(TimelineColumn::interval_column),
+          static_cast<int>(TimelineColumn::words_column),
+          std::move(new_chords)));
+}
+
 void copy_selection(const SwitchTable& switch_table) {
   const auto& range = get_selected_range(switch_table);
   auto& mime_data =  // NOLINT(cppcoreguidelines-owning-memory)
@@ -103,6 +130,8 @@ EditMenu::EditMenu(WindowBody& window_body)
       insert_menu(window_body),
       delete_cells_action(EditMenu::tr("&Delete cells")),
       remove_rows_action(EditMenu::tr("&Remove rows")),
+      modulate_action(EditMenu::tr("&Modulate")),
+      remove_modulations_action(EditMenu::tr("Remove &modulations")),
       keep_later_timing_action(EditMenu::tr("&Keep later timing")) {
   auto& undo_stack = window_body.undo_stack;
   auto& switch_table = window_body.table_with_heading.switch_table;
@@ -126,6 +155,18 @@ EditMenu::EditMenu(WindowBody& window_body)
   add_menu_action(*this, delete_cells_action, QKeySequence::Delete, false);
   add_menu_action(*this, remove_rows_action, QKeySequence::DeleteStartOfWord,
                   false);
+  addSeparator();
+  add_menu_action(*this, modulate_action, QKeySequence::UnknownKey, false);
+  add_menu_action(*this, remove_modulations_action, QKeySequence::UnknownKey,
+                  false);
+  QObject::connect(&modulate_action, &QAction::triggered, this,
+                   [&window_body]() -> auto {
+                     set_selected_modulations(window_body, true);
+                   });
+  QObject::connect(&remove_modulations_action, &QAction::triggered, this,
+                   [&window_body]() -> auto {
+                     set_selected_modulations(window_body, false);
+                   });
   addSeparator();
   add_menu_action(*this, keep_later_timing_action);
   keep_later_timing_action.setCheckable(true);

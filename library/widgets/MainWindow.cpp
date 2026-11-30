@@ -116,13 +116,9 @@ void connect_navigate_chord_action(QAction& action, QObject& context,
       &action, &QAction::triggered, &context,
       [&song_menu_bar, &window_body, &piano_roll_widget, direction]() -> auto {
         const auto& switch_table = window_body.table_with_heading.switch_table;
-        // skips modulations, which have no notes
-        const auto chord_number =
-            find_chord_number(window_body.song.timeline,
-                              get_parent_chord_number(switch_table), direction);
-        Q_ASSERT(chord_number >= 0);
         show_table(song_menu_bar, window_body,
-                   switch_table.delegate.current_row_type, chord_number,
+                   switch_table.delegate.current_row_type,
+                   get_parent_chord_number(switch_table) + direction,
                    piano_roll_widget);
       });
 }
@@ -185,13 +181,11 @@ MainWindow::MainWindow()
           const auto is_unpitched_notes =
               column ==
               static_cast<int>(TimelineColumn::unpitched_notes_column);
-          // modulations have no notes, and while viewing one voice, only
-          // its kind of notes are shown
+          // while viewing one voice, only its kind of notes are shown
           const auto& voice_filter = window_body.song.voice_filter;
           const auto shows_kind = !voice_filter.has_value() ||
                                   voice_filter->is_pitched == is_pitched_notes;
-          if ((is_pitched_notes || is_unpitched_notes) && shows_kind &&
-              is_chord(window_body.song.timeline.at(index.row()))) {
+          if ((is_pitched_notes || is_unpitched_notes) && shows_kind) {
             show_table(song_menu_bar, window_body,
                        (is_pitched_notes ? RowType::pitched_note_type
                                          : RowType::unpitched_note_type),
@@ -320,7 +314,7 @@ void MainWindow::closeEvent(QCloseEvent* close_event_pointer) {
 auto get_required_share_files() -> QList<const char*> {
   return {"Justly.svg", "MS_Basic.sf3", "song.xsd",
           // the other schemas include it
-          "common.xsd", TimelineRow::get_clipboard_schema(),
+          "common.xsd", Chord::get_clipboard_schema(),
           PitchedNote::get_clipboard_schema(),
           PitchedVoice::get_clipboard_schema(),
           UnpitchedNote::get_clipboard_schema(),

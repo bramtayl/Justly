@@ -384,12 +384,7 @@ auto get_timeline_time_bounds(const Song& song, const int first_row_number,
       play_state, timeline, first_row_number,
       std::min(first_row_number + number_of_rows,
                static_cast<int>(timeline.size())),
-      [&](int /*row_number*/, const TimelineRow& row) -> void {
-        const auto* const chord_pointer = get_chord_pointer(row);
-        if (chord_pointer == nullptr) {
-          return;
-        }
-        const auto& chord = *chord_pointer;
+      [&](int /*row_number*/, const Chord& chord) -> void {
         end_milliseconds = get_notes_end_milliseconds(
             play_state, chord.pitched_notes, 0,
             static_cast<int>(chord.pitched_notes.size()), end_milliseconds);
@@ -413,7 +408,7 @@ auto get_selection_time_bounds(const Song& song,
   const auto chord_number = selection.chord_number;
   const auto play_state = get_play_state_at_row(song, chord_number);
   const auto start_milliseconds = play_state.current_time;
-  const auto& chord = get_chord(song.timeline.at(chord_number));
+  const auto& chord = song.timeline.at(chord_number);
   const auto first_row_number = selection.first_row_number;
   const auto number_of_rows = selection.number_of_rows;
   return {start_milliseconds,

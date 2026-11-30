@@ -248,14 +248,14 @@ void MusicXMLTests::test_import_musicxml_tempo() {
   const auto& song = window_body.song;
   QCOMPARE(song.starting_tempo, 90);
 
-  // C, D, then repeated, then E, then a modulation for the new tempo, then F
+  // C, D, then repeated, then E, then F, which modulates to the new tempo
   const auto& timeline = song.timeline;
-  QCOMPARE(timeline.size(), 7);
-  for (auto row_number = 0; row_number < timeline.size(); ++row_number) {
-    QCOMPARE(is_chord(timeline.at(row_number)), row_number != 5);
+  QCOMPARE(timeline.size(), 6);
+  for (auto chord_number = 0; chord_number < timeline.size(); ++chord_number) {
+    QCOMPARE(timeline.at(chord_number).modulation.has_value(),
+             chord_number == 5);
   }
-  QCOMPARE(get_reference(get_modulation_pointer(timeline.at(5))).tempo_ratio,
-           Rational(5, 3));
+  QCOMPARE(timeline.at(5).modulation->tempo_ratio, Rational(5, 3));
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
@@ -475,9 +475,8 @@ void MusicXMLTests::test_musicxml_octave_change() {
                         .c_str());
     temp_file.close();
     import_musicxml(main_window, temp_file.fileName());
-    octave = get_chord(window_body.song.timeline.at(0))
-                 .pitched_notes.at(0)
-                 .interval.octave;
+    octave =
+        window_body.song.timeline.at(0).pitched_notes.at(0).interval.octave;
   };
 
   auto plain_octave = 0;
@@ -508,7 +507,7 @@ void MusicXMLTests::test_musicxml_transposed_key() {
            midi_number_to_frequency(MIDDLE_C_MIDI + 9));
   // so the written tonic is the tonic
   const auto& interval =
-      get_chord(window_body.song.timeline.at(0)).pitched_notes.at(0).interval;
+      window_body.song.timeline.at(0).pitched_notes.at(0).interval;
   QCOMPARE(interval.ratio.numerator, 1);
   QCOMPARE(interval.ratio.denominator, 1);
   QCOMPARE(interval.octave, -1);
@@ -627,7 +626,7 @@ void MusicXMLTests::test_musicxml_accidentals() {
   import_musicxml(main_window, temp_file.fileName());
   const auto& timeline = window_body.song.timeline;
   QVERIFY(!timeline.isEmpty());
-  const auto& pitched_notes = get_chord(timeline.last()).pitched_notes;
+  const auto& pitched_notes = timeline.last().pitched_notes;
   QVERIFY(!pitched_notes.isEmpty());
   const auto& interval = pitched_notes.at(0).interval;
   QCOMPARE(interval.ratio.numerator, expected_interval.ratio.numerator);
@@ -665,7 +664,7 @@ void MusicXMLTests::test_musicxml_note_words() {
   import_musicxml(main_window, temp_file.fileName());
   const auto& timeline = main_window.window_body.song.timeline;
   QVERIFY(!timeline.isEmpty());
-  const auto& pitched_notes = get_chord(timeline.last()).pitched_notes;
+  const auto& pitched_notes = timeline.last().pitched_notes;
   QVERIFY(!pitched_notes.isEmpty());
   QCOMPARE(pitched_notes.at(0).words, expected_words);
 
@@ -846,7 +845,7 @@ void MusicXMLTests::test_musicxml_jumps() {
   // each note's words start with its measure number, e.g. "m. 1: C4"
   QList<int> measures;
   for (const auto& row : main_window.window_body.song.timeline) {
-    const auto& words = get_chord(row).pitched_notes.at(0).words;
+    const auto& words = row.pitched_notes.at(0).words;
     QVERIFY(words.startsWith("m. "));
     measures.push_back(words.mid(3).section(':', 0, 0).toInt());
   }
@@ -889,7 +888,7 @@ void MusicXMLTests::test_musicxml_jump_in_one_part() {
   const auto& timeline = main_window.window_body.song.timeline;
   QCOMPARE(timeline.size(), 4);
   for (const auto& row : timeline) {
-    QCOMPARE(get_chord(row).pitched_notes.size(), 2);
+    QCOMPARE(row.pitched_notes.size(), 2);
   }
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
@@ -924,7 +923,7 @@ void MusicXMLTests::test_musicxml_tie_into_endings() {
   const auto& timeline = main_window.window_body.song.timeline;
   QCOMPARE(timeline.size(), 2);
   for (const auto& row : timeline) {
-    const auto& chord = get_chord(row);
+    const auto& chord = row;
     QCOMPARE(chord.pitched_notes.size(), 1);
     QCOMPARE(chord.pitched_notes.at(0).words, QString("m. 1: C4"));
     QCOMPARE(chord.pitched_notes.at(0).beats.numerator, 2);
@@ -966,10 +965,10 @@ void MusicXMLTests::test_musicxml_ties_in_voices() {
   import_musicxml(main_window, temp_file.fileName());
   const auto& timeline = main_window.window_body.song.timeline;
   QCOMPARE(timeline.size(), 2);
-  const auto& c_notes = get_chord(timeline.at(0)).pitched_notes;
+  const auto& c_notes = timeline.at(0).pitched_notes;
   QCOMPARE(c_notes.size(), 1);
   QCOMPARE(c_notes.at(0).beats, Rational(4));
-  const auto& b_notes = get_chord(timeline.at(1)).pitched_notes;
+  const auto& b_notes = timeline.at(1).pitched_notes;
   QCOMPARE(b_notes.size(), 1);
   QCOMPARE(b_notes.at(0).beats, Rational(15, 4));
 

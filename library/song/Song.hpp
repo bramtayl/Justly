@@ -9,7 +9,7 @@
 #include "sound/PlayState.hpp"
 
 struct PitchedNote;
-struct TimelineRow;
+struct Chord;
 
 static const auto C_0_MIDI = 12;
 static const auto DEFAULT_STARTING_MIDI = MIDDLE_C_MIDI;
@@ -34,10 +34,10 @@ struct Song {
   // what the timeline table shows: every voice's notes, or, with a
   // voice_filter, only that voice's. Use get_full_timeline for the song
   // itself, e.g. to save it
-  QList<TimelineRow> timeline;
+  QList<Chord> timeline;
   std::optional<VoiceFilter> voice_filter;
   // the song's timeline, while voice_filter hides part of it; otherwise empty
-  QList<TimelineRow> full_timeline;
+  QList<Chord> full_timeline;
   QList<PitchedVoice> pitched_voices;
   QList<UnpitchedVoice> unpitched_voices;
 
@@ -81,14 +81,13 @@ template <NoteInterface SubNote>
 }
 
 // every voice's notes, whether or not a voice_filter hides some of them
-[[nodiscard]] auto get_full_timeline(const Song& song)
-    -> const QList<TimelineRow>&;
+[[nodiscard]] auto get_full_timeline(const Song& song) -> const QList<Chord>&;
 
-[[nodiscard]] auto get_full_timeline(Song& song) -> QList<TimelineRow>&;
+[[nodiscard]] auto get_full_timeline(Song& song) -> QList<Chord>&;
 
 // sets the song's timeline and voice filter, and so what the timeline table
 // shows; the caller has to tell the models
-void set_full_timeline(Song& song, QList<TimelineRow> full_timeline,
+void set_full_timeline(Song& song, QList<Chord> full_timeline,
                        const std::optional<VoiceFilter>& voice_filter);
 
 // updates what the timeline table shows after the full timeline changes in
@@ -112,9 +111,9 @@ void update_shown_timeline(Song& song);
 [[nodiscard]] auto get_play_state_at_row(const Song& song, int row_number)
     -> PlayState;
 
-// each timeline row's start time, in timeline order -- chords are laid out
+// each chord's start time, in timeline order -- chords are laid out
 // back-to-back with no gaps, so a chord's own end time is simply the next
-// chord's start, and a modulation starts when the next chord does
+// chord's start
 [[nodiscard]] auto get_row_start_times(const Song& song) -> QList<double>;
 
 [[nodiscard]] auto get_note_name(int closest_midi) -> QString;
@@ -124,11 +123,6 @@ void update_shown_timeline(Song& song);
 [[nodiscard]] auto get_pitched_status(double frequency,
                                       const PlayState& play_state,
                                       double velocity, double beats_double)
-    -> QString;
-
-// the status tip for modulations, e.g. "Key 261.626 Hz ≈ C4 + 5 cents;
-// Velocity 64; 100 bpm; Start at 0 ms"
-[[nodiscard]] auto get_modulation_status(const PlayState& play_state)
     -> QString;
 
 // the status tip for unpitched notes, e.g. "Velocity 64; 100 bpm; Start at 0

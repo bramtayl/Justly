@@ -3,7 +3,7 @@
 #include <QtCore/QCoreApplication>
 #include <optional>
 
-#include "rows/TimelineRow.hpp"
+#include "rows/Chord.hpp"
 
 struct VoiceFilter;
 
@@ -11,9 +11,9 @@ struct VoiceFilter;
 // modulations, the first chord stays, as does every chord with notes from the
 // voice; any other chord merges into the one before it. Chords only keep the
 // voice's notes
-[[nodiscard]] auto make_voice_timeline(const QList<TimelineRow>& full_timeline,
+[[nodiscard]] auto make_voice_timeline(const QList<Chord>& full_timeline,
                                        const VoiceFilter& voice_filter)
-    -> QList<TimelineRow>;
+    -> QList<Chord>;
 
 // Puts an edited voice timeline (see make_voice_timeline) back into the full
 // timeline. The voice's notes start where the edited timeline says, and other
@@ -30,10 +30,11 @@ struct VoiceFilter;
 // Returns nullopt, and sets error_message, if the modulations changed, the
 // voice would start a note at or past the next modulation, or a chord's beats
 // can't be written as a ratio
-[[nodiscard]] auto merge_voice_timeline(
-    const QList<TimelineRow>& full_timeline,
-    const QList<TimelineRow>& voice_timeline, const VoiceFilter& voice_filter,
-    QString& error_message) -> std::optional<QList<TimelineRow>>;
+[[nodiscard]] auto merge_voice_timeline(const QList<Chord>& full_timeline,
+                                        const QList<Chord>& voice_timeline,
+                                        const VoiceFilter& voice_filter,
+                                        QString& error_message)
+    -> std::optional<QList<Chord>>;
 
 struct VoiceTimeline {
   Q_DECLARE_TR_FUNCTIONS(VoiceTimeline)

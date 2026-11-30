@@ -1,19 +1,19 @@
 #include "song/Song.hpp"
 
-#include "rows/TimelineRow.hpp"
+#include "rows/Chord.hpp"
 #include "song/VoiceTimeline.hpp"
 
 Song::Song() : starting_key(midi_number_to_frequency(DEFAULT_STARTING_MIDI)) {}
 
-auto get_full_timeline(const Song& song) -> const QList<TimelineRow>& {
+auto get_full_timeline(const Song& song) -> const QList<Chord>& {
   return song.voice_filter.has_value() ? song.full_timeline : song.timeline;
 }
 
-auto get_full_timeline(Song& song) -> QList<TimelineRow>& {
+auto get_full_timeline(Song& song) -> QList<Chord>& {
   return song.voice_filter.has_value() ? song.full_timeline : song.timeline;
 }
 
-void set_full_timeline(Song& song, QList<TimelineRow> full_timeline,
+void set_full_timeline(Song& song, QList<Chord> full_timeline,
                        const std::optional<VoiceFilter>& voice_filter) {
   song.voice_filter = voice_filter;
   if (voice_filter.has_value()) {
@@ -56,7 +56,7 @@ auto get_play_state_before_row(const Song& song, const int row_number)
     -> PlayState {
   auto play_state = initialize_playstate(song);
   walk_timeline(play_state, song.timeline, 0, row_number,
-                [](int /*row_number*/, const TimelineRow& /*row*/) -> void {});
+                [](int /*row_number*/, const Chord& /*row*/) -> void {});
   return play_state;
 }
 
@@ -72,8 +72,8 @@ auto get_row_start_times(const Song& song) -> QList<double> {
   auto play_state = initialize_playstate(song);
   walk_timeline(play_state, song.timeline, 0,
                 static_cast<int>(song.timeline.size()),
-                [&row_start_times, &play_state](
-                    int /*row_number*/, const TimelineRow& /*row*/) -> void {
+                [&row_start_times, &play_state](int /*row_number*/,
+                                                const Chord& /*row*/) -> void {
                   row_start_times.push_back(play_state.current_time);
                 });
   return row_start_times;
@@ -121,14 +121,6 @@ auto get_pitched_status(const double frequency, const PlayState& play_state,
       .arg(to_int(play_state.current_time))
       .arg(to_int(get_duration_in_milliseconds(play_state.current_tempo,
                                                beats_double)));
-}
-
-auto get_modulation_status(const PlayState& play_state) -> QString {
-  return Song::tr("Key %1; Velocity %2; %3 bpm; Start at %4 ms")
-      .arg(get_frequency_description(play_state.current_key))
-      .arg(to_int(play_state.current_velocity))
-      .arg(to_int(play_state.current_tempo))
-      .arg(to_int(play_state.current_time));
 }
 
 auto get_unpitched_status(const PlayState& play_state, const double velocity,

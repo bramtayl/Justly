@@ -101,7 +101,7 @@ void VoiceTests::test_edit_rejected_data() {
       << QVariant::fromValue(Interval(Rational(2, 1), MAX_OCTAVE))
       << "Octave 21 (absolutely) greater than maximum 20";
   QTest::newRow("pitched note octave out of range")
-      << RowType::pitched_note_type << 3
+      << RowType::pitched_note_type << 1
       << static_cast<int>(PitchedNoteColumn::interval_column)
       << QVariant::fromValue(Interval(Rational(1, 2), -MAX_OCTAVE))
       << "Octave -21 (absolutely) greater than maximum 20";
@@ -176,13 +176,13 @@ void VoiceTests::test_remove_voice_reassigns_notes() {
   QCOMPARE(get_model(switch_table).rowCount(), 2);
 
   if (is_pitched) {
-    const auto& notes = get_chord(song.timeline.at(0)).pitched_notes;
+    const auto& notes = song.timeline.at(0).pitched_notes;
     QCOMPARE(song.pitched_voices.size(), 2);
     QCOMPARE(notes.at(0).voice_name, QString("A"));
     QCOMPARE(notes.at(1).voice_name, QString("A"));
     QCOMPARE(notes.at(2).voice_name, QString("C"));
   } else {
-    const auto& notes = get_chord(song.timeline.at(0)).unpitched_notes;
+    const auto& notes = song.timeline.at(0).unpitched_notes;
     QCOMPARE(song.unpitched_voices.size(), 2);
     QCOMPARE(notes.at(0).voice_name, QString("D"));
     QCOMPARE(notes.at(1).voice_name, QString("D"));
@@ -192,13 +192,13 @@ void VoiceTests::test_remove_voice_reassigns_notes() {
   undo_stack.undo();  // undo the voice removal
 
   if (is_pitched) {
-    const auto& notes = get_chord(song.timeline.at(0)).pitched_notes;
+    const auto& notes = song.timeline.at(0).pitched_notes;
     QCOMPARE(song.pitched_voices.size(), 3);
     QCOMPARE(notes.at(0).voice_name, QString("A"));
     QCOMPARE(notes.at(1).voice_name, QString("B"));
     QCOMPARE(notes.at(2).voice_name, QString("C"));
   } else {
-    const auto& notes = get_chord(song.timeline.at(0)).unpitched_notes;
+    const auto& notes = song.timeline.at(0).unpitched_notes;
     QCOMPARE(song.unpitched_voices.size(), 3);
     QCOMPARE(notes.at(0).voice_name, QString("D"));
     QCOMPARE(notes.at(1).voice_name, QString("E"));
@@ -241,8 +241,7 @@ void VoiceTests::test_remove_voice_row_consistent_during_warning() {
         if (box_pointer != nullptr) {
           waiting_for_message = false;
           QCOMPARE(song.pitched_voices.size(), 2);
-          for (const auto& note :
-               get_chord(song.timeline.at(0)).pitched_notes) {
+          for (const auto& note : song.timeline.at(0).pitched_notes) {
             QVERIFY(has_voice(song.pitched_voices, note.voice_name));
           }
           QTest::keyEvent(QTest::Press, box_pointer, Qt::Key_Enter);
@@ -255,7 +254,7 @@ void VoiceTests::test_remove_voice_row_consistent_during_warning() {
   QVERIFY(!waiting_for_message);
 
   QCOMPARE(song.pitched_voices.size(), 2);
-  const auto& notes = get_chord(song.timeline.at(0)).pitched_notes;
+  const auto& notes = song.timeline.at(0).pitched_notes;
   QCOMPARE(notes.at(0).voice_name, QString("A"));
   QCOMPARE(notes.at(1).voice_name, QString("A"));
   QCOMPARE(notes.at(2).voice_name, QString("C"));
@@ -374,11 +373,9 @@ void VoiceTests::test_paste_stale_voice() {
   close_message_later(main_window, waiting_for_message, paste_warning);
   edit_menu.paste_menu.paste_over_action.trigger();
   QVERIFY(!waiting_for_message);
-  QCOMPARE(
-      is_pitched
-          ? get_chord(song.timeline.at(0)).pitched_notes.at(0).voice_name
-          : get_chord(song.timeline.at(0)).unpitched_notes.at(0).voice_name,
-      QString(is_pitched ? "A" : "D"));
+  QCOMPARE(is_pitched ? song.timeline.at(0).pitched_notes.at(0).voice_name
+                      : song.timeline.at(0).unpitched_notes.at(0).voice_name,
+           QString(is_pitched ? "A" : "D"));
   back_to_timeline_action.trigger();
 
   // restore the shared fixture
@@ -438,11 +435,9 @@ void VoiceTests::test_paste_voice_after_insert() {
   switch_to(main_window, note_row_type, 0);
   select_cell(switch_table, 0, voice_column);
   edit_menu.paste_menu.paste_over_action.trigger();
-  QCOMPARE(
-      is_pitched
-          ? get_chord(song.timeline.at(0)).pitched_notes.at(0).voice_name
-          : get_chord(song.timeline.at(0)).unpitched_notes.at(0).voice_name,
-      QString(is_pitched ? "B" : "E"));
+  QCOMPARE(is_pitched ? song.timeline.at(0).pitched_notes.at(0).voice_name
+                      : song.timeline.at(0).unpitched_notes.at(0).voice_name,
+           QString(is_pitched ? "B" : "E"));
   back_to_timeline_action.trigger();
 
   // restore the shared fixture
@@ -477,7 +472,7 @@ void VoiceTests::test_paste_chord_voice_after_insert() {
 
   const auto voice_row_type =
       is_pitched ? RowType::pitched_voice_type : RowType::unpitched_voice_type;
-  const auto last_column = TimelineRow::get_number_of_columns() - 1;
+  const auto last_column = Chord::get_number_of_columns() - 1;
 
   open_text(main_window, text);
 
@@ -502,16 +497,12 @@ void VoiceTests::test_paste_chord_voice_after_insert() {
               SELECT_AND_CLEAR);
   edit_menu.paste_menu.paste_over_action.trigger();
 
-  QCOMPARE(
-      is_pitched
-          ? get_chord(song.timeline.at(0)).pitched_notes.at(0).voice_name
-          : get_chord(song.timeline.at(0)).unpitched_notes.at(0).voice_name,
-      QString(is_pitched ? "A" : "D"));
-  QCOMPARE(
-      is_pitched
-          ? get_chord(song.timeline.at(0)).pitched_notes.at(1).voice_name
-          : get_chord(song.timeline.at(0)).unpitched_notes.at(1).voice_name,
-      QString(is_pitched ? "B" : "E"));
+  QCOMPARE(is_pitched ? song.timeline.at(0).pitched_notes.at(0).voice_name
+                      : song.timeline.at(0).unpitched_notes.at(0).voice_name,
+           QString(is_pitched ? "A" : "D"));
+  QCOMPARE(is_pitched ? song.timeline.at(0).pitched_notes.at(1).voice_name
+                      : song.timeline.at(0).unpitched_notes.at(1).voice_name,
+           QString(is_pitched ? "B" : "E"));
 
   // restore the shared fixture
   open_file(main_window, test_dir.filePath("test_song.justly"));
@@ -652,7 +643,7 @@ void VoiceTests::test_rename_voice_renames_notes() {
 
   const auto get_note_voice_names = [&song, is_pitched]() -> QList<QString> {
     QList<QString> names;
-    const auto& chord = get_chord(song.timeline.at(0));
+    const auto& chord = song.timeline.at(0);
     if (is_pitched) {
       for (const auto& note : chord.pitched_notes) {
         names.push_back(note.voice_name);
@@ -825,11 +816,9 @@ void VoiceTests::test_paste_voice_after_remove() {
   switch_to(main_window, note_row_type, 0);
   select_cell(switch_table, 1, voice_column);
   edit_menu.paste_menu.paste_over_action.trigger();
-  QCOMPARE(
-      is_pitched
-          ? get_chord(song.timeline.at(0)).pitched_notes.at(1).voice_name
-          : get_chord(song.timeline.at(0)).unpitched_notes.at(1).voice_name,
-      QString(is_pitched ? "B" : "E"));
+  QCOMPARE(is_pitched ? song.timeline.at(0).pitched_notes.at(1).voice_name
+                      : song.timeline.at(0).unpitched_notes.at(1).voice_name,
+           QString(is_pitched ? "B" : "E"));
   back_to_timeline_action.trigger();
 
   // restore the shared fixture
@@ -864,12 +853,12 @@ void VoiceTests::test_paste_unknown_voice_data() {
              "remaining voice \"D\""};
   QTest::newRow("chord")
       << RowType::timeline_type << -1
-      << "<clipboard><left_column>0</left_column><right_column>1</"
+      << "<clipboard><left_column>5</left_column><right_column>6</"
          "right_column><rows><chord><pitched_notes><pitched_note><voice_name>"
          "Z</voice_name></pitched_note></pitched_notes><unpitched_notes>"
          "<unpitched_note><voice_name>Z</voice_name></unpitched_note>"
          "</unpitched_notes></chord></rows></clipboard>"
-      << get_cells_mime<TimelineRow>()
+      << get_cells_mime<Chord>()
       << QList<QString>{
              "Reassigning 1 clipboard pitched note voice to the first "
              "remaining voice \"A\"",
@@ -904,7 +893,7 @@ void VoiceTests::test_paste_unknown_voice() {
   main_window.song_menu_bar.edit_menu.paste_menu.paste_over_action.trigger();
   QVERIFY(!waiting_for_message);
 
-  const auto& chord = get_chord(song.timeline.at(0));
+  const auto& chord = song.timeline.at(0);
   if (row_type != RowType::unpitched_note_type) {
     QCOMPARE(chord.pitched_notes.at(0).voice_name, QString("A"));
   }

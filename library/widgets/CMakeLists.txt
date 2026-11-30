@@ -2,6 +2,7 @@
 target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
     "ControlsColumn.hpp"
     "CustomIntervalRow.hpp"
+    "GroupedHeader.hpp"
     "IntervalRow.hpp"
     "WindowBody.hpp"
     "SpinBoxes.hpp"
@@ -14,6 +15,7 @@ target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
 target_sources(JustlyLibrary PRIVATE
     "ControlsColumn.cpp"
     "CustomIntervalRow.cpp"
+    "GroupedHeader.cpp"
     "IntervalRow.cpp"
     "WindowBody.cpp"
     "SpinBoxes.cpp"

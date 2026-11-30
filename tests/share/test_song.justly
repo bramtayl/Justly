@@ -6,22 +6,24 @@
   <starting_velocity>10</starting_velocity>
   <timeline>
     <chord/>
-    <modulation/>
-    <modulation>
-      <interval>
-        <ratio>
-          <numerator>3</numerator>
-        </ratio>
-      </interval>
-      <velocity_ratio>
-        <numerator>3</numerator>
-      </velocity_ratio>
-      <tempo_ratio>
-        <numerator>3</numerator>
-      </tempo_ratio>
-      <words>1</words>
-    </modulation>
     <chord>
+      <modulation>
+        <interval>
+          <ratio>
+            <numerator>3</numerator>
+          </ratio>
+        </interval>
+        <velocity_ratio>
+          <numerator>3</numerator>
+        </velocity_ratio>
+        <tempo_ratio>
+          <numerator>3</numerator>
+        </tempo_ratio>
+        <words>1</words>
+      </modulation>
+      <beats>
+        <numerator>3</numerator>
+      </beats>
       <pitched_notes>
         <pitched_note>
           <voice_name>Mallets</voice_name>
@@ -142,84 +144,85 @@
           </velocity_ratio>
         </unpitched_note>
       </unpitched_notes>
-      <beats>
-        <numerator>3</numerator>
-      </beats>
     </chord>
-    <modulation>
-      <interval>
-        <ratio>
-          <denominator>5</denominator>
-        </ratio>
-      </interval>
-      <velocity_ratio>
-        <denominator>5</denominator>
-      </velocity_ratio>
-      <tempo_ratio>
-        <denominator>5</denominator>
-      </tempo_ratio>
-    </modulation>
     <chord>
+      <modulation>
+        <interval>
+          <ratio>
+            <denominator>5</denominator>
+          </ratio>
+        </interval>
+        <velocity_ratio>
+          <denominator>5</denominator>
+        </velocity_ratio>
+        <tempo_ratio>
+          <denominator>5</denominator>
+        </tempo_ratio>
+      </modulation>
       <beats>
         <denominator>5</denominator>
       </beats>
     </chord>
-    <modulation>
-      <interval>
-        <ratio>
-          <numerator>3</numerator>
-          <denominator>5</denominator>
-        </ratio>
-      </interval>
-      <velocity_ratio>
-        <numerator>3</numerator>
-        <denominator>5</denominator>
-      </velocity_ratio>
-      <tempo_ratio>
-        <numerator>3</numerator>
-        <denominator>5</denominator>
-      </tempo_ratio>
-    </modulation>
     <chord>
+      <modulation>
+        <interval>
+          <ratio>
+            <numerator>3</numerator>
+            <denominator>5</denominator>
+          </ratio>
+        </interval>
+        <velocity_ratio>
+          <numerator>3</numerator>
+          <denominator>5</denominator>
+        </velocity_ratio>
+        <tempo_ratio>
+          <numerator>3</numerator>
+          <denominator>5</denominator>
+        </tempo_ratio>
+      </modulation>
       <beats>
         <numerator>3</numerator>
         <denominator>5</denominator>
       </beats>
     </chord>
-    <modulation>
-      <interval>
-        <octave>1</octave>
-      </interval>
-    </modulation>
-    <chord/>
-    <modulation>
-      <interval>
-        <ratio>
-          <numerator>3</numerator>
-        </ratio>
-        <octave>1</octave>
-      </interval>
-    </modulation>
-    <chord/>
-    <modulation>
-      <interval>
-        <ratio>
-          <denominator>5</denominator>
-        </ratio>
-        <octave>1</octave>
-      </interval>
-    </modulation>
-    <chord/>
-    <modulation>
-      <interval>
-        <ratio>
-          <numerator>3</numerator>
-          <denominator>5</denominator>
-        </ratio>
-        <octave>1</octave>
-      </interval>
-    </modulation>
-    <chord/>
+    <chord>
+      <modulation>
+        <interval>
+          <octave>1</octave>
+        </interval>
+      </modulation>
+    </chord>
+    <chord>
+      <modulation>
+        <interval>
+          <ratio>
+            <numerator>3</numerator>
+          </ratio>
+          <octave>1</octave>
+        </interval>
+      </modulation>
+    </chord>
+    <chord>
+      <modulation>
+        <interval>
+          <ratio>
+            <denominator>5</denominator>
+          </ratio>
+          <octave>1</octave>
+        </interval>
+      </modulation>
+    </chord>
+    <chord>
+      <modulation>
+        <interval>
+          <ratio>
+            <numerator>3</numerator>
+            <denominator>5</denominator>
+          </ratio>
+          <octave>1</octave>
+        </interval>
+      </modulation>
+    </chord>
   </timeline>
   <pitched_voices>
     <pitched_voice>

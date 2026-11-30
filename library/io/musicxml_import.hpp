@@ -5,7 +5,7 @@
 #include <QtCore/QString>
 #include <optional>
 
-#include "rows/TimelineRow.hpp"
+#include "rows/Chord.hpp"
 
 class QWidget;
 
@@ -31,7 +31,7 @@ struct ImportedScore {
   int starting_tempo = 0;
   // notes name their voices from voices; modulations only where the key or
   // tempo changes
-  QList<TimelineRow> timeline;
+  QList<Chord> timeline;
 
   Q_DECLARE_TR_FUNCTIONS(ImportedScore)
 };

@@ -7,23 +7,16 @@
 
 namespace {
 
-// the chords between modulations: one more region than there are
-// modulations
-struct Regions {
-  QList<QList<const Chord*>> chord_pointers_by_region = {{}};
-  QList<const Modulation*> modulation_pointers;
-};
-
-[[nodiscard]] auto get_regions(const QList<TimelineRow>& timeline) -> Regions {
-  Regions regions;
-  for (const auto& row : timeline) {
-    const auto* const chord_pointer = get_chord_pointer(row);
-    if (chord_pointer != nullptr) {
-      regions.chord_pointers_by_region.last().push_back(chord_pointer);
-    } else {
-      regions.modulation_pointers.push_back(get_modulation_pointer(row));
-      regions.chord_pointers_by_region.push_back({});
+// the chords from each modulation to the next, and before the first; only a
+// region's first chord can modulate
+[[nodiscard]] auto get_regions(const QList<Chord>& timeline)
+    -> QList<QList<const Chord*>> {
+  QList<QList<const Chord*>> regions = {{}};
+  for (const auto& chord : timeline) {
+    if (chord.modulation.has_value() && !regions.last().empty()) {
+      regions.push_back({});
     }
+    regions.last().push_back(&chord);
   }
   return regions;
 }
@@ -112,21 +105,12 @@ struct MergedChord {
 
 // adds the chords from merging one region, or returns false after setting
 // error_message
-[[nodiscard]] auto merge_region(QList<TimelineRow>& timeline,
+[[nodiscard]] auto merge_region(QList<Chord>& timeline,
                                 const QList<const Chord*>& full_chords,
                                 const QList<const Chord*>& voice_chords,
                                 const bool is_last_region,
                                 const VoiceFilter& voice_filter,
                                 QString& error_message) -> bool {
-  if (full_chords.empty()) {
-    if (!voice_chords.empty()) {
-      error_message = VoiceTimeline::tr(
-          "There's no time between these modulations for chords");
-      return false;
-    }
-    return true;
-  }
-
   QList<MergedChord> merged_chords;
   Fraction full_onset;
   // when other voices' notes stop starting, after the last modulation
@@ -139,7 +123,7 @@ struct MergedChord {
           {.onset = full_onset, .full_chord_pointer = full_chord_pointer});
       other_voices_end = full_end;
     } else if (merged_chords.empty()) {
-      // the first chord after a modulation stays
+      // the first chord, which may modulate, stays
       merged_chords.push_back(
           {.onset = full_onset, .full_chord_pointer = full_chord_pointer});
     }
@@ -200,6 +184,9 @@ struct MergedChord {
     }
   }
 
+  if (combined_chords.empty()) {
+    return true;
+  }
   auto end = full_end;
   if (is_last_region) {
     end = other_voices_end < voice_end ? voice_end : other_voices_end;
@@ -231,34 +218,24 @@ struct MergedChord {
                                   ? empty_chord
                                   : *combined_chord.voice_chord_pointer;
     Chord chord;
+    // only the first full chord can modulate
+    chord.modulation = full_chord.modulation;
     chord.beats = *maybe_beats;
     chord.pitched_notes = merge_notes(full_chord.pitched_notes,
                                       voice_chord.pitched_notes, voice_filter);
     chord.unpitched_notes = merge_notes(
         full_chord.unpitched_notes, voice_chord.unpitched_notes, voice_filter);
-    timeline.push_back({.content = std::move(chord)});
+    timeline.push_back(std::move(chord));
   }
   return true;
 }
 
 }  // namespace
 
-auto make_voice_timeline(const QList<TimelineRow>& full_timeline,
-                         const VoiceFilter& voice_filter)
-    -> QList<TimelineRow> {
-  const auto regions = get_regions(full_timeline);
-  QList<TimelineRow> voice_timeline;
-  const auto number_of_regions =
-      static_cast<int>(regions.chord_pointers_by_region.size());
-  for (auto region_number = 0; region_number < number_of_regions;
-       region_number++) {
-    if (region_number > 0) {
-      voice_timeline.push_back(
-          {.content = get_reference(
-               regions.modulation_pointers.at(region_number - 1))});
-    }
-    const auto& chord_pointers =
-        regions.chord_pointers_by_region.at(region_number);
+auto make_voice_timeline(const QList<Chord>& full_timeline,
+                         const VoiceFilter& voice_filter) -> QList<Chord> {
+  QList<Chord> voice_timeline;
+  for (const auto& chord_pointers : get_regions(full_timeline)) {
     const auto number_of_chords = static_cast<int>(chord_pointers.size());
     auto chord_number = 0;
     while (chord_number < number_of_chords) {
@@ -276,56 +253,56 @@ auto make_voice_timeline(const QList<TimelineRow>& full_timeline,
         next_chord_number++;
       }
       Chord voice_chord;
+      voice_chord.modulation = first_chord.modulation;
       voice_chord.beats = to_shown_rational(beats);
       voice_chord.pitched_notes =
           get_voice_notes(first_chord.pitched_notes, voice_filter);
       voice_chord.unpitched_notes =
           get_voice_notes(first_chord.unpitched_notes, voice_filter);
-      voice_timeline.push_back({.content = std::move(voice_chord)});
+      voice_timeline.push_back(std::move(voice_chord));
       chord_number = next_chord_number;
     }
   }
   return voice_timeline;
 }
 
-auto merge_voice_timeline(const QList<TimelineRow>& full_timeline,
-                          const QList<TimelineRow>& voice_timeline,
+auto merge_voice_timeline(const QList<Chord>& full_timeline,
+                          const QList<Chord>& voice_timeline,
                           const VoiceFilter& voice_filter,
                           QString& error_message)
-    -> std::optional<QList<TimelineRow>> {
+    -> std::optional<QList<Chord>> {
   const auto full_regions = get_regions(full_timeline);
   const auto voice_regions = get_regions(voice_timeline);
-  const auto& modulation_pointers = full_regions.modulation_pointers;
-  const auto number_of_modulations =
-      static_cast<int>(modulation_pointers.size());
-  if (voice_regions.modulation_pointers.size() != number_of_modulations) {
+  const auto number_of_regions = static_cast<int>(full_regions.size());
+  if (voice_regions.size() != number_of_regions) {
     error_message = VoiceTimeline::tr(
         "Modulations can't be added or removed while viewing one voice");
     return std::nullopt;
   }
-  for (auto modulation_number = 0; modulation_number < number_of_modulations;
-       modulation_number++) {
-    if (get_reference(modulation_pointers.at(modulation_number)) !=
-        get_reference(
-            voice_regions.modulation_pointers.at(modulation_number))) {
+  for (auto region_number = 0; region_number < number_of_regions;
+       region_number++) {
+    const auto& full_chords = full_regions.at(region_number);
+    const auto& voice_chords = voice_regions.at(region_number);
+    // e.g. after removing a chord that doesn't modulate, at the start
+    const auto& full_modulation =
+        full_chords.empty() ? std::nullopt
+                            : get_reference(full_chords.first()).modulation;
+    const auto& voice_modulation =
+        voice_chords.empty() ? std::nullopt
+                             : get_reference(voice_chords.first()).modulation;
+    if (full_modulation != voice_modulation) {
       error_message = VoiceTimeline::tr(
           "Modulations can't be changed while viewing one voice");
       return std::nullopt;
     }
   }
 
-  QList<TimelineRow> merged_timeline;
-  for (auto region_number = 0; region_number <= number_of_modulations;
+  QList<Chord> merged_timeline;
+  for (auto region_number = 0; region_number < number_of_regions;
        region_number++) {
-    if (region_number > 0) {
-      merged_timeline.push_back(
-          {.content =
-               get_reference(modulation_pointers.at(region_number - 1))});
-    }
-    if (!merge_region(merged_timeline,
-                      full_regions.chord_pointers_by_region.at(region_number),
-                      voice_regions.chord_pointers_by_region.at(region_number),
-                      region_number == number_of_modulations, voice_filter,
+    if (!merge_region(merged_timeline, full_regions.at(region_number),
+                      voice_regions.at(region_number),
+                      region_number == number_of_regions - 1, voice_filter,
                       error_message)) {
       return std::nullopt;
     }

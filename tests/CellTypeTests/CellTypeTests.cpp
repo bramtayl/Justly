@@ -28,44 +28,29 @@ void CellTypeTests::test_editable_data() {
   QTest::addColumn<int>("column_number");
   QTest::addColumn<bool>("is_editable");
 
-  // row 0 is a chord, and row 1 is a modulation
+  // setting a modulation cell of a chord without a modulation adds one
   QTest::newRow("chord beats")
       << RowType::timeline_type << -1 << 0
       << static_cast<int>(TimelineColumn::beats_column) << true;
-  QTest::newRow("chord interval")
+  QTest::newRow("unmodulated chord interval")
       << RowType::timeline_type << -1 << 0
-      << static_cast<int>(TimelineColumn::interval_column) << false;
+      << static_cast<int>(TimelineColumn::interval_column) << true;
+  QTest::newRow("modulated chord interval")
+      << RowType::timeline_type << -1 << 1
+      << static_cast<int>(TimelineColumn::interval_column) << true;
   QTest::newRow("chord words")
       << RowType::timeline_type << -1 << 0
-      << static_cast<int>(TimelineColumn::words_column) << false;
+      << static_cast<int>(TimelineColumn::words_column) << true;
   QTest::newRow("chord pitched notes")
       << RowType::timeline_type << -1 << 0
       << static_cast<int>(TimelineColumn::pitched_notes_column) << false;
   QTest::newRow("chord unpitched notes")
       << RowType::timeline_type << -1 << 0
       << static_cast<int>(TimelineColumn::unpitched_notes_column) << false;
-  QTest::newRow("modulation interval")
-      << RowType::timeline_type << -1 << 1
-      << static_cast<int>(TimelineColumn::interval_column) << true;
-  QTest::newRow("modulation velocity ratio")
-      << RowType::timeline_type << -1 << 1
-      << static_cast<int>(TimelineColumn::velocity_ratio_column) << true;
-  QTest::newRow("modulation tempo ratio")
-      << RowType::timeline_type << -1 << 1
-      << static_cast<int>(TimelineColumn::tempo_ratio_column) << true;
-  QTest::newRow("modulation words")
-      << RowType::timeline_type << -1 << 1
-      << static_cast<int>(TimelineColumn::words_column) << true;
-  QTest::newRow("modulation beats")
-      << RowType::timeline_type << -1 << 1
-      << static_cast<int>(TimelineColumn::beats_column) << false;
-  QTest::newRow("modulation pitched notes")
-      << RowType::timeline_type << -1 << 1
-      << static_cast<int>(TimelineColumn::pitched_notes_column) << false;
   QTest::newRow("pitched note")
-      << RowType::pitched_note_type << 3 << 0 << 0 << true;
+      << RowType::pitched_note_type << 1 << 0 << 0 << true;
   QTest::newRow("unpitched note")
-      << RowType::unpitched_note_type << 3 << 0 << 0 << true;
+      << RowType::unpitched_note_type << 1 << 0 << 0 << true;
   QTest::newRow("pitched voice")
       << RowType::pitched_voice_type << -1 << 0 << 0 << true;
   QTest::newRow("unpitched voice")
@@ -99,10 +84,10 @@ void CellTypeTests::test_frequency_bound_data() {
 
   QTest::newRow("too high")
       << &octave_row.plus_button
-      << "Frequency 3.38e+05 for chord 4, pitched note 1 greater than or equal "
+      << "Frequency 3.38e+05 for chord 2, pitched note 1 greater than or equal "
          "to maximum frequency 1.29e+04";
   QTest::newRow("too_low") << &octave_row.minus_button
-                           << "Frequency 1.29 for chord 4, pitched note 1 "
+                           << "Frequency 1.29 for chord 2, pitched note 1 "
                               "less than minimum frequency 7.94";
 }
 
@@ -114,7 +99,7 @@ void CellTypeTests::test_frequency_bound() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
 
-  switch_to(main_window, RowType::pitched_note_type, 3);
+  switch_to(main_window, RowType::pitched_note_type, 1);
   select_cell(switch_table, 0, 0);
   close_message_later(main_window, waiting_for_message, error_message);
   press_times(button, OCTAVE_SHIFT_TIMES);
@@ -250,25 +235,25 @@ void CellTypeTests::test_interval_button_data() {
   QTest::newRow("modulation custom +")
       << &custom_plus_button << RowType::timeline_type << -1;
   QTest::newRow("pitched note third -")
-      << &third_minus_button << RowType::pitched_note_type << 3;
+      << &third_minus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note third +")
-      << &third_plus_button << RowType::pitched_note_type << 3;
+      << &third_plus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note fifth -")
-      << &fifth_minus_button << RowType::pitched_note_type << 3;
+      << &fifth_minus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note fifth +")
-      << &fifth_plus_button << RowType::pitched_note_type << 3;
+      << &fifth_plus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note seventh -")
-      << &seventh_minus_button << RowType::pitched_note_type << 3;
+      << &seventh_minus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note seventh +")
-      << &seventh_plus_button << RowType::pitched_note_type << 3;
+      << &seventh_plus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note octave -")
-      << &octave_minus_button << RowType::pitched_note_type << 3;
+      << &octave_minus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note octave +")
-      << &octave_plus_button << RowType::pitched_note_type << 3;
+      << &octave_plus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note custom -")
-      << &custom_minus_button << RowType::pitched_note_type << 3;
+      << &custom_minus_button << RowType::pitched_note_type << 1;
   QTest::newRow("pitched note custom +")
-      << &custom_plus_button << RowType::pitched_note_type << 3;
+      << &custom_plus_button << RowType::pitched_note_type << 1;
 }
 
 void CellTypeTests::test_interval_presets() {
@@ -338,12 +323,11 @@ void CellTypeTests::test_unreduced_ratio_from_xml_data() {
   QTest::addColumn<int>("column_number");
   QTest::addColumn<QString>("expected_text");
 
-  // a song with one empty modulation, which add_ratio fills in
+  // a song with one chord, whose modulation add_ratio fills in
   const auto make_chord_song_xml = [](const auto& add_ratio) -> QString {
     const auto document = make_voice_song_document({"A"}, {"B"}, {{{}, {}}});
-    auto& row_node = get_first_row(document, "timeline", "chord");
-    xmlNodeSetName(&row_node, BAD_CAST "modulation");
-    add_ratio(row_node);
+    add_ratio(get_new_child(get_first_row(document, "timeline", "chord"),
+                            "modulation"));
     return document_to_qstring(document);
   };
 
@@ -434,7 +418,7 @@ void CellTypeTests::test_octave_bound() {
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
-  switch_to(main_window, RowType::pitched_note_type, 3);
+  switch_to(main_window, RowType::pitched_note_type, 1);
   select_cell(switch_table, 0, 0);
   close_message_later(main_window, waiting_for_message,
                       "Octave 21 (absolutely) greater than maximum 20");
@@ -488,7 +472,7 @@ void CellTypeTests::test_ratio_bound() {
   auto& switch_table = window_body.table_with_heading.switch_table;
   auto& undo_stack = window_body.undo_stack;
 
-  switch_to(main_window, RowType::pitched_note_type, 3);
+  switch_to(main_window, RowType::pitched_note_type, 1);
   select_cell(switch_table, 0, 0);
 
   for (auto counter = 0; counter < RATIO_SHIFT_TIMES; counter++) {

@@ -180,7 +180,7 @@ void IOTests::test_save_escapes_text() {
   QVERIFY(open_file(main_window, temp_file.fileName()));
 
   QCOMPARE(song.pitched_voices.at(0).name, QString("R&B <1>"));
-  const auto& note = get_chord(song.timeline.at(0)).pitched_notes.at(0);
+  const auto& note = song.timeline.at(0).pitched_notes.at(0);
   QCOMPARE(note.voice_name, QString("R&B <1>"));
   QCOMPARE(note.words, QString("a & b < c"));
 

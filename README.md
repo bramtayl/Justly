@@ -123,25 +123,23 @@ Unpitched voices have the following fields:
 
 ### Timeline: chords and modulations
 
-The timeline is a list of chords and modulations, in the order they play.
+The timeline is a list of chords, in the order they play.
 
-A chord is a set of pitched and unpitched notes that begin playing simultaneously.
-Chords have the following fields, each corresponding to a column:
+A chord is a set of pitched and unpitched notes that begin playing simultaneously. A chord can also modulate, changing the key, velocity, and tempo from its start on.
 
-- "Pitched notes": the number of pitched notes in the chord.
-- "Unpitched notes": the number of unpitched notes in the chord.
-- "Beats": The number of beats until the next chord starts
-
-A modulation changes the key, velocity, and tempo for everything after it.
-Modulations take no time.
-Modulations have the following fields, each corresponding to a column:
+Chords have the following fields, each corresponding to a column. The modulation's columns come first, grouped under "Modulation".
 
 - "Interval": Justly multiplies the current key by this ratio.
 - "Velocity ratio": Justly multiplies the current velocity by this ratio.
 - "Tempo ratio": Justly multiplies the current tempo by this ratio.
 - "Words": text associated with the modulation
+- "Beats": The number of beats until the next chord starts
+- "Pitched notes": the number of pitched notes in the chord.
+- "Unpitched notes": the number of unpitched notes in the chord.
 
-The timeline leaves the columns a row doesn't use empty.
+A dash in a modulation cell means the chord doesn't modulate. A blank means it modulates by a default value, e.g. an interval of 1. A modulation that changes nothing can still hold words, and starts a new section while viewing one voice (see below).
+
+To make a chord modulate, edit one of its modulation cells, or select it and choose "Modulate" from the "Edit" menu. To stop it modulating, choose "Remove modulations". Deleting a modulation's cells resets them, but the chord still modulates.
 
 ### Viewing one voice
 
@@ -149,11 +147,11 @@ Select a voice from "Voice" in the "View" menu to view and edit only that voice'
 
 While viewing one voice:
 
-- A chord with none of the voice's notes merges into the chord before it, except for the first chord after a modulation. So a chord's "Beats" is the time until the voice's next chord.
-- Changing a chord's "Beats", or inserting or removing chords, moves the voice's later chords, but not other voices'. The voice's chords can't start at or after the next modulation. After the last modulation, the song gets longer or shorter instead.
+- A chord with none of the voice's notes merges into the chord before it, unless it modulates, or is the first chord. So a chord's "Beats" is the time until the voice's next chord.
+- Changing a chord's "Beats", or inserting or removing chords, moves the voice's later chords, but not other voices'. The voice's chords can't start at or after the next chord that modulates. After the last one, the song gets longer or shorter instead.
 - If the voice starts a note when no chord starts, Justly splits the song's chord there. If a chord is left with no notes from any voice, Justly merges it into the chord before it.
 - A new chord starts with one of the voice's notes, and new notes are for the voice.
-- Modulations are shown, but can't be changed, since they change every voice.
+- Modulations are shown, but can't be changed, added, or removed, since they change every voice.
 - Playing and the piano roll only include the voice. Saving and exporting include every voice.
 
 Undoing or redoing an edit goes back to the view it was made in.
@@ -166,7 +164,7 @@ Normally, changing how long chords last moves every chord after them. To keep th
 - Inserted chords take their time from the chord before them.
 - Removed chords give their time to the chord before them, or, if there isn't one, the chord after.
 
-While viewing one voice, this only changes the voice's chords, and never takes time from across a modulation.
+While viewing one voice, this only changes the voice's chords, and never takes time from a chord that modulates.
 
 Both pitched and unpitched notes both have the following fields:
 
@@ -183,11 +181,11 @@ Pitched notes have the following additional fields.
 
 ### Controls
 
-You can edit the gain, starting key, starting velocity, and starting tempo using the controls on the left. There are also buttons for raising or lowering the interval of selected modulations (see [Interval buttons](#interval-buttons) below).
+You can edit the gain, starting key, starting velocity, and starting tempo using the controls on the left. There are also buttons for raising or lowering the interval of selected chords that modulate (see [Interval buttons](#interval-buttons) below).
 
 ### Interval buttons
 
-There are buttons on the left for raising (+) or lowering (-) the pitch ratio of selected modulations or pitched notes by:
+There are buttons on the left for raising (+) or lowering (-) the pitch ratio of selected chords that modulate, or pitched notes, by:
 
 - A major third (5/4)
 - A perfect fifth (3/2)
@@ -200,11 +198,11 @@ The dropdown shows "Custom" when the interval you typed isn't one of these.
 
 ### Table editor
 
-Each row of the table represents a unit: a chord, modulation, pitched note, or unpitched note.
+Each row of the table represents a unit: a chord, pitched note, or unpitched note.
 
 You can select a single cell by clicking on it.
 Hold shift to select multiple cells.
-When you select a chord, modulation, or pitched note cell, Justly will show corresponding frequency and approximate piano key in the status bar at the bottom.
+When you select a chord or pitched note cell, Justly will show corresponding frequency and approximate piano key in the status bar at the bottom.
 
 - To edit the unpitched voices, select "Unpitched voices" from the "View" menu.
 - To edit the pitched voices, select "Pitched voices" from the "View" menu.
@@ -244,16 +242,14 @@ In the "Edit" menu, you can choose among the following options:
   - "Into start" to paste rows into the start of the table.
   - "After" to paste rows after the selected cells.
 
-  Pasting a chord over a modulation, or a modulation over a chord, replaces the whole row.
+  Pasting a modulation cell from a chord that doesn't modulate stops the chord it's pasted over from modulating.
 - "Insert" to choose among the following:
   - "After" to insert a row after the selected cells.
   - "Into start" to insert a row into the start of the table.
-  - "Modulation after" to insert a modulation after the selected cells in the timeline.
-  - "Modulation into start" to insert a modulation into the start of the timeline.
-
-  In the timeline, "After" and "Into start" insert chords.
 - "Delete cells" to delete cell contents.
 - "Remove rows" to remove selected rows.
+- "Modulate" to make the selected chords modulate.
+- "Remove modulations" to stop the selected chords from modulating.
 - "Keep later timing" to keep the chords after an edit where they are (see [Keeping later timing](#keeping-later-timing) above).
 
 ### View Menu
@@ -264,8 +260,8 @@ In the "View" menu, you can choose among the following options:
 - "Pitched voices" to view pitched voices.
 - "Unpitched voices" to view unpitched voices.
 - "Voice" to view every voice, or only one (see [Viewing one voice](#viewing-one-voice) above).
-- "Previous chord" to view the pitched or unpitched notes of the previous chord, skipping modulations.
-- "Next chord" to view the pitched or unpitched notes of the next chord, skipping modulations.
+- "Previous chord" to view the pitched or unpitched notes of the previous chord.
+- "Next chord" to view the pitched or unpitched notes of the next chord.
 - "Piano roll" to show or hide the piano roll (see [Piano roll](#piano-roll) above).
 - "Zoom in" to zoom in the piano roll's time axis.
 - "Zoom out" to zoom out the piano roll's time axis.
@@ -334,7 +330,7 @@ This scale guarantees that the major/minor triads based on the tonic (I), domina
 
 When the key signature changes, Justly modulates by the interval of the new key in the old key signature. So, if you modulate from the key of A to the key of E, Justly will modulate by an interval of 3/2 (plus or minus an octave).
 
-Justly adds a modulation to the timeline wherever the key signature or the tempo changes, with the measure number in its words. Each imported note's words also start with its measure number, e.g. "m. 12: C4+" for a pitched note, or "m. 12" for an unpitched note.
+A chord modulates wherever the key signature or the tempo changes, with the measure number in its words. Each imported note's words also start with its measure number, e.g. "m. 12: C4+" for a pitched note, or "m. 12" for an unpitched note.
 
 Justly reads each note's pitch from its accidentals the way a musician would: a note without an accidental takes the most recent accidental on the same staff, step, and octave earlier in the measure, or otherwise the key signature. A note tied across a barline keeps the pitch it was tied from.
 
