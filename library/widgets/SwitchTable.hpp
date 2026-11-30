@@ -25,6 +25,9 @@ struct SwitchTable : public QTableView {
   // whether timeline edits keep the timing of the chords after them; see
   // push_timeline_edit
   bool keep_later_timing = false;
+  // whether timeline edits keep the key, velocity, and tempo of the chords
+  // after them; see push_timeline_edit
+  bool keep_later_modulation = false;
   SwitchTable(QUndoStack& undo_stack, Song& song);
 
   [[nodiscard]] auto sizeHint() const -> QSize override;

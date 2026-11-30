@@ -103,7 +103,8 @@ EditMenu::EditMenu(WindowBody& window_body)
       insert_menu(window_body),
       delete_cells_action(EditMenu::tr("&Delete cells")),
       remove_rows_action(EditMenu::tr("&Remove rows")),
-      keep_later_timing_action(EditMenu::tr("&Keep later timing")) {
+      keep_later_timing_action(EditMenu::tr("&Keep later timing")),
+      keep_later_modulation_action(EditMenu::tr("Keep later &modulation")) {
   auto& undo_stack = window_body.undo_stack;
   auto& switch_table = window_body.table_with_heading.switch_table;
 
@@ -132,6 +133,12 @@ EditMenu::EditMenu(WindowBody& window_body)
   QObject::connect(&keep_later_timing_action, &QAction::toggled, &switch_table,
                    [&switch_table](const bool checked) -> void {
                      switch_table.keep_later_timing = checked;
+                   });
+  add_menu_action(*this, keep_later_modulation_action);
+  keep_later_modulation_action.setCheckable(true);
+  QObject::connect(&keep_later_modulation_action, &QAction::toggled,
+                   &switch_table, [&switch_table](const bool checked) -> void {
+                     switch_table.keep_later_modulation = checked;
                    });
   addSeparator();
 

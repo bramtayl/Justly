@@ -59,8 +59,11 @@ struct SetTimeline : public QUndoCommand {
 // While viewing one voice, that merges the voice's timeline back into the
 // song's (see merge_voice_timeline). With keep_later_timing, a timeline edit
 // that changes how long its chords last takes the difference from a
-// neighboring chord, so the chords after it start at the same time. Warns
-// and pushes nothing if the edit isn't possible
+// neighboring chord, so the chords after it start at the same time. With
+// keep_later_modulation, a timeline edit that changes how its chords
+// modulate changes the next chord's modulation the opposite way, so the
+// chords after it keep their key, velocity, and tempo. Warns and pushes
+// nothing if the edit isn't possible
 void push_timeline_edit(SwitchTable& switch_table, Song& song,
                         QUndoStack& undo_stack, QUndoCommand* command);
 

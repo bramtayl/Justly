@@ -139,6 +139,17 @@ Chords have the following fields, each corresponding to a column. The modulation
 
 A chord that modulates starts a new section while viewing one voice (see below), even if it only has words.
 
+Both pitched and unpitched notes both have the following fields:
+
+- "Voice": the name of the pitched/unpitched voice.
+- "Beats": When Justly starts the chord, Justly will play the note for this number of beats.
+- "Velocity ratio": Justly sets the note velocity to the current velocity times this ratio.
+- "Words": text associated with the note.
+
+Pitched notes have the following additional fields.
+
+- "Interval": Justly sets the note's pitch to this interval times the current key.
+
 ### Viewing one voice
 
 Select a voice from "Voice" in the "View" menu to view and edit only that voice's notes. Select "All voices" to go back.
@@ -164,16 +175,15 @@ Normally, changing how long chords last moves every chord after them. To keep th
 
 While viewing one voice, this only changes the voice's chords, and never takes time from a chord that modulates.
 
-Both pitched and unpitched notes both have the following fields:
+### Keeping later modulation
 
-- "Voice": the name of the pitched/unpitched voice.
-- "Beats": When Justly starts the chord, Justly will play the note for this number of beats.
-- "Velocity ratio": Justly sets the note velocity to the current velocity times this ratio.
-- "Words": text associated with the note.
+Normally, changing a chord's modulation changes the key, velocity, and tempo of every chord after it. To only change the edited chords, check "Keep later modulation" in the "Edit" menu. Then the chord after an edit changes its modulation the opposite way:
 
-Pitched notes have the following additional fields.
+- Changing a chord's interval, velocity ratio, or tempo ratio changes the next chord's by the inverse ratio. For example, changing an interval from 3/2 to 5/4 multiplies the next chord's interval by 6/5.
+- Inserted chords' modulations are taken back out of the chord after them.
+- Removed chords' modulations move to the chord after them.
 
-- "Interval": Justly sets the note's pitch to this interval times the current key.
+Words don't carry over, so they aren't changed. If the next chord's modulation would be too large or too fine to write as a ratio, Justly warns and doesn't make the edit. "Keep later timing" and "Keep later modulation" can be used together.
 
 ## Interface
 
@@ -246,6 +256,7 @@ In the "Edit" menu, you can choose among the following options:
 - "Delete cells" to delete cell contents.
 - "Remove rows" to remove selected rows.
 - "Keep later timing" to keep the chords after an edit where they are (see [Keeping later timing](#keeping-later-timing) above).
+- "Keep later modulation" to keep the key, velocity, and tempo of the chords after an edit (see [Keeping later modulation](#keeping-later-modulation) above).
 
 ### View Menu
 

@@ -11,4 +11,8 @@ struct TimelineTests : public TestFixture {
   void test_interval_button();
   void test_save_modulations();
   void test_grouped_header();
+  void test_keep_later_modulation_edit();
+  void test_keep_later_modulation_remove();
+  void test_keep_later_modulation_paste_insert();
+  void test_keep_later_modulation_out_of_range();
 };

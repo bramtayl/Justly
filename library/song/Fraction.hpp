@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QtCore/QtGlobal>
+#include <limits>
 #include <numeric>
 #include <optional>
 
@@ -75,4 +76,27 @@ struct Fraction {
   }
   return Rational(static_cast<int>(fraction.numerator),
                   static_cast<int>(fraction.denominator));
+}
+
+// nullopt if the product's numerator or denominator would be too big to fit
+// in an int, which keeps later products from overflowing
+[[nodiscard]] inline auto multiply_fractions(const Fraction& first,
+                                             const Fraction& second)
+    -> std::optional<Fraction> {
+  const auto product = make_fraction(first.numerator * second.numerator,
+                                     first.denominator * second.denominator);
+  if (std::abs(product.numerator) > std::numeric_limits<int>::max() ||
+      product.denominator > std::numeric_limits<int>::max()) {
+    return std::nullopt;
+  }
+  return product;
+}
+
+// the inverse of a non-zero fraction
+[[nodiscard]] inline auto invert_fraction(const Fraction& fraction)
+    -> Fraction {
+  Q_ASSERT(fraction.numerator != 0);
+  return fraction.numerator > 0
+             ? make_fraction(fraction.denominator, fraction.numerator)
+             : make_fraction(-fraction.denominator, -fraction.numerator);
 }

@@ -5,6 +5,7 @@
 
 #include "actions/InsertRemoveRows.hpp"
 #include "actions/SetCells.hpp"
+#include "cell_types/Interval.hpp"
 #include "song/Fraction.hpp"
 #include "song/VoiceTimeline.hpp"
 #include "widgets/SwitchTable.hpp"
@@ -147,6 +148,183 @@ namespace {
   return {timeline.cbegin(), timeline.cend()};
 }
 
+// a modulation as exact fractions, so modulations can be multiplied
+// together, then turned back into one modulation
+struct ModulationProduct {
+  Fraction interval_ratio = make_fraction(1, 1);
+  int octave = 0;
+  Fraction velocity_ratio = make_fraction(1, 1);
+  Fraction tempo_ratio = make_fraction(1, 1);
+};
+
+// nullopt if a part would get too big to multiply further
+[[nodiscard]] auto multiply_modulations(const ModulationProduct& first,
+                                        const ModulationProduct& second)
+    -> std::optional<ModulationProduct> {
+  const auto interval_ratio =
+      multiply_fractions(first.interval_ratio, second.interval_ratio);
+  const auto velocity_ratio =
+      multiply_fractions(first.velocity_ratio, second.velocity_ratio);
+  const auto tempo_ratio =
+      multiply_fractions(first.tempo_ratio, second.tempo_ratio);
+  if (!interval_ratio.has_value() || !velocity_ratio.has_value() ||
+      !tempo_ratio.has_value()) {
+    return std::nullopt;
+  }
+  return ModulationProduct{.interval_ratio = *interval_ratio,
+                           .octave = first.octave + second.octave,
+                           .velocity_ratio = *velocity_ratio,
+                           .tempo_ratio = *tempo_ratio};
+}
+
+[[nodiscard]] auto to_product(const Modulation& modulation)
+    -> ModulationProduct {
+  const auto& interval = modulation.interval;
+  return {.interval_ratio = to_fraction(interval.ratio),
+          .octave = interval.octave,
+          .velocity_ratio = to_fraction(modulation.velocity_ratio),
+          .tempo_ratio = to_fraction(modulation.tempo_ratio)};
+}
+
+[[nodiscard]] auto invert_modulation(const ModulationProduct& product)
+    -> ModulationProduct {
+  return {.interval_ratio = invert_fraction(product.interval_ratio),
+          .octave = -product.octave,
+          .velocity_ratio = invert_fraction(product.velocity_ratio),
+          .tempo_ratio = invert_fraction(product.tempo_ratio)};
+}
+
+// every modulation of chords [first_chord_number, first_chord_number +
+// number_of_chords) multiplied together, or nullopt if that gets too big
+[[nodiscard]] auto multiply_chord_modulations(const QList<Chord>& chords,
+                                              const int first_chord_number,
+                                              const int number_of_chords)
+    -> std::optional<ModulationProduct> {
+  ModulationProduct product;
+  for (auto chord_number = first_chord_number;
+       chord_number < first_chord_number + number_of_chords; chord_number++) {
+    const auto maybe_product = multiply_modulations(
+        product, to_product(chords.at(chord_number).modulation));
+    if (!maybe_product.has_value()) {
+      return std::nullopt;
+    }
+    product = *maybe_product;
+  }
+  return product;
+}
+
+[[nodiscard]] auto to_writable_interval(const Fraction& ratio, const int octave)
+    -> std::optional<Interval> {
+  if (ratio.numerator <= 0 ||
+      ratio.numerator > std::numeric_limits<int>::max() ||
+      ratio.denominator > std::numeric_limits<int>::max()) {
+    return std::nullopt;
+  }
+  // moves factors of 2 into the octave
+  const Interval interval(Rational(static_cast<int>(ratio.numerator),
+                                   static_cast<int>(ratio.denominator)),
+                          octave);
+  if (interval.ratio.numerator > MAX_NUMERATOR ||
+      interval.ratio.denominator > MAX_DENOMINATOR ||
+      std::abs(interval.octave) > MAX_OCTAVE) {
+    return std::nullopt;
+  }
+  return interval;
+}
+
+// multiplies the chord's modulation by change, or returns false after
+// setting error_message
+[[nodiscard]] auto change_modulation(Chord& chord,
+                                     const ModulationProduct& change,
+                                     QString& error_message) -> bool {
+  const auto maybe_product =
+      multiply_modulations(to_product(chord.modulation), change);
+  const auto out_of_range_message = TimelineEdit::tr(
+      "The next chord's modulation would be too large or too fine to keep "
+      "the later modulation");
+  if (!maybe_product.has_value()) {
+    error_message = out_of_range_message;
+    return false;
+  }
+  const auto& product = *maybe_product;
+  const auto maybe_interval =
+      to_writable_interval(product.interval_ratio, product.octave);
+  const auto maybe_velocity_ratio =
+      to_writable_rational(product.velocity_ratio);
+  const auto maybe_tempo_ratio = to_writable_rational(product.tempo_ratio);
+  if (!maybe_interval.has_value() || !maybe_velocity_ratio.has_value() ||
+      !maybe_tempo_ratio.has_value()) {
+    error_message = out_of_range_message;
+    return false;
+  }
+  auto& modulation = chord.modulation;
+  modulation.interval = *maybe_interval;
+  modulation.velocity_ratio = *maybe_velocity_ratio;
+  modulation.tempo_ratio = *maybe_tempo_ratio;
+  return true;
+}
+
+// makes a timeline edit keep the key, velocity, and tempo of the chords after
+// it (see push_timeline_edit), or returns false after setting error_message
+[[nodiscard]] auto keep_later_modulation(QList<Chord>& new_timeline,
+                                         const QList<Chord>& old_timeline,
+                                         QUndoCommand& command,
+                                         QString& error_message) -> bool {
+  const auto too_large_message = TimelineEdit::tr(
+      "The changed modulations are too large to keep the later modulation");
+  // the change in modulation, and the chord after it
+  std::optional<ModulationProduct> maybe_change;
+  auto next_chord_number = 0;
+
+  const auto* const set_cells_pointer =
+      dynamic_cast<SetCells<Chord>*>(&command);
+  const auto* const insert_remove_pointer =
+      dynamic_cast<InsertRemoveRows<Chord>*>(&command);
+  if (set_cells_pointer != nullptr) {
+    const auto first_chord_number = set_cells_pointer->first_row_number;
+    const auto number_of_chords = set_cells_pointer->number_of_rows;
+    const auto maybe_new_product = multiply_chord_modulations(
+        new_timeline, first_chord_number, number_of_chords);
+    const auto maybe_old_product = multiply_chord_modulations(
+        old_timeline, first_chord_number, number_of_chords);
+    if (!maybe_new_product.has_value() || !maybe_old_product.has_value()) {
+      error_message = too_large_message;
+      return false;
+    }
+    maybe_change = multiply_modulations(*maybe_new_product,
+                                        invert_modulation(*maybe_old_product));
+    next_chord_number = first_chord_number + number_of_chords;
+  } else if (insert_remove_pointer != nullptr) {
+    const auto& rows = insert_remove_pointer->new_rows;
+    maybe_change =
+        multiply_chord_modulations(rows, 0, static_cast<int>(rows.size()));
+    const auto first_chord_number = insert_remove_pointer->first_row_number;
+    // inserting: the chord after the new rows
+    // removing: the chord that was after the removed rows
+    if (insert_remove_pointer->backwards) {
+      if (maybe_change.has_value()) {
+        maybe_change = invert_modulation(*maybe_change);
+      }
+      next_chord_number = first_chord_number;
+    } else {
+      next_chord_number = first_chord_number + static_cast<int>(rows.size());
+    }
+  } else {
+    return true;
+  }
+
+  if (!maybe_change.has_value()) {
+    error_message = too_large_message;
+    return false;
+  }
+  // nothing after to keep the modulation of
+  if (next_chord_number >= new_timeline.size()) {
+    return true;
+  }
+  return change_modulation(new_timeline[next_chord_number],
+                           invert_modulation(*maybe_change), error_message);
+}
+
 void select_table_state(SwitchTable& switch_table,
                         const TableState& table_state) {
   if (!table_state.has_selection) {
@@ -250,6 +428,14 @@ void push_timeline_edit(SwitchTable& switch_table, Song& song,
   const auto old_table_state = get_table_state(switch_table);
 
   QString error_message;
+  // modulations can't be edited while viewing one voice
+  if (switch_table.keep_later_modulation && !voice_filter.has_value() &&
+      !keep_later_modulation(new_timeline, old_timeline, *command,
+                             error_message)) {
+    QMessageBox::warning(&switch_table, TimelineEdit::tr("Modulation error"),
+                         error_message);
+    return;
+  }
   if (switch_table.keep_later_timing &&
       !keep_later_timing(new_timeline, old_timeline, *command,
                          voice_filter.has_value(), error_message)) {
