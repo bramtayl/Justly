@@ -25,6 +25,10 @@ struct SectionsModel : public UndoRowsModel<Section> {
 
   [[nodiscard]] auto make_empty_row() const -> Section override;
 
+  // how the section changes the key, velocity, and tempo, and how long it is
+  [[nodiscard]] auto get_status(int row_number, const Section& section) const
+      -> QString override;
+
   // renames the section's arrangement rows too
   [[nodiscard]] auto make_set_cell(const QModelIndex& index,
                                    const QVariant& new_value)

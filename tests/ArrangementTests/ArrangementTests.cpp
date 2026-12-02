@@ -831,4 +831,66 @@ void ArrangementTests::test_keep_later_at_section_end() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
+void ArrangementTests::test_section_status_data() {
+  static const auto BIG_PRIME_1 = 997;
+  static const auto BIG_PRIME_2 = 991;
+  static const auto MANY_CHORDS = 10;
+  QTest::addColumn<QList<Chord>>("timeline");
+  QTest::addColumn<QString>("status");
+
+  QTest::newRow("empty") << QList<Chord>()
+                         << "Interval 1 (0 cents); Velocity ratio 1; Tempo "
+                            "ratio 1; 0 beats at the starting tempo";
+
+  QList<Chord> comma_timeline;
+  for (const auto& ratio : {Rational(3, 2), Rational(3, 4), Rational(3, 2),
+                            Rational(3, 4), Rational(4, 5)}) {
+    Chord chord;
+    chord.modulation.interval = Interval(ratio);
+    comma_timeline.push_back(chord);
+  }
+  QTest::newRow("comma") << comma_timeline
+                         << "Interval 81/5o-4 (+22 cents); Velocity ratio 1; "
+                            "Tempo ratio 1; 5 beats at the starting tempo";
+
+  // twice as fast, then back: the first beat only takes half a starting beat
+  Chord fast_chord;
+  fast_chord.modulation.tempo_ratio = Rational(2);
+  fast_chord.modulation.velocity_ratio = Rational(3, 2);
+  Chord slow_chord;
+  slow_chord.modulation.tempo_ratio = Rational(1, 2);
+  QTest::newRow("tempo") << QList<Chord>({fast_chord, slow_chord})
+                         << "Interval 1 (0 cents); Velocity ratio 3/2; Tempo "
+                            "ratio 1; 3/2 beats at the starting tempo";
+
+  Chord big_chord;
+  big_chord.modulation.interval = Interval(Rational(BIG_PRIME_1, BIG_PRIME_2));
+  QTest::newRow("too big to write")
+      << QList<Chord>(MANY_CHORDS, big_chord)
+      << "Interval ≈ +105 cents; Velocity ratio 1; Tempo ratio 1; 10 beats at "
+         "the starting tempo";
+}
+
+void ArrangementTests::test_section_status() {
+  QFETCH(const QList<Chord>, timeline);
+  QFETCH(const QString, status);
+  QCOMPARE(get_section_status(timeline), status);
+}
+
+// the sections table's status tips count the open section's chords too
+void ArrangementTests::test_sections_table_status() {
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  open_text(main_window, make_three_section_text());
+  switch_to(main_window, RowType::section_type, -1);
+  QCOMPARE(get_model(switch_table)
+               .index(0, SECTION_NAME_COLUMN)
+               .data(Qt::StatusTipRole)
+               .toString(),
+           QString("Interval 81/5o-4 (+22 cents); Velocity ratio 1; Tempo "
+                   "ratio 1; 5 beats at the starting tempo"));
+  maybe_switch_back_to_timeline(main_window, RowType::section_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
 QTEST_MAIN(ArrangementTests)

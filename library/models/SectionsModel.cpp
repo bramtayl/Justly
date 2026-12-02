@@ -92,6 +92,12 @@ auto SectionsModel::make_empty_row() const -> Section {
   return section;
 }
 
+auto SectionsModel::get_status(const int row_number,
+                               const Section& /*section*/) const -> QString {
+  // the open section's chords aren't in its row
+  return get_section_status(get_section_timeline(song, row_number));
+}
+
 auto SectionsModel::make_set_cell(const QModelIndex& index,
                                   const QVariant& new_value) -> QUndoCommand* {
   Q_ASSERT(index.column() == SECTION_NAME_COLUMN);

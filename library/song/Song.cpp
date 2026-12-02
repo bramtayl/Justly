@@ -1,6 +1,7 @@
 #include "song/Song.hpp"
 
 #include "rows/Chord.hpp"
+#include "song/Fraction.hpp"
 #include "song/VoiceTimeline.hpp"
 
 Song::Song()
@@ -335,6 +336,117 @@ auto get_modulation_status(const PlayState& play_state) -> QString {
       .arg(to_int(play_state.current_velocity))
       .arg(to_int(play_state.current_tempo))
       .arg(to_int(play_state.current_time));
+}
+
+namespace {
+
+// a product of ratios: exact while it fits, and approximate always
+struct RatioProduct {
+  std::optional<Fraction> maybe_exact = make_fraction(1, 1);
+  double approximate = 1;
+};
+
+void multiply_ratio(RatioProduct& product, const Rational& ratio) {
+  product.approximate = product.approximate * rational_to_double(ratio);
+  if (product.maybe_exact.has_value()) {
+    product.maybe_exact =
+        multiply_fractions(*product.maybe_exact, to_fraction(ratio));
+  }
+}
+
+[[nodiscard]] auto fits_in_int(const Fraction& fraction) -> bool {
+  return std::abs(fraction.numerator) <= std::numeric_limits<int>::max() &&
+         fraction.denominator <= std::numeric_limits<int>::max();
+}
+
+[[nodiscard]] auto to_rational(const Fraction& fraction) -> Rational {
+  return Rational(static_cast<int>(fraction.numerator),
+                  static_cast<int>(fraction.denominator));
+}
+
+// e.g. "3/2", "1", or, if it isn't exact, "≈ 1.52"
+[[nodiscard]] auto describe_ratio(const RatioProduct& product) -> QString {
+  static const auto SIGNIFICANT_DIGITS = 3;
+  if (!product.maybe_exact.has_value()) {
+    return Song::tr("≈ %1").arg(
+        QString::number(product.approximate, 'g', SIGNIFICANT_DIGITS));
+  }
+  const auto text = rational_to_qstring(to_rational(*product.maybe_exact));
+  return text.isEmpty() ? QString("1") : text;
+}
+
+}  // namespace
+
+auto get_section_status(const QList<Chord>& timeline) -> QString {
+  static const auto CENTS_PER_OCTAVE = 1200.0;
+  static const auto SIGNIFICANT_DIGITS = 3;
+  RatioProduct interval_ratio;
+  auto octave = 0;
+  RatioProduct velocity_ratio;
+  RatioProduct tempo_ratio;
+  // in beats of the starting tempo
+  std::optional<Fraction> maybe_exact_beats = Fraction();
+  auto approximate_beats = 0.0;
+  for (const auto& chord : timeline) {
+    const auto& modulation = chord.modulation;
+    multiply_ratio(interval_ratio, modulation.interval.ratio);
+    octave = octave + modulation.interval.octave;
+    multiply_ratio(velocity_ratio, modulation.velocity_ratio);
+    // the chord's own tempo ratio applies from its start
+    multiply_ratio(tempo_ratio, modulation.tempo_ratio);
+    approximate_beats = approximate_beats + (rational_to_double(chord.beats) /
+                                             tempo_ratio.approximate);
+    if (maybe_exact_beats.has_value() && tempo_ratio.maybe_exact.has_value()) {
+      const auto maybe_chord_beats = multiply_fractions(
+          to_fraction(chord.beats), invert_fraction(*tempo_ratio.maybe_exact));
+      if (maybe_chord_beats.has_value()) {
+        const auto beats = *maybe_exact_beats + *maybe_chord_beats;
+        maybe_exact_beats =
+            fits_in_int(beats) ? std::optional(beats) : std::nullopt;
+      } else {
+        maybe_exact_beats = std::nullopt;
+      }
+    } else {
+      maybe_exact_beats = std::nullopt;
+    }
+  }
+
+  const auto cents =
+      to_int(CENTS_PER_OCTAVE * (std::log2(interval_ratio.approximate) +
+                                 static_cast<double>(octave)));
+  const auto cents_text = cents > 0   ? Song::tr("+%1 cents").arg(cents)
+                          : cents < 0 ? Song::tr("−%1 cents").arg(-cents)
+                                      : Song::tr("0 cents");
+  auto interval_text = QString();
+  if (interval_ratio.maybe_exact.has_value()) {
+    interval_text = interval_to_qstring(
+        Interval(to_rational(*interval_ratio.maybe_exact), octave));
+    if (interval_text.isEmpty()) {
+      interval_text = "1";
+    }
+    interval_text = Song::tr("%1 (%2)").arg(interval_text, cents_text);
+  } else {
+    interval_text = Song::tr("≈ %1").arg(cents_text);
+  }
+
+  auto beats_text = QString();
+  if (maybe_exact_beats.has_value() && maybe_exact_beats->numerator > 0) {
+    beats_text = rational_to_qstring(to_rational(*maybe_exact_beats));
+    if (beats_text.isEmpty()) {
+      beats_text = "1";
+    }
+  } else if (maybe_exact_beats.has_value()) {
+    beats_text = "0";
+  } else {
+    beats_text = Song::tr("≈ %1").arg(
+        QString::number(approximate_beats, 'g', SIGNIFICANT_DIGITS));
+  }
+
+  return Song::tr(
+             "Interval %1; Velocity ratio %2; Tempo ratio %3; %4 beats "
+             "at the starting tempo")
+      .arg(interval_text, describe_ratio(velocity_ratio),
+           describe_ratio(tempo_ratio), beats_text);
 }
 
 auto get_unpitched_status(const PlayState& play_state, const double velocity,

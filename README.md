@@ -159,6 +159,8 @@ To edit the sections, select "Sections" from the "View" menu. Sections have the 
 - "Name": the section's name, which the arrangement uses to play it.
 - "Chords": the number of chords in the section.
 
+When you select a section, the status bar shows how it changes the key, velocity, and tempo, and how long it lasts, in beats of the tempo it starts with. For example, a section that's twice as fast for one beat, then back to the starting tempo for another, lasts 3/2 beats. Ratios too big to write exactly are approximate, and the interval is also shown in cents.
+
 Renaming a section renames it in the arrangement too. A new section is named with the next free letter. You can't remove a section the arrangement plays, or remove every section.
 
 To edit the arrangement, select "Arrangement" from the "View" menu. Each row of the arrangement plays a section, and can also modulate, like a chord, before the section starts. The modulation's columns come first, grouped under "Modulation", then:

@@ -215,6 +215,13 @@ struct ShownSong {
 [[nodiscard]] auto get_modulation_status(const PlayState& play_state)
     -> QString;
 
+// the status tip for sections: how a section changes the key, velocity, and
+// tempo, and how long it lasts, in beats of the tempo it starts with, e.g.
+// "Interval 81/5o-4 (+22 cents); Velocity ratio 1; Tempo ratio 1; 5 beats
+// at the starting tempo". Ratios too big to write exactly are approximate
+[[nodiscard]] auto get_section_status(const QList<Chord>& timeline)
+    -> QString;
+
 // the status tip for unpitched notes, e.g. "Velocity 64; 100 bpm; Start at 0
 // ms; Duration 600 ms"
 [[nodiscard]] auto get_unpitched_status(const PlayState& play_state,
