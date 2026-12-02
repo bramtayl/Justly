@@ -800,4 +800,35 @@ void ArrangementTests::test_play_to_end_through_arrangement() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
+// like at the end of the song, editing a section's last chord with "Keep
+// later" on has nothing after it in the section to keep, so it changes the
+// sections after it, without warning
+void ArrangementTests::test_keep_later_at_section_end() {
+  static const auto COMMA = 81.0 / 80.0;
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  auto& edit_menu = main_window.song_menu_bar.edit_menu;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+  edit_menu.keep_later_modulation_action.setChecked(true);
+  edit_menu.keep_later_timing_action.setChecked(true);
+
+  auto& model = get_model(switch_table);
+  QVERIFY(model.setData(
+      model.index(4, static_cast<int>(TimelineColumn::interval_column)),
+      QVariant::fromValue(Interval(Rational(2, 5))), Qt::EditRole));
+  QVERIFY(model.setData(
+      model.index(4, static_cast<int>(TimelineColumn::beats_column)),
+      QVariant::fromValue(Rational(2)), Qt::EditRole));
+  // B starts a beat later, and an octave lower than it did
+  QCOMPARE(get_arrangement_play_state(song, 1).current_key,
+           STARTING_KEY * COMMA / 2);
+  QCOMPARE(get_arrangement_play_state(song, 1).current_time,
+           6 * BEAT_MILLISECONDS);
+
+  edit_menu.keep_later_modulation_action.setChecked(false);
+  edit_menu.keep_later_timing_action.setChecked(false);
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
 QTEST_MAIN(ArrangementTests)

@@ -178,8 +178,8 @@ Select a voice from "Voice" in the "View" menu to view and edit only that voice'
 
 While viewing one voice:
 
-- A chord with none of the voice's notes merges into the chord before it, unless it modulates, or is the first chord. So a chord's "Beats" is the time until the voice's next chord.
-- Changing a chord's "Beats", or inserting or removing chords, moves the voice's later chords, but not other voices'. The voice's chords can't start at or after the next chord that modulates. After the last one, the song gets longer or shorter instead.
+- A chord with none of the voice's notes merges into the chord before it, unless it modulates, or is the section's first chord. So a chord's "Beats" is the time until the voice's next chord.
+- Changing a chord's "Beats", or inserting or removing chords, moves the voice's later chords, but not other voices'. The voice's chords can't start at or after the next chord that modulates. After the last one, the section gets longer or shorter instead.
 - If the voice starts a note when no chord starts, Justly splits the song's chord there. If a chord is left with no notes from any voice, Justly merges it into the chord before it.
 - A new chord starts with one of the voice's notes, and new notes are for the voice.
 - Modulations are shown, but can't be changed, added, or removed, since they change every voice.
@@ -206,6 +206,8 @@ Normally, changing a chord's modulation changes the key, velocity, and tempo of 
 - Removed chords' modulations move to the chord after them.
 
 Words don't carry over, so they aren't changed. If the next chord's modulation would be too large or too fine to write as a ratio, Justly warns and doesn't make the edit. "Keep later timing" and "Keep later modulation" can be used together.
+
+Both only keep the timing or modulation of later chords in the same section. Editing a section's last chord changes when, or in what key, velocity, and tempo, every section after it in the arrangement plays, just like editing the song's last chord.
 
 ## Interface
 

@@ -34,4 +34,5 @@ struct ArrangementTests : public TestFixture {
   void test_piano_roll_arrangement_selection();
   void test_piano_roll_double_click_other_instance();
   void test_play_to_end_through_arrangement();
+  void test_keep_later_at_section_end();
 };
