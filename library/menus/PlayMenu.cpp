@@ -34,7 +34,6 @@ void play_selection(WindowBody& window_body, const bool to_end) {
   const auto& song = window_body.song;
   auto& player = window_body.player;
   auto& play_state = player.play_state;
-  const auto number_of_timeline_rows = static_cast<int>(song.timeline.size());
 
   const auto selection = get_body_table_selection(window_body);
   const auto row_type = selection.row_type;
@@ -42,54 +41,66 @@ void play_selection(WindowBody& window_body, const bool to_end) {
   const auto number_of_rows = selection.number_of_rows;
 
   stop_playing(player);
-  initialize_play(player, song);
+
+  // plays chords [first_chord_number, end_chord_number) of the shown song,
+  // or to its end
+  const auto play_chords = [&player, &play_state, to_end](
+                               const Song& shown_song,
+                               const int first_chord_number,
+                               const int end_chord_number) -> void {
+    initialize_play(player, shown_song);
+    skip_to_row(shown_song, play_state, first_chord_number);
+    static_cast<void>(play_timeline_rows(
+        player, shown_song, first_chord_number,
+        (to_end ? static_cast<int>(shown_song.timeline.size())
+                : end_chord_number) -
+            first_chord_number));
+  };
 
   switch (row_type) {
-    case RowType::timeline_type:
-      skip_to_row(song, play_state, first_row_number);
-      static_cast<void>(
-          play_timeline_rows(player, song, first_row_number,
-                             to_end ? number_of_timeline_rows - first_row_number
-                                    : number_of_rows));
+    case RowType::timeline_type: {
+      // the open section's chords where the arrangement plays them, so
+      // playing to the end goes on through the rest of the arrangement
+      const auto shown_song = get_shown_song(song);
+      const auto first_chord_number =
+          shown_song.open_chord_number + first_row_number;
+      play_chords(shown_song.song, first_chord_number,
+                  first_chord_number + number_of_rows);
       break;
+    }
     case RowType::pitched_note_type:
     case RowType::unpitched_note_type: {
-      const auto chord_number = selection.chord_number;
-      skip_to_row(song, play_state, chord_number);
-      const auto& chord = song.timeline.at(chord_number);
+      const auto shown = get_shown_song(song);
+      const auto& shown_song = shown.song;
+      const auto chord_number =
+          shown.open_chord_number + selection.chord_number;
+      initialize_play(player, shown_song);
+      skip_to_row(shown_song, play_state, chord_number);
+      const auto& chord = shown_song.timeline.at(chord_number);
       modulate(play_state, chord);
       QList<NoteEvent> events;
       if (row_type == RowType::pitched_note_type) {
-        append_selected_note_events(events, song, play_state, selection,
+        append_selected_note_events(events, shown_song, play_state, selection,
                                     chord.pitched_notes, to_end);
       } else {
-        append_selected_note_events(events, song, play_state, selection,
+        append_selected_note_events(events, shown_song, play_state, selection,
                                     chord.unpitched_notes, to_end);
       }
       if (to_end) {
         move_time(play_state, chord);
-        append_timeline_events(events, song, play_state, chord_number + 1,
-                               number_of_timeline_rows);
+        append_timeline_events(events, shown_song, play_state, chord_number + 1,
+                               static_cast<int>(shown_song.timeline.size()));
       }
-      if (play_note_events(player, song, events) && to_end) {
+      if (play_note_events(player, shown_song, events) && to_end) {
         update_final_time(player, play_state.current_time);
       }
       break;
     }
     case RowType::arrangement_type: {
-      // plays the song itself, from the selected rows' first chord
-      const auto arranged_song = get_arranged_song(song);
-      initialize_play(player, arranged_song);
-      const auto first_chord_number =
-          get_arranged_chord_number(song, first_row_number);
-      const auto end_chord_number =
-          to_end ? static_cast<int>(arranged_song.timeline.size())
-                 : get_arranged_chord_number(song,
-                                             first_row_number + number_of_rows);
-      skip_to_row(arranged_song, play_state, first_chord_number);
-      static_cast<void>(
-          play_timeline_rows(player, arranged_song, first_chord_number,
-                             end_chord_number - first_chord_number));
+      const auto shown_song = get_shown_arrangement(song);
+      const auto& row_chord_numbers = shown_song.row_chord_numbers;
+      play_chords(shown_song.song, row_chord_numbers.at(first_row_number),
+                  row_chord_numbers.at(first_row_number + number_of_rows));
       break;
     }
     case RowType::section_type:
@@ -98,6 +109,7 @@ void play_selection(WindowBody& window_body, const bool to_end) {
     case RowType::pitched_voice_type:
     case RowType::unpitched_voice_type:
       Q_ASSERT(!to_end);
+      initialize_play(player, song);
       static_cast<void>(row_type == RowType::pitched_voice_type
                             ? play_voices(player, song.pitched_voices,
                                           first_row_number, number_of_rows)

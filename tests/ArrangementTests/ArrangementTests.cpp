@@ -2,6 +2,8 @@
 
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QUndoStack>
+#include <QtWidgets/QGraphicsRectItem>
+#include <QtWidgets/QGraphicsView>
 #include <QtWidgets/QLabel>
 #include <QtWidgets/QPushButton>
 
@@ -11,6 +13,8 @@
 #include "column_numbers/TimelineColumn.hpp"
 #include "io/song_file.hpp"
 #include "menus/SongMenuBar.hpp"
+#include "piano_roll/NotesScene.hpp"
+#include "piano_roll/PianoRollWidget.hpp"
 #include "song/Song.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/IntervalRow.hpp"
@@ -137,6 +141,26 @@ auto get_arrangement_section_names(const Song& song) -> QStringList {
     names.push_back(arrangement_row.section_name);
   }
   return names;
+}
+
+// one beat at 100 bpm
+const auto BEAT_MILLISECONDS = 600.0;
+const auto OPAQUE_ALPHA = 255;
+
+// every chord in the test songs has one note, so the shown song's chord
+// number is the note bar's number
+auto get_bar_alpha(const NotesScene& notes_scene, const int chord_number)
+    -> int {
+  return get_reference(notes_scene.note_bars.at(chord_number))
+      .brush()
+      .color()
+      .alpha();
+}
+
+auto is_bar_highlighted(const NotesScene& notes_scene, const int chord_number)
+    -> bool {
+  return get_reference(notes_scene.note_bars.at(chord_number)).pen().style() !=
+         Qt::NoPen;
 }
 
 auto get_end_key(const Song& song) -> double {
@@ -658,6 +682,120 @@ void ArrangementTests::test_voice_view_across_sections() {
   // A keeps every voice's notes
   QCOMPARE(get_full_sections(song).at(0).timeline.size(), 1);
   show_voice(main_window, std::nullopt);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// the piano roll draws every chord the arrangement plays, fading the ones
+// outside the open section, where it opened
+void ArrangementTests::test_piano_roll_draws_arrangement() {
+  const auto& notes_scene = main_window.piano_roll_widget.notes_scene;
+  open_text(main_window, make_three_section_text());
+
+  // A, B, A
+  QCOMPARE(notes_scene.note_events.size(), 5 + 1 + 5);
+  QCOMPARE(notes_scene.shown_song.open_chord_number, 0);
+  QCOMPARE(notes_scene.row_start_times.at(6), 6 * BEAT_MILLISECONDS);
+  QCOMPARE(get_bar_alpha(notes_scene, 0), OPAQUE_ALPHA);
+  QCOMPARE_LT(get_bar_alpha(notes_scene, 5), OPAQUE_ALPHA);
+  QCOMPARE_LT(get_bar_alpha(notes_scene, 6), OPAQUE_ALPHA);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// opening the second A shows its chords at their time in the song
+void ArrangementTests::test_piano_roll_open_instance() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& notes_scene = main_window.piano_roll_widget.notes_scene;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  double_click_cell(switch_table, 2, ARRANGEMENT_CHORDS_COLUMN);
+  QCOMPARE(notes_scene.shown_song.open_chord_number, 6);
+  QCOMPARE_LT(get_bar_alpha(notes_scene, 0), OPAQUE_ALPHA);
+  QCOMPARE(get_bar_alpha(notes_scene, 6), OPAQUE_ALPHA);
+
+  // the open section's first chord, where the second A plays it
+  select_cell(switch_table, 0, 0);
+  QVERIFY(is_bar_highlighted(notes_scene, 6));
+  QVERIFY(!is_bar_highlighted(notes_scene, 0));
+  QCOMPARE(notes_scene.playhead_milliseconds.value_or(-1),
+           6 * BEAT_MILLISECONDS);
+  // status tips give the time in the song
+  QVERIFY(get_model(switch_table)
+              .index(0, 0)
+              .data(Qt::StatusTipRole)
+              .toString()
+              .contains("Start at 3600 ms"));
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// selecting arrangement rows selects their chords in the piano roll
+void ArrangementTests::test_piano_roll_arrangement_selection() {
+  auto& switch_table = main_window.window_body.table_with_heading.switch_table;
+  const auto& notes_scene = main_window.piano_roll_widget.notes_scene;
+  open_text(main_window, make_three_section_text());
+
+  switch_to(main_window, RowType::arrangement_type, -1);
+  select_cell(switch_table, 1, 0);
+  QVERIFY(is_bar_highlighted(notes_scene, 5));
+  QVERIFY(!is_bar_highlighted(notes_scene, 4));
+  QVERIFY(!is_bar_highlighted(notes_scene, 6));
+  QCOMPARE(notes_scene.playhead_milliseconds.value_or(-1),
+           5 * BEAT_MILLISECONDS);
+  maybe_switch_back_to_timeline(main_window, RowType::arrangement_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// double clicking a note in another section opens that section where the
+// arrangement plays it, and the note's chord
+void ArrangementTests::test_piano_roll_double_click_other_instance() {
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  auto& notes_scene = main_window.piano_roll_widget.notes_scene;
+  const auto& song = window_body.song;
+  open_text(main_window, make_three_section_text());
+
+  // the second A's second chord
+  const auto& note_bar = get_reference(notes_scene.note_bars.at(7));
+  auto& view = notes_scene.view;
+  const auto view_position =
+      view.mapFromScene(note_bar.sceneBoundingRect().center());
+  QMouseEvent double_click(
+      QEvent::MouseButtonDblClick, QPointF(view_position),
+      QPointF(get_reference(view.viewport()).mapToGlobal(view_position)),
+      Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+  notes_scene.eventFilter(view.viewport(), &double_click);
+
+  QCOMPARE(song.section_number, 0);
+  QCOMPARE(song.arrangement_row_number, 2);
+  QCOMPARE(switch_table.delegate.current_row_type, RowType::pitched_note_type);
+  QCOMPARE(get_parent_chord_number(switch_table), 1);
+  QCOMPARE(notes_scene.shown_song.open_chord_number, 6);
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// playing to the end of a section's timeline goes on through the rest of
+// the arrangement
+void ArrangementTests::test_play_to_end_through_arrangement() {
+  static const auto COMMA = 81.0 / 80.0;
+  auto& window_body = main_window.window_body;
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  const auto& notes_scene = main_window.piano_roll_widget.notes_scene;
+  auto& play_menu = main_window.song_menu_bar.play_menu;
+  open_text(main_window, make_three_section_text());
+
+  select_cell(switch_table, 4, 0);
+  play_menu.play_to_end_action.trigger();
+  QCOMPARE(window_body.player.play_state.current_key,
+           STARTING_KEY * COMMA * COMMA);
+  QCOMPARE(notes_scene.playhead_end_milliseconds, 11 * BEAT_MILLISECONDS);
+  play_menu.stop_playing_action.trigger();
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }

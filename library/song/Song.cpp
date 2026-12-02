@@ -115,18 +115,6 @@ auto get_arrangement_play_state(const Song& song, const int row_number)
   return play_state;
 }
 
-auto get_arranged_chord_number(const Song& song, const int row_number) -> int {
-  auto chord_number = 0;
-  for (auto previous_row_number = 0; previous_row_number < row_number;
-       ++previous_row_number) {
-    chord_number =
-        chord_number +
-        static_cast<int>(
-            get_arrangement_row_timeline(song, previous_row_number).size());
-  }
-  return chord_number;
-}
-
 void set_sections(Song& song, QList<Section> sections,
                   QList<ArrangementRow> arrangement) {
   Q_ASSERT(!sections.empty());
@@ -150,31 +138,94 @@ auto make_single_section_arrangement() -> QList<ArrangementRow> {
   return {arrangement_row};
 }
 
-auto get_arranged_timeline(const Song& song) -> QList<Chord> {
+namespace {
+
+// the chords the arrangement plays, each section's from get_timeline. Adds
+// the number of each arrangement row's first chord to row_chord_numbers,
+// then the number of chords
+template <typename GetTimeline>
+[[nodiscard]] auto arrange(const Song& song, GetTimeline get_timeline,
+                           QList<int>& row_chord_numbers) -> QList<Chord> {
   QList<Chord> arranged_timeline;
   // from arrangement rows whose sections haven't had a chord to put it on yet
   Modulation waiting_modulation;
   for (const auto& arrangement_row : song.arrangement) {
+    row_chord_numbers.push_back(static_cast<int>(arranged_timeline.size()));
     waiting_modulation =
         combine_modulations(waiting_modulation, arrangement_row.modulation);
     const auto section_number =
         get_section_number(song.sections, arrangement_row.section_name);
     Q_ASSERT(section_number >= 0);
-    for (auto chord : get_section_timeline(song, section_number)) {
+    for (auto chord : get_timeline(section_number)) {
       chord.modulation =
           combine_modulations(waiting_modulation, chord.modulation);
       waiting_modulation = Modulation();
       arranged_timeline.push_back(std::move(chord));
     }
   }
+  row_chord_numbers.push_back(static_cast<int>(arranged_timeline.size()));
   return arranged_timeline;
 }
 
-auto get_arranged_song(const Song& song) -> Song {
-  auto arranged_song = song;
-  set_sections(arranged_song, make_single_section(get_arranged_timeline(song)),
+// a copy of the song with timeline as its one open section, played once
+[[nodiscard]] auto make_single_section_song(const Song& song,
+                                            QList<Chord> timeline) -> Song {
+  auto single_section_song = song;
+  set_sections(single_section_song, make_single_section(std::move(timeline)),
                make_single_section_arrangement());
-  return arranged_song;
+  return single_section_song;
+}
+
+}  // namespace
+
+auto get_arranged_timeline(const Song& song) -> QList<Chord> {
+  QList<int> row_chord_numbers;
+  return arrange(
+      song,
+      [&song](const int section_number) -> const QList<Chord>& {
+        return get_section_timeline(song, section_number);
+      },
+      row_chord_numbers);
+}
+
+auto get_arranged_song(const Song& song) -> Song {
+  return make_single_section_song(song, get_arranged_timeline(song));
+}
+
+auto get_shown_arrangement(const Song& song) -> ShownSong {
+  ShownSong shown_song;
+  auto& row_chord_numbers = shown_song.row_chord_numbers;
+  const auto& voice_filter = song.voice_filter;
+  auto timeline = arrange(
+      song,
+      [&song, &voice_filter](const int section_number) -> QList<Chord> {
+        // the open section's shown timeline is already made
+        if (section_number == song.section_number) {
+          return song.timeline;
+        }
+        const auto& section_timeline =
+            song.sections.at(section_number).timeline;
+        return voice_filter.has_value()
+                   ? make_voice_timeline(section_timeline, *voice_filter)
+                   : section_timeline;
+      },
+      row_chord_numbers);
+  const auto opening_row_number = get_opening_arrangement_row(song);
+  if (opening_row_number >= 0) {
+    shown_song.open_chord_number = row_chord_numbers.at(opening_row_number);
+  }
+  shown_song.song = make_single_section_song(song, std::move(timeline));
+  return shown_song;
+}
+
+auto get_shown_song(const Song& song) -> ShownSong {
+  auto shown_song = get_shown_arrangement(song);
+  if (shown_song.open_chord_number < 0) {
+    shown_song.song = make_single_section_song(song, song.timeline);
+    shown_song.row_chord_numbers.clear();
+    shown_song.open_chord_number = 0;
+  }
+  return shown_song;
 }
 
 auto get_octave_degree(int midi_interval) -> std::tuple<int, int> {
@@ -192,20 +243,24 @@ auto get_starting_play_state(const Song& song, const double current_time)
           .current_tempo = song.starting_tempo};
 }
 
-auto initialize_playstate(const Song& song, const double current_time)
-    -> PlayState {
+auto get_section_start_state(const Song& song) -> PlayState {
   const auto row_number = get_opening_arrangement_row(song);
   if (row_number < 0) {
-    return get_starting_play_state(song, current_time);
+    return get_starting_play_state(song);
   }
-  auto play_state = get_arrangement_play_state(song, row_number);
+  return get_arrangement_play_state(song, row_number);
+}
+
+auto initialize_playstate(const Song& song, const double current_time)
+    -> PlayState {
+  auto play_state = get_section_start_state(song);
   play_state.current_time = current_time;
   return play_state;
 }
 
 auto get_play_state_before_row(const Song& song, const int row_number)
     -> PlayState {
-  auto play_state = initialize_playstate(song);
+  auto play_state = get_section_start_state(song);
   walk_timeline(play_state, song.timeline, 0, row_number,
                 [](int /*row_number*/, const Chord& /*row*/) -> void {});
   return play_state;
@@ -220,7 +275,7 @@ auto get_play_state_at_row(const Song& song, const int row_number)
 
 auto get_row_start_times(const Song& song) -> QList<double> {
   QList<double> row_start_times;
-  auto play_state = initialize_playstate(song);
+  auto play_state = get_section_start_state(song);
   walk_timeline(play_state, song.timeline, 0,
                 static_cast<int>(song.timeline.size()),
                 [&row_start_times, &play_state](int /*row_number*/,

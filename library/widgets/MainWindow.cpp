@@ -286,53 +286,46 @@ MainWindow::MainWindow()
         }
       });
 
-  // when a note is double clicked, open the notes table of its chord
-  QObject::connect(&piano_roll_widget.notes_scene,
-                   &NotesScene::note_double_clicked, this,
-                   [this](const int chord_number, const int note_number,
-                          const bool is_pitched) -> void {
-                     show_table(song_menu_bar, window_body,
-                                is_pitched ? RowType::pitched_note_type
-                                           : RowType::unpitched_note_type,
-                                chord_number, piano_roll_widget, note_number);
-                   });
+  // when a note is double clicked, open the notes table of its chord, first
+  // opening its section where the arrangement row plays it, if it's not
+  // already open there
+  QObject::connect(
+      &piano_roll_widget.notes_scene, &NotesScene::note_double_clicked, this,
+      [this](const int arrangement_row_number, const int chord_number,
+             const int note_number, const bool is_pitched) -> void {
+        auto& song = window_body.song;
+        if (arrangement_row_number >= 0 &&
+            arrangement_row_number != get_opening_arrangement_row(song)) {
+          open_section(
+              song,
+              get_section_number(
+                  song.sections,
+                  song.arrangement.at(arrangement_row_number).section_name),
+              arrangement_row_number);
+          reset_timeline_models(window_body.table_with_heading.switch_table,
+                                song);
+        }
+        show_table(song_menu_bar, window_body,
+                   is_pitched ? RowType::pitched_note_type
+                              : RowType::unpitched_note_type,
+                   chord_number, piano_roll_widget, note_number);
+      });
 
   auto& play_menu = song_menu_bar.play_menu;
-  QObject::connect(
-      &play_menu.play_action, &QAction::triggered, this, [this]() -> auto {
-        play_selection(window_body, false);
-        const auto selection = get_body_table_selection(window_body);
-        // the piano roll only shows the open section's timeline
-        if (!is_section_timeline_type(selection.row_type)) {
-          stop_piano_roll_playhead(piano_roll_widget.notes_scene);
-          return;
-        }
-        const auto [start_milliseconds, end_milliseconds] =
-            get_selection_time_bounds(window_body.song, selection);
-        start_piano_roll_playhead(piano_roll_widget.notes_scene,
-                                  start_milliseconds, end_milliseconds);
-      });
-  QObject::connect(
-      &play_menu.play_to_end_action, &QAction::triggered, this,
-      [this]() -> auto {
-        play_selection(window_body, true);
-        const auto& song = window_body.song;
-        const auto selection = get_body_table_selection(window_body);
-        if (!is_section_timeline_type(selection.row_type)) {
-          stop_piano_roll_playhead(piano_roll_widget.notes_scene);
-          return;
-        }
-        const auto first_row_number =
-            selection.row_type == RowType::timeline_type
-                ? selection.first_row_number
-                : selection.chord_number;
-        const auto [start_milliseconds, end_milliseconds] =
-            get_timeline_time_bounds(
-                song, first_row_number,
-                static_cast<int>(song.timeline.size()) - first_row_number);
-        start_piano_roll_playhead(piano_roll_widget.notes_scene,
-                                  start_milliseconds, end_milliseconds);
-      });
+  QObject::connect(&play_menu.play_action, &QAction::triggered, this,
+                   [this]() -> auto {
+                     play_selection(window_body, false);
+                     start_piano_roll_playhead_for_selection(
+                         piano_roll_widget.notes_scene,
+                         get_body_table_selection(window_body), false);
+                   });
+  QObject::connect(&play_menu.play_to_end_action, &QAction::triggered, this,
+                   [this]() -> auto {
+                     play_selection(window_body, true);
+                     start_piano_roll_playhead_for_selection(
+                         piano_roll_widget.notes_scene,
+                         get_body_table_selection(window_body), true);
+                   });
   QObject::connect(&play_menu.stop_playing_action, &QAction::triggered, this,
                    [this]() -> auto {
                      stop_playing(window_body.player);

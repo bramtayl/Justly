@@ -35,8 +35,10 @@ static const auto TICK_TO_TEXT_GAP_PIXELS = 4.0;
     -> std::pair<double, double>;
 
 // get_timeline_time_bounds for a timeline selection, or, for a note selection,
-// the start of its chord and the latest end of the selected notes; voice
-// selections have no timeline position, so callers must rule them out
+// the start of its chord and the latest end of the selected notes, or, for
+// an arrangement selection, the start of its first chord and the latest end
+// of its notes; voice and section selections have no timeline position, so
+// callers must rule them out
 [[nodiscard]] auto get_selection_time_bounds(const Song& song,
                                              const TableSelection& selection)
     -> std::pair<double, double>;
@@ -65,8 +67,14 @@ struct NotesScene : public SceneWithView {
   double time_axis_max_time_milliseconds = 0.0;
   double milliseconds_at_origin = 0.0;
 
+  // what the scene draws: every chord the arrangement plays, at its time in
+  // the song, so the open section's chord i is shown song chord
+  // shown_song.open_chord_number + i; see get_shown_song
+  ShownSong shown_song;
+  // chord_number is the shown song's
   QList<NoteEvent> note_events;
   QList<QGraphicsRectItem*> note_bars;
+  // of each shown song chord
   QList<double> row_start_times;
 
   // true while the piano roll itself selects switch table rows (on
@@ -90,9 +98,10 @@ struct NotesScene : public SceneWithView {
   // redrawing a fresh set of items. Starts out empty
   TableSelection selection;
 
-  // the timeline row under the cursor when the current playhead drag started
-  // (-1 when not dragging), so MouseMove can select the whole range of rows
-  // spanned between there and wherever the drag is now, rather than just
+  // the shown song chord under the cursor when the current playhead drag
+  // started (-1 when not dragging, or when it started outside the open
+  // section), so MouseMove can select the whole range of rows spanned
+  // between there and wherever the drag is now, rather than just
   // re-targeting a single row to the latest position and losing everything
   // dragged over in between
   int drag_start_row_number = -1;
@@ -117,8 +126,11 @@ struct NotesScene : public SceneWithView {
  signals:
   // emitted when a note in the piano roll is double-clicked; MainWindow
   // connects to this to open the pitched/unpitched notes table for the
-  // note's chord, scrolled to and highlighting that note
-  void note_double_clicked(int chord_number, int note_number, bool is_pitched);
+  // note's chord, scrolled to and highlighting that note. chord_number is
+  // the chord's in the section arrangement_row_number plays, which is -1 if
+  // the piano roll only shows the open section
+  void note_double_clicked(int arrangement_row_number, int chord_number,
+                           int note_number, bool is_pitched);
 };
 
 // for sizes that are fixed in pixels, like text and gaps
@@ -191,6 +203,13 @@ void zoom_out_piano_roll(NotesScene& notes_scene);
 void start_piano_roll_playhead(NotesScene& notes_scene,
                                double start_milliseconds,
                                double end_milliseconds);
+
+// starts the playhead for playing selection, or, if to_end, playing from it
+// to the end of the shown song, or stops it if the piano roll doesn't show
+// the selection
+void start_piano_roll_playhead_for_selection(NotesScene& notes_scene,
+                                             const TableSelection& selection,
+                                             bool to_end);
 
 void stop_piano_roll_playhead(NotesScene& notes_scene);
 

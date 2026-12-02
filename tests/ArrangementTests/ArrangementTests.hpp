@@ -29,4 +29,9 @@ struct ArrangementTests : public TestFixture {
   void test_paste_missing_section();
   void test_play_arrangement();
   void test_voice_view_across_sections();
+  void test_piano_roll_draws_arrangement();
+  void test_piano_roll_open_instance();
+  void test_piano_roll_arrangement_selection();
+  void test_piano_roll_double_click_other_instance();
+  void test_play_to_end_through_arrangement();
 };

@@ -90,14 +90,33 @@ auto is_showing_timeline(const NotesScene& notes_scene) -> bool {
              .current_row_type == RowType::timeline_type;
 }
 
-void select_timeline_rows(NotesScene& notes_scene, const int from_row_number,
-                          const int to_row_number) {
+// the number of the open section's chords the timeline table shows
+[[nodiscard]] auto get_number_of_open_chords(const NotesScene& notes_scene)
+    -> int {
+  return static_cast<int>(notes_scene.window_body.song.timeline.size());
+}
+
+// whether a shown song chord is one of the open section's, where it opened
+[[nodiscard]] auto is_open_chord(const NotesScene& notes_scene,
+                                 const int shown_chord_number) -> bool {
+  const auto open_chord_number = notes_scene.shown_song.open_chord_number;
+  return shown_chord_number >= open_chord_number &&
+         shown_chord_number <
+             open_chord_number + get_number_of_open_chords(notes_scene);
+}
+
+// selects the open section's chords from from_row_number to to_row_number,
+// both numbered in the shown song, and both open section chords
+void select_timeline_rows(NotesScene& notes_scene,
+                          const int shown_from_row_number,
+                          const int shown_to_row_number) {
   Q_ASSERT(is_showing_timeline(notes_scene));
+  Q_ASSERT(is_open_chord(notes_scene, shown_from_row_number));
+  Q_ASSERT(is_open_chord(notes_scene, shown_to_row_number));
   auto& switch_table = notes_scene.window_body.table_with_heading.switch_table;
-  const auto number_of_rows =
-      static_cast<int>(notes_scene.row_start_times.size());
-  Q_ASSERT(from_row_number >= 0 && from_row_number < number_of_rows);
-  Q_ASSERT(to_row_number >= 0 && to_row_number < number_of_rows);
+  const auto open_chord_number = notes_scene.shown_song.open_chord_number;
+  const auto from_row_number = shown_from_row_number - open_chord_number;
+  const auto to_row_number = shown_to_row_number - open_chord_number;
   const auto first_row_number = std::min(from_row_number, to_row_number);
   const auto last_row_number = std::max(from_row_number, to_row_number);
 
@@ -126,7 +145,50 @@ void select_timeline_row_at_time(NotesScene& notes_scene,
   Q_ASSERT(is_showing_timeline(notes_scene));
   const auto row_number =
       get_row_number_at_time(notes_scene.row_start_times, time_milliseconds);
-  select_timeline_rows(notes_scene, row_number, row_number);
+  // e.g. playing on into the rest of the arrangement
+  if (is_open_chord(notes_scene, row_number)) {
+    select_timeline_rows(notes_scene, row_number, row_number);
+  }
+}
+
+// the first shown song chord the selection covers, and how many, or nullopt
+// if the piano roll doesn't show it
+[[nodiscard]] auto get_shown_chords(const NotesScene& notes_scene,
+                                    const TableSelection& selection)
+    -> std::optional<std::pair<int, int>> {
+  // nothing selected
+  if (selection.number_of_rows == 0) {
+    return std::nullopt;
+  }
+  const auto& shown_song = notes_scene.shown_song;
+  switch (selection.row_type) {
+    case RowType::timeline_type:
+      return std::pair(
+          shown_song.open_chord_number + selection.first_row_number,
+          selection.number_of_rows);
+    case RowType::pitched_note_type:
+    case RowType::unpitched_note_type:
+      return std::pair(shown_song.open_chord_number + selection.chord_number,
+                       1);
+    case RowType::arrangement_type: {
+      const auto& row_chord_numbers = shown_song.row_chord_numbers;
+      // the piano roll only shows the open section
+      if (row_chord_numbers.empty()) {
+        return std::nullopt;
+      }
+      const auto first_chord_number =
+          row_chord_numbers.at(selection.first_row_number);
+      return std::pair(first_chord_number,
+                       row_chord_numbers.at(selection.first_row_number +
+                                            selection.number_of_rows) -
+                           first_chord_number);
+    }
+    case RowType::pitched_voice_type:
+    case RowType::unpitched_voice_type:
+    case RowType::section_type:
+      return std::nullopt;
+  }
+  Q_UNREACHABLE();
 }
 
 // scrolling disabled during move_playhead_maybe_scroll to prevent conflict
@@ -168,8 +230,10 @@ void highlight_selected_notes(NotesScene& notes_scene) {
   const auto& note_events = notes_scene.note_events;
 
   const auto row_type = selection.row_type;
-  const auto is_timeline_selection = row_type == RowType::timeline_type;
   const auto is_note_selection = is_note_type(row_type);
+  const auto maybe_shown_chords = get_shown_chords(notes_scene, selection);
+  const auto is_chord_selection =
+      !is_note_selection && maybe_shown_chords.has_value();
 
   // highlight notes in notes_scene.selection
   // calculate bounding box as highlighted_bounds
@@ -180,10 +244,12 @@ void highlight_selected_notes(NotesScene& notes_scene) {
     auto& note_bar = get_reference(note_bars.at(event_index));
     const auto& event = note_events.at(event_index);
     const auto is_selected =
-        is_timeline_selection
-            ? in_selected_rows(selection, event.chord_number)
+        is_chord_selection
+            ? in_selected_rows({.first_row_number = maybe_shown_chords->first,
+                                .number_of_rows = maybe_shown_chords->second},
+                               event.chord_number)
             : is_note_selection &&
-                  event.chord_number == selection.chord_number &&
+                  event.chord_number == maybe_shown_chords->first &&
                   event.is_pitched ==
                       (row_type == RowType::pitched_note_type) &&
                   in_selected_rows(selection, event.note_number);
@@ -209,10 +275,9 @@ void move_playhead_to_selection(NotesScene& notes_scene) {
   }
 
   const auto& selection = notes_scene.selection;
-  const auto row_type = selection.row_type;
 
-  // selection is empty for voice selection and/or zero rows
-  if ((row_type != RowType::timeline_type && !is_note_type(row_type)) ||
+  // e.g. voices, or zero rows
+  if (!get_shown_chords(notes_scene, selection).has_value() ||
       selection.number_of_rows == 0) {
     hide_playhead(notes_scene);
     return;
@@ -236,19 +301,25 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
   notes_scene.clear();
   notes_scene.note_bars.clear();
 
-  const auto notes_mode_chord_number = get_parent_chord_number(
+  notes_scene.shown_song = get_shown_song(song);
+  const auto& shown_song = notes_scene.shown_song;
+  const auto parent_chord_number = get_parent_chord_number(
       notes_scene.window_body.table_with_heading.switch_table);
+  const auto notes_mode_chord_number =
+      parent_chord_number == -1
+          ? -1
+          : shown_song.open_chord_number + parent_chord_number;
   // in notes mode the switch table only shows one chord's notes at a time, so
   // the piano roll mirrors that rather than keep drawing every other chord's
   // notes alongside them
-  notes_scene.note_events = get_note_events(song);
+  notes_scene.note_events = get_note_events(shown_song.song);
   if (notes_mode_chord_number != -1) {
     notes_scene.note_events.removeIf(
         [notes_mode_chord_number](const NoteEvent& event) -> bool {
           return event.chord_number != notes_mode_chord_number;
         });
   }
-  notes_scene.row_start_times = get_row_start_times(song);
+  notes_scene.row_start_times = get_row_start_times(shown_song.song);
 
   // in notes mode the axis should only span the window during which this
   // chord's own notes play, not every silent millisecond since the song
@@ -277,6 +348,7 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
   // between the time axis' labels and the first unpitched lane
   static const auto TIME_LABEL_TO_UNPITCHED_LANES_GAP_SEMITONES = 0.7;
   static const auto UNPITCHED_LANE_HEIGHT_SEMITONES = 1.0;
+  static const auto OTHER_SECTION_ALPHA = 70;
 
   const auto number_of_pitched_voices =
       static_cast<int>(song.pitched_voices.size());
@@ -328,11 +400,16 @@ void rebuild_notes_scene(NotesScene& notes_scene) {
     const auto global_voice_index =
         is_pitched ? event.voice_number
                    : number_of_pitched_voices + event.voice_number;
+    auto color = get_voice_color(global_voice_index);
+    // fade the notes the table can't show: the rest of the arrangement,
+    // including other times the open section plays
+    if (!is_open_chord(notes_scene, event.chord_number)) {
+      color.setAlpha(OTHER_SECTION_ALPHA);
+    }
     auto& note_bar = get_reference(notes_scene.addRect(
         event.start_time_milliseconds,
         bar_center_midi_number - (NOTE_BAR_HEIGHT_SEMITONES / 2), width,
-        NOTE_BAR_HEIGHT_SEMITONES, QPen(Qt::NoPen),
-        QBrush(get_voice_color(global_voice_index))));
+        NOTE_BAR_HEIGHT_SEMITONES, QPen(Qt::NoPen), QBrush(color)));
     // lets a click event trace back to the NoteEvent
     note_bar.setData(NOTE_EVENT_NUMBER_KEY, event_index);
     note_bars.push_back(&note_bar);
@@ -402,6 +479,17 @@ auto get_selection_time_bounds(const Song& song,
   if (row_type == RowType::timeline_type) {
     return get_timeline_time_bounds(song, selection.first_row_number,
                                     selection.number_of_rows);
+  }
+  if (row_type == RowType::arrangement_type) {
+    const auto shown_song = get_shown_arrangement(song);
+    const auto& row_chord_numbers = shown_song.row_chord_numbers;
+    const auto first_chord_number =
+        row_chord_numbers.at(selection.first_row_number);
+    return get_timeline_time_bounds(
+        shown_song.song, first_chord_number,
+        row_chord_numbers.at(selection.first_row_number +
+                             selection.number_of_rows) -
+            first_chord_number);
   }
   // voice rows have no timeline position
   Q_ASSERT(is_note_type(row_type));
@@ -475,6 +563,29 @@ void start_piano_roll_playhead(NotesScene& notes_scene,
   notes_scene.playhead_timer.start(PIANO_ROLL_TIMER_INTERVAL_MILLISECONDS);
 }
 
+void start_piano_roll_playhead_for_selection(NotesScene& notes_scene,
+                                             const TableSelection& selection,
+                                             const bool to_end) {
+  const auto maybe_shown_chords = get_shown_chords(notes_scene, selection);
+  if (!maybe_shown_chords.has_value()) {
+    stop_piano_roll_playhead(notes_scene);
+    return;
+  }
+  const auto& song = notes_scene.window_body.song;
+  auto [start_milliseconds, end_milliseconds] =
+      get_selection_time_bounds(song, selection);
+  if (to_end) {
+    const auto& shown_song = notes_scene.shown_song.song;
+    const auto first_chord_number = maybe_shown_chords->first;
+    end_milliseconds =
+        get_timeline_time_bounds(
+            shown_song, first_chord_number,
+            static_cast<int>(shown_song.timeline.size()) - first_chord_number)
+            .second;
+  }
+  start_piano_roll_playhead(notes_scene, start_milliseconds, end_milliseconds);
+}
+
 void stop_piano_roll_playhead(NotesScene& notes_scene) {
   end_playhead_animation(notes_scene);
   notes_scene.playhead_transition = PlayheadTransition::none;
@@ -534,8 +645,25 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
           get_note_event_number_at_position(*this, mouse_event.pos());
       if (maybe_note_event_number.has_value()) {
         const auto& note_event = note_events.at(*maybe_note_event_number);
-        emit note_double_clicked(note_event.chord_number,
-                                 note_event.note_number, note_event.is_pitched);
+        const auto shown_chord_number = note_event.chord_number;
+        const auto& row_chord_numbers = shown_song.row_chord_numbers;
+        if (row_chord_numbers.empty()) {
+          emit note_double_clicked(-1, shown_chord_number,
+                                   note_event.note_number,
+                                   note_event.is_pitched);
+        } else {
+          // the last row starting at or before the chord, since the rows of
+          // empty sections start where the next row does
+          const auto arrangement_row_number =
+              static_cast<int>(std::ranges::upper_bound(row_chord_numbers,
+                                                        shown_chord_number) -
+                               row_chord_numbers.begin()) -
+              1;
+          emit note_double_clicked(
+              arrangement_row_number,
+              shown_chord_number - row_chord_numbers.at(arrangement_row_number),
+              note_event.note_number, note_event.is_pitched);
+        }
       }
       break;
     }
@@ -558,11 +686,14 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       move_playhead_without_scroll(*this, mouse_event.pos());
       drag_start_milliseconds = *playhead_milliseconds;
       if (!row_start_times.empty()) {
-        drag_start_row_number =
+        const auto row_number =
             get_row_number_at_position(*this, mouse_event.pos());
-        if (is_showing_timeline(*this)) {
-          select_timeline_rows(*this, drag_start_row_number,
-                               drag_start_row_number);
+        // only the open section's chords have rows to select
+        if (is_open_chord(*this, row_number)) {
+          drag_start_row_number = row_number;
+          if (is_showing_timeline(*this)) {
+            select_timeline_rows(*this, row_number, row_number);
+          }
         }
       }
       // while in note mode, clicking directly on a note bar also selects
@@ -582,9 +713,11 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
             (is_pitched ? RowType::pitched_note_type
                         : RowType::unpitched_note_type)) {
           Q_ASSERT(
-              (is_pitched
-                   ? switch_table.pitched_notes_model.parent_chord_number
-                   : switch_table.unpitched_notes_model.parent_chord_number) ==
+              shown_song.open_chord_number +
+                  (is_pitched
+                       ? switch_table.pitched_notes_model.parent_chord_number
+                       : switch_table.unpitched_notes_model
+                             .parent_chord_number) ==
               note_event.chord_number);
           const auto note_number = note_event.note_number;
           // for performance, skip if right row is already selected
@@ -619,10 +752,15 @@ auto NotesScene::eventFilter(QObject* watched_pointer, QEvent* event_pointer)
       show_selection_rectangle(
           *this, std::min(drag_start_milliseconds, current_milliseconds),
           std::max(drag_start_milliseconds, current_milliseconds));
-      if (!row_start_times.empty() && is_showing_timeline(*this)) {
+      if (drag_start_row_number >= 0 && is_showing_timeline(*this)) {
+        // stop at the ends of the open section
+        const auto open_chord_number = shown_song.open_chord_number;
         select_timeline_rows(
             *this, drag_start_row_number,
-            get_row_number_at_position(*this, mouse_event.pos()));
+            std::clamp(
+                get_row_number_at_position(*this, mouse_event.pos()),
+                open_chord_number,
+                open_chord_number + get_number_of_open_chords(*this) - 1));
       }
       return true;
     }

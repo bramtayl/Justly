@@ -55,5 +55,6 @@ void append_timeline_events(QList<NoteEvent>& events, const Song& song,
                             PlayState& play_state, int first_row_number,
                             int end_row_number);
 
-// every note in the song, from the start
+// every note of the open section, from where it starts; see
+// get_section_start_state
 [[nodiscard]] auto get_note_events(const Song& song) -> QList<NoteEvent>;

@@ -168,7 +168,7 @@ To edit the arrangement, select "Arrangement" from the "View" menu. Each row of 
 
 Modulations last after the section ends, just like a chord's. So if a section ends in a different key than it started, the next time it plays, it starts from that key. For example, a section that goes up a fifth, down a fourth, up a fifth, down a fourth, and down a major third ends a syntonic comma (81/80) higher than it started, so each time it plays, it plays a comma higher. To play it in the same key each time, modulate back by the opposite ratio, e.g. 80/81, in the arrangement row that plays it again.
 
-To edit a section's timeline, double click its "Chords" cell, in either the sections or the arrangement. The timeline starts with the key, velocity, and tempo that the arrangement row plays it with. Opening a section from the sections table uses the first arrangement row that plays it, or, if the arrangement doesn't play it, the starting key, velocity, and tempo. The timeline's heading names the section, e.g. "Section A".
+To edit a section's timeline, double click its "Chords" cell, in either the sections or the arrangement. The timeline starts when, and with the key, velocity, and tempo, the arrangement row plays it, so times in the status bar are from the start of the song. Opening a section from the sections table uses the first arrangement row that plays it, or, if the arrangement doesn't play it, the starting key, velocity, and tempo. The timeline's heading names the section, e.g. "Section A".
 
 Undoing or redoing an edit to a timeline goes back to the section it was made in.
 
@@ -248,7 +248,9 @@ Select "Piano roll" from the "View" menu to show or hide the piano roll, a graph
 
 The piano roll plots pitched notes by pitch (vertical axis) against time (horizontal axis); unpitched notes are shown in lanes below the pitch axis. A legend on the right identifies each voice by color.
 
-While playing, a red playhead line marks the current playback position and scrolls to follow it. Click or drag anywhere in the piano roll to move the playhead to that time, which also selects the corresponding chord in the table. Double click a note to select it in the table.
+The piano roll shows the whole arrangement. The notes of the open section, where it was opened, are drawn normally, and the rest are faded, including other times the arrangement plays the same section. If the arrangement doesn't play the open section, the piano roll only shows that section. Selecting arrangement rows selects their notes.
+
+While playing, a red playhead line marks the current playback position and scrolls to follow it. Click or drag anywhere in the piano roll to move the playhead to that time, which also selects the corresponding chord in the table, if it's in the open section. Double click a note to select it in the table; if it's faded, Justly first opens its section where the arrangement plays it.
 
 Select "Zoom in" or "Zoom out" from the "View" menu, or hold Ctrl and scroll the mouse wheel over the piano roll, to zoom the time axis in or out under the cursor. Only the time axis zooms; the pitch axis does not.
 
@@ -303,7 +305,7 @@ In the "View" menu, you can choose among the following options:
 In the play menu, you can choose among the following options:
 
 - "Play selection" to play a selection of chords or notes. If you play a selection of chords, you will skip any previous chords, and only play the selected chords. If you play a selection of notes within a chord, you will skip any previous chords, and only play the selected notes within the current chord.
-- "Play to end" like "Play selection", but instead of stopping after the selection, Justly continues playing through to the end of the section, or, in the arrangement, to the end of the song.
+- "Play to end" like "Play selection", but instead of stopping after the selection, Justly continues playing through to the end of the song, including the rest of the arrangement.
 
 Playing arrangement rows plays their sections, starting with the key, velocity, and tempo the arrangement reaches there.
 - "Stop Playing" to stop playing.

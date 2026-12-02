@@ -128,11 +128,6 @@ void open_section(Song& song, int section_number,
 [[nodiscard]] auto get_arrangement_play_state(const Song& song, int row_number)
     -> PlayState;
 
-// how many chords the arrangement rows before row_number play, i.e. the
-// number in get_arranged_timeline of row_number's first chord
-[[nodiscard]] auto get_arranged_chord_number(const Song& song, int row_number)
-    -> int;
-
 // replaces every section and the arrangement, and opens the first section,
 // showing every voice; the caller has to tell the models. Every section name
 // must be unique, and every arrangement row's section must exist
@@ -153,6 +148,28 @@ void set_sections(Song& song, QList<Section> sections,
 // get_arranged_timeline, played once
 [[nodiscard]] auto get_arranged_song(const Song& song) -> Song;
 
+// the song as the piano roll draws it and the play menu plays it: like
+// get_arranged_song, but, while viewing one voice, only with its notes, and
+// with its chords merged the way the timeline table shows them
+struct ShownSong {
+  // one open section, played once
+  Song song;
+  // the number in song.timeline of each arrangement row's first chord, then
+  // the number of chords; empty if the shown song is only the open section
+  QList<int> row_chord_numbers;
+  // the number in song.timeline of the open section's first chord, where the
+  // opening arrangement row plays it, or -1 if the arrangement doesn't
+  // play it
+  int open_chord_number = -1;
+};
+
+// every chord the arrangement plays; see ShownSong
+[[nodiscard]] auto get_shown_arrangement(const Song& song) -> ShownSong;
+
+// get_shown_arrangement, or, if the arrangement doesn't play the open
+// section, only the open section, from the start
+[[nodiscard]] auto get_shown_song(const Song& song) -> ShownSong;
+
 [[nodiscard]] auto get_octave_degree(int midi_interval) -> std::tuple<int, int>;
 
 // the starting key, velocity, and tempo
@@ -160,10 +177,13 @@ void set_sections(Song& song, QList<Section> sections,
                                            double current_time = 0)
     -> PlayState;
 
-// where the open section starts: the key, velocity, and tempo the opening
-// arrangement row plays it with (see get_opening_arrangement_row), or, if
-// the arrangement doesn't play it, the starting ones. Times are from the
-// start of the section
+// where the open section starts: when, and with the key, velocity, and
+// tempo, the opening arrangement row plays it (see
+// get_opening_arrangement_row), or, if the arrangement doesn't play it, at
+// the start
+[[nodiscard]] auto get_section_start_state(const Song& song) -> PlayState;
+
+// get_section_start_state, but at current_time, e.g. to play from now
 [[nodiscard]] auto initialize_playstate(const Song& song,
                                         double current_time = 0) -> PlayState;
 

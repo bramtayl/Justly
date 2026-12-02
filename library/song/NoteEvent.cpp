@@ -19,7 +19,7 @@ void append_timeline_events(QList<NoteEvent>& events, const Song& song,
 
 auto get_note_events(const Song& song) -> QList<NoteEvent> {
   QList<NoteEvent> events;
-  auto play_state = initialize_playstate(song);
+  auto play_state = get_section_start_state(song);
   append_timeline_events(events, song, play_state, 0,
                          static_cast<int>(song.timeline.size()));
   return events;
