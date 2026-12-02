@@ -53,8 +53,12 @@ struct ReadScore {
   // the tonic's pitch class, from 0 for C to 11 for B, which every pitched
   // staff shares
   QList<ScoreChange<int>> keys;
-  // the written measure numbers, like "12" or "X1"
+  // the written measure numbers, like "12" or "X1", of each measure as it
+  // plays
   QList<ScoreChange<QString>> measure_numbers;
+  // where in the score each measure of measure_numbers is, from 0, so jumps
+  // are where a measure isn't the one after the measure before
+  QList<int> measure_indexes;
   // in quarter notes per minute
   QList<ScoreChange<double>> tempos;
   // empty if the score was read

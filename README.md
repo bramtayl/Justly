@@ -372,6 +372,8 @@ When the key signature changes, Justly modulates by the interval of the new key 
 
 A chord modulates wherever the key signature or the tempo changes, with the measure number in its words. Each imported note's words also start with its measure number, e.g. "m. 12: C4+" for a pitched note, or "m. 12" for an unpitched note.
 
+If the score repeats or jumps, e.g. with repeat barlines, endings, D.C., D.S., codas, or fine, Justly keeps the repeats, using sections (see [Sections and the arrangement](#sections-and-the-arrangement) above). Justly cuts the score wherever it jumps from or to, and each part between cuts becomes a section, named after its measures, e.g. "m. 1–8". The arrangement then plays the sections in the order the score does. For example, a repeat with first and second endings becomes three sections: the repeated measures, the first ending, and the second ending. Every time a section plays, it starts in the key and tempo it's written in, so the arrangement row that plays it modulates there from wherever the section before it ended. A score without repeats or jumps becomes one section. A note tied across a jump is only combined where the section first plays.
+
 Justly reads each note's pitch from its accidentals the way a musician would: a note without an accidental takes the most recent accidental on the same staff, step, and octave earlier in the measure, or otherwise the key signature. A note tied across a barline keeps the pitch it was tied from.
 
 Justly reads accidentals with arrows, which usually denote quartertone adjustments, as septimal quartertone adjustments instead.

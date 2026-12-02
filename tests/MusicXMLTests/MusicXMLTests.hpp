@@ -27,6 +27,9 @@ struct MusicXMLTests : public TestFixture {
   void test_import_musicxml_voice_named_like_program();
   void test_import_musicxml_midi_program();
   void test_import_musicxml_tempo();
+  static void test_repeats_keep_pitches_data();
+  void test_repeats_keep_pitches();
+  void test_repeat_from_another_key();
   void test_import_musicxml_unnamed_voice();
   void test_import_musicxml_duplicate_voice_names();
   void test_musicxml_endings();

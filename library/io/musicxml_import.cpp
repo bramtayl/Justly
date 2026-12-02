@@ -140,6 +140,194 @@ void add_default_voice_if_empty(QList<MusicXMLVoice>& voices) {
   }
 }
 
+// a chord as it plays, before it's put into a section, with the absolute key
+// and tempo it plays in
+struct PlayedChord {
+  int time = 0;
+  int midi_key = 0;
+  int tempo = 0;
+  QString measure_words;
+  Chord chord;
+};
+
+// a section as the score plays it
+struct SectionPlay {
+  // the section's first measure in the score, which identifies it
+  int first_measure_index = 0;
+  // its last
+  int last_measure_index = 0;
+  // the written numbers of its first and last measures
+  QString first_measure_number;
+  QString last_measure_number;
+  // when it plays, in song divisions
+  int time = 0;
+};
+
+// the sections the score plays, in the order it plays them. Each jump, e.g.
+// a repeat, an ending, or a da capo, cuts the score where it jumps from and
+// to, and every part of the score between cuts is a section, so each
+// section always plays the same measures
+template <typename ToDivisions>
+[[nodiscard]] auto get_section_plays(const ReadScore& read,
+                                     const ToDivisions& to_divisions)
+    -> QList<SectionPlay> {
+  const auto& measure_indexes = read.measure_indexes;
+  const auto number_of_played_measures =
+      static_cast<int>(measure_indexes.size());
+  const auto jumps_to = [&measure_indexes](const int played_number) -> bool {
+    return played_number == 0 || measure_indexes.at(played_number) !=
+                                     measure_indexes.at(played_number - 1) + 1;
+  };
+  // the measures sections start at
+  QSet<int> cuts;
+  for (auto played_number = 0; played_number < number_of_played_measures;
+       ++played_number) {
+    if (jumps_to(played_number)) {
+      cuts.insert(measure_indexes.at(played_number));
+      if (played_number > 0) {
+        // where it jumped from
+        cuts.insert(measure_indexes.at(played_number - 1) + 1);
+      }
+    }
+  }
+  // where it ends, e.g. at a fine
+  if (number_of_played_measures > 0) {
+    cuts.insert(measure_indexes.back() + 1);
+  }
+  QList<SectionPlay> plays;
+  for (auto played_number = 0; played_number < number_of_played_measures;
+       ++played_number) {
+    const auto measure_index = measure_indexes.at(played_number);
+    const auto& measure_number = read.measure_numbers.at(played_number);
+    if (jumps_to(played_number) || cuts.contains(measure_index)) {
+      plays.push_back({.first_measure_index = measure_index,
+                       .last_measure_index = measure_index,
+                       .first_measure_number = measure_number.value,
+                       .last_measure_number = measure_number.value,
+                       .time = to_divisions(measure_number.time)});
+    } else {
+      auto& play = plays.back();
+      play.last_measure_index = measure_index;
+      play.last_measure_number = measure_number.value;
+    }
+  }
+  return plays;
+}
+
+// how to go from one key and tempo to another, or no modulation if they're
+// the same
+[[nodiscard]] auto make_modulation(const int from_midi_key,
+                                   const int from_tempo, const int to_midi_key,
+                                   const int to_tempo,
+                                   const QString& measure_words) -> Modulation {
+  Modulation modulation;
+  if (from_midi_key != to_midi_key || from_tempo != to_tempo) {
+    modulation.interval = get_interval(to_midi_key - from_midi_key);
+    modulation.tempo_ratio = Rational(to_tempo, from_tempo);
+    modulation.words = measure_words;
+  }
+  return modulation;
+}
+
+// e.g. "m. 1–8", or, for one measure, "m. 4"
+[[nodiscard]] auto get_measures_words(const QString& first_measure_number,
+                                      const QString& last_measure_number)
+    -> QString {
+  if (first_measure_number == last_measure_number) {
+    return get_measure_words(first_measure_number);
+  }
+  return ImportedScore::tr("m. %1–%2")
+      .arg(first_measure_number, last_measure_number);
+}
+
+// puts the played chords into the sections the score plays, and the
+// arrangement that plays them. Notes are relative to the key, so every time
+// a section plays, it starts with the key and tempo it first played with,
+// and the arrangement row that plays it modulates there from wherever the
+// section before it ended. Only the first time a section plays is used, so
+// e.g. a tie across a jump is only kept where it first plays
+void arrange_played_chords(ImportedScore& score,
+                           const QList<PlayedChord>& played_chords,
+                           const QList<SectionPlay>& plays) {
+  // the number of a section's first chord, by when it plays
+  const auto get_first_chord_number = [&played_chords](const int time) -> int {
+    return static_cast<int>(
+        std::ranges::lower_bound(played_chords, time, {}, &PlayedChord::time) -
+        played_chords.cbegin());
+  };
+  struct ArrangedSection {
+    int start_midi_key = 0;
+    int start_tempo = 0;
+    int end_midi_key = 0;
+    int end_tempo = 0;
+  };
+  QMap<int, int> section_numbers;
+  QList<ArrangedSection> arranged_sections;
+  auto current_midi_key = score.starting_midi_key;
+  auto current_tempo = score.starting_tempo;
+  for (auto play_number = 0; play_number < plays.size(); ++play_number) {
+    const auto& play = plays.at(play_number);
+    const auto first_chord_number = get_first_chord_number(play.time);
+    const auto end_chord_number =
+        play_number + 1 < plays.size()
+            ? get_first_chord_number(plays.at(play_number + 1).time)
+            : static_cast<int>(played_chords.size());
+    auto section_iterator = section_numbers.constFind(play.first_measure_index);
+    if (section_iterator == section_numbers.cend()) {
+      // the first time the section plays
+      Section section;
+      ArrangedSection arranged_section{.start_midi_key = current_midi_key,
+                                       .start_tempo = current_tempo};
+      if (first_chord_number < end_chord_number) {
+        const auto& first_chord = played_chords.at(first_chord_number);
+        arranged_section.start_midi_key = first_chord.midi_key;
+        arranged_section.start_tempo = first_chord.tempo;
+      }
+      auto last_midi_key = arranged_section.start_midi_key;
+      auto last_tempo = arranged_section.start_tempo;
+      for (auto chord_number = first_chord_number;
+           chord_number < end_chord_number; ++chord_number) {
+        const auto& played_chord = played_chords.at(chord_number);
+        auto chord = played_chord.chord;
+        // a modulation only where the key or tempo changes
+        chord.modulation =
+            make_modulation(last_midi_key, last_tempo, played_chord.midi_key,
+                            played_chord.tempo, played_chord.measure_words);
+        section.timeline.push_back(std::move(chord));
+        last_midi_key = played_chord.midi_key;
+        last_tempo = played_chord.tempo;
+      }
+      arranged_section.end_midi_key = last_midi_key;
+      arranged_section.end_tempo = last_tempo;
+      // named after its measures, unless it's the only section
+      if (plays.size() > 1) {
+        section.name = get_unused_name(
+            score.sections, get_measures_words(play.first_measure_number,
+                                               play.last_measure_number));
+      } else {
+        section.name = get_default_section_name();
+      }
+      section_iterator = section_numbers.insert(
+          play.first_measure_index, static_cast<int>(score.sections.size()));
+      score.sections.push_back(std::move(section));
+      arranged_sections.push_back(arranged_section);
+    }
+    const auto section_number = section_iterator.value();
+    const auto& arranged_section = arranged_sections.at(section_number);
+    ArrangementRow arrangement_row;
+    arrangement_row.section_name = score.sections.at(section_number).name;
+    arrangement_row.modulation = make_modulation(
+        current_midi_key, current_tempo, arranged_section.start_midi_key,
+        arranged_section.start_tempo,
+        first_chord_number < end_chord_number
+            ? played_chords.at(first_chord_number).measure_words
+            : QString());
+    score.arrangement.push_back(std::move(arrangement_row));
+    current_midi_key = arranged_section.end_midi_key;
+    current_tempo = arranged_section.end_tempo;
+  }
+}
+
 }  // namespace
 
 auto import_score(QWidget& parent, const QString& filename)
@@ -294,6 +482,16 @@ auto import_score(QWidget& parent, const QString& filename)
     return std::nullopt;
   }
 
+  const auto plays = get_section_plays(read, to_divisions);
+  // every section has to start with a chord, so add empty ones where
+  // sections start with a rest. Without repeats, there's one section, which
+  // starts with its first chord, as before
+  if (plays.size() > 1) {
+    for (const auto& play : plays) {
+      chords_dict[play.time];
+    }
+  }
+
   // need at least one pitched/unpitched voice
   add_default_voice_if_empty(voices.pitched);
   add_default_voice_if_empty(voices.unpitched);
@@ -306,8 +504,19 @@ auto import_score(QWidget& parent, const QString& filename)
   score.starting_tempo = get_most_recent(tempos, chords_dict.firstKey())
                              .value_or(DEFAULT_STARTING_TEMPO);
 
-  auto last_midi_key = score.starting_midi_key;
-  auto last_tempo = score.starting_tempo;
+  // when the last note ends
+  auto end_time = 0;
+  for (auto iterator = chords_dict.cbegin(); iterator != chords_dict.cend();
+       ++iterator) {
+    const auto& chord = iterator.value();
+    end_time = std::max(
+        end_time,
+        iterator.key() + std::max(get_max_duration(chord.pitched_notes),
+                                  get_max_duration(chord.unpitched_notes)));
+  }
+
+  // every chord as it plays, without modulations yet
+  QList<PlayedChord> played_chords;
   for (auto iterator = chords_dict.cbegin(); iterator != chords_dict.cend();
        ++iterator) {
     const auto time = iterator.key();
@@ -315,24 +524,27 @@ auto import_score(QWidget& parent, const QString& filename)
     const auto next_iterator = std::next(iterator);
     const auto midi_key =
         get_most_recent(midi_keys, time).value_or(DEFAULT_STARTING_MIDI);
-    const auto tempo =
-        get_most_recent(tempos, time).value_or(DEFAULT_STARTING_TEMPO);
     const auto measure_number = get_measure_number(time);
-    const auto time_delta =
-        next_iterator == chords_dict.cend()
-            ? std::max(get_max_duration(chord.pitched_notes),
-                       get_max_duration(chord.unpitched_notes))
-            : next_iterator.key() - time;
-    const auto measure_words = get_measure_words(measure_number);
-    Chord new_chord;
-    // a modulation only where the key or tempo changes
-    if (midi_key != last_midi_key || tempo != last_tempo) {
-      Modulation modulation;
-      modulation.interval = get_interval(midi_key - last_midi_key);
-      modulation.tempo_ratio = Rational(tempo, last_tempo);
-      modulation.words = measure_words;
-      new_chord.modulation = std::move(modulation);
+    auto time_delta = next_iterator == chords_dict.cend()
+                          ? std::max(get_max_duration(chord.pitched_notes),
+                                     get_max_duration(chord.unpitched_notes))
+                          : next_iterator.key() - time;
+    // a last chord without notes, added to start a section, lasts until the
+    // notes still playing end, or, if none are, isn't needed
+    if (time_delta == 0) {
+      time_delta = end_time - time;
+      if (time_delta <= 0) {
+        continue;
+      }
     }
+    const auto measure_words = get_measure_words(measure_number);
+    PlayedChord played_chord;
+    played_chord.time = time;
+    played_chord.midi_key = midi_key;
+    played_chord.tempo =
+        get_most_recent(tempos, time).value_or(DEFAULT_STARTING_TEMPO);
+    played_chord.measure_words = measure_words;
+    auto& new_chord = played_chord.chord;
     new_chord.beats = Rational(time_delta, quarter_divisions);
     new_chord.pitched_notes =
         make_notes<PitchedNote>(chord.pitched_notes, score.voices.pitched,
@@ -351,9 +563,9 @@ auto import_score(QWidget& parent, const QString& filename)
               .arg(measure_number));
       return std::nullopt;
     }
-    score.timeline.push_back(std::move(new_chord));
-    last_midi_key = midi_key;
-    last_tempo = tempo;
+    played_chords.push_back(std::move(played_chord));
   }
+
+  arrange_played_chords(score, played_chords, plays);
   return score;
 }

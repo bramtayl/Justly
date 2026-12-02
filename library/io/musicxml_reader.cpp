@@ -880,6 +880,7 @@ auto read_score(const QString& filename) -> ReadScore {
     math.measure_number = numbers.at(index);
     result.measure_numbers.push_back(
         {.time = start, .value = numbers.at(index)});
+    result.measure_indexes.push_back(static_cast<int>(index));
     for (auto part_index = 0; part_index < parts.size(); ++part_index) {
       const auto& part = parts.at(part_index);
       if (index >= part.measures.size()) {

@@ -469,8 +469,8 @@ auto import_musicxml(MainWindow& main_window, const QString& filename) -> bool {
   }
   auto& score = maybe_score.value();
 
-  replace_song(main_window, make_single_section(std::move(score.timeline)),
-               make_single_section_arrangement(),
+  replace_song(main_window, std::move(score.sections),
+               std::move(score.arrangement),
                make_imported_voices<PitchedVoice>(score.voices.pitched),
                make_imported_voices<UnpitchedVoice>(score.voices.unpitched), {},
                midi_number_to_frequency(score.starting_midi_key), {},

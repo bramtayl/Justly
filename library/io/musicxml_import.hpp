@@ -5,7 +5,7 @@
 #include <QtCore/QString>
 #include <optional>
 
-#include "rows/Chord.hpp"
+#include "rows/Section.hpp"
 
 class QWidget;
 
@@ -30,8 +30,11 @@ struct ImportedScore {
   int starting_midi_key = 0;
   int starting_tempo = 0;
   // notes name their voices from voices; modulations only where the key or
-  // tempo changes
-  QList<Chord> timeline;
+  // tempo changes. One section, played once, unless the score repeats or
+  // jumps; then each part of the score between jumps is a section, named
+  // after its measures, e.g. "m. 1–8"
+  QList<Section> sections;
+  QList<ArrangementRow> arrangement;
 
   Q_DECLARE_TR_FUNCTIONS(ImportedScore)
 };

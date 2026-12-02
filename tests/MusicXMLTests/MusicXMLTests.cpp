@@ -7,9 +7,11 @@
 #include "io/XMLChildren.hpp"
 #include "io/XMLDocument.hpp"
 #include "io/measure_order.hpp"
+#include "io/musicxml_reader.hpp"
 #include "io/song_file.hpp"
 #include "io/xml_helpers.hpp"
 #include "menus/SongMenuBar.hpp"
+#include "song/NoteEvent.hpp"
 #include "widgets/ControlsColumn.hpp"
 #include "widgets/SpinBoxes.hpp"
 #include "widgets/SwitchTable.hpp"
@@ -49,7 +51,8 @@ void MusicXMLTests::test_musicxml() {
   auto& window_body = main_window.window_body;
 
   import_musicxml(main_window, test_dir.filePath(file_name));
-  QCOMPARE(window_body.song.timeline.size(), number_of_rows);
+  // every chord the song plays, whether or not it repeats
+  QCOMPARE(get_arranged_timeline(window_body.song).size(), number_of_rows);
 
   // an imported score has to fit song.xsd, or it would save but not reopen
   QTemporaryFile temp_file;
@@ -57,7 +60,7 @@ void MusicXMLTests::test_musicxml() {
   temp_file.close();
   save_as_file(window_body, temp_file.fileName());
   QVERIFY(open_file(main_window, temp_file.fileName()));
-  QCOMPARE(window_body.song.timeline.size(), number_of_rows);
+  QCOMPARE(get_arranged_timeline(window_body.song).size(), number_of_rows);
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
@@ -249,7 +252,7 @@ void MusicXMLTests::test_import_musicxml_tempo() {
   QCOMPARE(song.starting_tempo, 90);
 
   // C, D, then repeated, then E, then F, which modulates to the new tempo
-  const auto& timeline = song.timeline;
+  const auto timeline = get_arranged_timeline(song);
   QCOMPARE(timeline.size(), 6);
   for (auto chord_number = 0; chord_number < timeline.size(); ++chord_number) {
     QCOMPARE(modulates(timeline.at(chord_number)), chord_number == 5);
@@ -451,7 +454,10 @@ void MusicXMLTests::test_musicxml_repeat_times() {
 
   auto& window_body = main_window.window_body;
   import_musicxml(main_window, temp_file.fileName());
-  QCOMPARE(window_body.song.timeline.size(), 3);
+  // one section, played three times
+  QCOMPARE(window_body.song.sections.size(), 1);
+  QCOMPARE(window_body.song.arrangement.size(), 3);
+  QCOMPARE(get_arranged_timeline(window_body.song).size(), 3);
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
@@ -770,7 +776,18 @@ void MusicXMLTests::test_musicxml_endings() {
 
   import_musicxml(main_window, temp_file.fileName());
   // measures 1, 2 (first ending), 1, 3 (second ending)
-  QCOMPARE(main_window.window_body.song.timeline.size(), 4);
+  const auto& song = main_window.window_body.song;
+  QCOMPARE(get_arranged_timeline(song).size(), 4);
+  QStringList section_names;
+  for (const auto& section : song.sections) {
+    section_names.push_back(section.name);
+  }
+  QCOMPARE(section_names, QStringList({"m. 1", "m. 2", "m. 3"}));
+  QStringList arranged_names;
+  for (const auto& arrangement_row : song.arrangement) {
+    arranged_names.push_back(arrangement_row.section_name);
+  }
+  QCOMPARE(arranged_names, QStringList({"m. 1", "m. 2", "m. 1", "m. 3"}));
 
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
@@ -843,7 +860,7 @@ void MusicXMLTests::test_musicxml_jumps() {
   import_musicxml(main_window, temp_file.fileName());
   // each note's words start with its measure number, e.g. "m. 1: C4"
   QList<int> measures;
-  for (const auto& row : main_window.window_body.song.timeline) {
+  for (const auto& row : get_arranged_timeline(main_window.window_body.song)) {
     const auto& words = row.pitched_notes.at(0).words;
     QVERIFY(words.startsWith("m. "));
     measures.push_back(words.mid(3).section(':', 0, 0).toInt());
@@ -884,7 +901,7 @@ void MusicXMLTests::test_musicxml_jump_in_one_part() {
   temp_file.close();
 
   import_musicxml(main_window, temp_file.fileName());
-  const auto& timeline = main_window.window_body.song.timeline;
+  const auto timeline = get_arranged_timeline(main_window.window_body.song);
   QCOMPARE(timeline.size(), 4);
   for (const auto& row : timeline) {
     QCOMPARE(row.pitched_notes.size(), 2);
@@ -918,8 +935,16 @@ void MusicXMLTests::test_musicxml_tie_into_endings() {
   temp_file.close();
 
   import_musicxml(main_window, temp_file.fileName());
-  // measure 1, held through the first ending, then again through the second
-  const auto& timeline = main_window.window_body.song.timeline;
+  // measure 1, held through the first ending, then again through the second;
+  // the endings start with chords without notes, since their notes are
+  // held from measure 1
+  QList<Chord> timeline;
+  for (const auto& chord :
+       get_arranged_timeline(main_window.window_body.song)) {
+    if (!chord.pitched_notes.empty()) {
+      timeline.push_back(chord);
+    }
+  }
   QCOMPARE(timeline.size(), 2);
   for (const auto& row : timeline) {
     const auto& chord = row;
@@ -1123,6 +1148,95 @@ void MusicXMLTests::test_measure_marks() {
     measures.push_back(numbers.at(index));
   }
   QCOMPARE(measures, expected_measures);
+}
+
+namespace {
+
+// the nearest midi number of each pitched note the song plays, in the order
+// they start, then from low to high
+auto get_played_midi_numbers(const Song& song) -> QList<int> {
+  auto events = get_note_events(get_arranged_song(song));
+  events.removeIf(
+      [](const NoteEvent& event) -> bool { return !event.is_pitched; });
+  std::ranges::sort(events, {}, [](const NoteEvent& event) -> auto {
+    return std::pair(event.start_time_milliseconds, event.frequency);
+  });
+  QList<int> midi_numbers;
+  for (const auto& event : events) {
+    midi_numbers.push_back(to_int(frequency_to_midi_number(event.frequency)));
+  }
+  return midi_numbers;
+}
+
+// the same, for the score's notes as the reader unrolls them
+auto get_written_midi_numbers(const QString& file_name) -> QList<int> {
+  auto notes = read_musicxml(file_name).notes;
+  // grace notes, which have no duration, aren't imported
+  notes.removeIf([](const ScoreNote& note) -> bool {
+    return !note.is_pitched || note.duration.numerator == 0;
+  });
+  std::ranges::stable_sort(
+      notes, [](const ScoreNote& first, const ScoreNote& second) -> bool {
+        if (first.time == second.time) {
+          return first.midi_number < second.midi_number;
+        }
+        return first.time < second.time;
+      });
+  QList<int> midi_numbers;
+  for (const auto& note : notes) {
+    midi_numbers.push_back(note.midi_number);
+  }
+  return midi_numbers;
+}
+
+}  // namespace
+
+void MusicXMLTests::test_repeats_keep_pitches_data() {
+  QTest::addColumn<QString>("file_name");
+
+  QTest::newRow("repeats") << "Saltarello.musicxml";
+  QTest::newRow("repeats and key changes") << "MozartTrio.musicxml";
+  QTest::newRow("repeats and tempo changes") << "tempo.musicxml";
+}
+
+// importing a score that repeats into sections plays every note at its
+// written pitch, give or take just intonation, and in order
+void MusicXMLTests::test_repeats_keep_pitches() {
+  QFETCH(const QString, file_name);
+  const auto file_path = test_dir.filePath(file_name);
+  import_musicxml(main_window, file_path);
+  const auto& song = main_window.window_body.song;
+  QCOMPARE_GT(song.arrangement.size(), 1);
+  QCOMPARE(get_played_midi_numbers(song), get_written_midi_numbers(file_path));
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
+}
+
+// repeating back from a passage in another key goes back to the key the
+// repeated measures are written in
+void MusicXMLTests::test_repeat_from_another_key() {
+  // C major, then G major, which repeats back to the start
+  const auto body =
+      make_spelled_note("C", "4", "", "", "") + get_next_measure() +
+      R"(<attributes><key><fifths>1</fifths></key></attributes>)" +
+      make_spelled_note("D", "4", "", "", "") +
+      R"(<barline><repeat direction="backward"/></barline>)";
+  QTemporaryFile temp_file;
+  QVERIFY(temp_file.open());
+  temp_file.write(make_musicxml(get_divisions(), body).toStdString().c_str());
+  temp_file.close();
+
+  import_musicxml(main_window, temp_file.fileName());
+  const auto& song = main_window.window_body.song;
+  QCOMPARE(get_played_midi_numbers(song), QList<int>({60, 62, 60, 62}));
+  // one section, played twice; the second time, the arrangement modulates
+  // back down a fifth
+  QCOMPARE(song.sections.size(), 1);
+  QCOMPARE(song.arrangement.size(), 2);
+  QCOMPARE(song.arrangement.at(1).modulation.interval,
+           Interval(Rational(2, 3)));
+
+  open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
 QTEST_MAIN(MusicXMLTests)
