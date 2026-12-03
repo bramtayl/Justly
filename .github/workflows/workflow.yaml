@@ -3,8 +3,9 @@ on:
 env:
   VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_archives,readwrite"
   # build dependencies, removed before testing so the tests only see what
-  # the deploy script bundled
-  BREW_DEPS: fluid-synth qt libxml2 pkgconf
+  # the deploy script bundled. Only the Qt modules Justly uses, plus qttools
+  # for macdeployqt
+  BREW_DEPS: fluid-synth qtbase qtsvg qttools libxml2 pkgconf
 jobs:
   main_job:
     strategy:
