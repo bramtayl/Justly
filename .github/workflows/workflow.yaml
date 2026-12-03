@@ -12,7 +12,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Justly needs the MacOS it's built on (see CMakeLists.txt), so
+          # this matches the Intel build's, rather than following
+          # macos-latest
+          - os: macos-15
             family: macos
             cpack_generator: ZIP
             package_name: Justly-MacOS-arm64

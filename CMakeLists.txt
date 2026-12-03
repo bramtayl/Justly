@@ -3,9 +3,19 @@ cmake_minimum_required(VERSION 3.25)
 
 # on windows, pass the path to Qt, e.g. -DQt6_ROOT=C:/Qt/6.10.1/msvc2022_64
 
-# must be set before project(), otherwise CMake defaults to build version
-if (APPLE)
-    set(CMAKE_OSX_DEPLOYMENT_TARGET "12.0")
+# the oldest MacOS Justly runs on, which Info.plist tells MacOS. Homebrew's
+# libraries, which Justly bundles, are built for the MacOS they're installed
+# on or older, so this is the MacOS Justly is built on, unless set with
+# -DCMAKE_OSX_DEPLOYMENT_TARGET. Must be set before project()
+if (CMAKE_HOST_APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    # on MacOS, sw_vers -productVersion, e.g. 26.7.2
+    cmake_host_system_information(RESULT macos_version QUERY OS_RELEASE)
+    if (NOT macos_version MATCHES "^[0-9]+")
+        message(FATAL_ERROR "Couldn't read the MacOS version: ${macos_version}")
+    endif()
+    # e.g. 26.7
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+" macos_version "${macos_version}.0")
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "${macos_version}")
 endif()
 
 project(Justly VERSION 1.2.0 LANGUAGES CXX)
@@ -66,6 +76,14 @@ else()
     add_compile_options("-Wall" "-Wextra" "-Wpedantic"
         "$<$<OR:$<CONFIG:Debug>,$<BOOL:${TRACK_COVERAGE}>>:-Og>"
     )
+endif()
+
+# fails the build if a library it links needs a newer MacOS than
+# CMAKE_OSX_DEPLOYMENT_TARGET, which the linker otherwise only warns about,
+# since then Justly won't open on the MacOS it says it supports. This makes
+# every linker warning an error
+if (APPLE)
+    add_link_options("LINKER:-fatal_warnings")
 endif()
 
 if (TRACK_COVERAGE)
