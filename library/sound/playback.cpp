@@ -317,6 +317,10 @@ void export_to_file(Player& player, const Song& song,
       delete_fluid_file_renderer(&renderer);
     }
   }
+  // while finished still exists: the sequencer calls its clients' callbacks
+  // once more when it's destroyed
+  fluid_sequencer_unregister_client(sequencer.internal_pointer,
+                                    finished_timer_id);
 
   set_destination(event, player.sequencer.sequencer_id);
   set_fluid_int(settings, "synth.lock-memory", 1);

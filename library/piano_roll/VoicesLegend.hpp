@@ -9,9 +9,14 @@ struct Song;
 
 // for the voice legend on the right
 struct VoicesLegend : public SceneWithView {
+  // refits the legend when the view's scrollbar comes and goes
+  QMetaObject::Connection fit_width_connection;
+
   explicit VoicesLegend(QWidget& parent_widget);
 
-  ~VoicesLegend() override = default;
+  // the scrollbar can change range while the base scene is destroyed, after
+  // the legend is gone
+  ~VoicesLegend() override;
 
   NO_MOVE_COPY(VoicesLegend)
 };

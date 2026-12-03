@@ -45,9 +45,12 @@ VoicesLegend::VoicesLegend(QWidget& parent_widget)
   // not interactive
   view.setFocusPolicy(Qt::NoFocus);
   // the scrollbar comes and goes as the dock is resized, not just on redraw
-  QObject::connect(view.verticalScrollBar(), &QScrollBar::rangeChanged, this,
-                   [this]() -> void { fit_legend_width(*this); });
+  fit_width_connection = QObject::connect(
+      view.verticalScrollBar(), &QScrollBar::rangeChanged, this,
+      [this]() -> void { fit_legend_width(*this); });
 }
+
+VoicesLegend::~VoicesLegend() { QObject::disconnect(fit_width_connection); }
 
 auto get_voice_color(const int global_voice_index) -> QColor {
   // fixed categorical order (never cycled) -- a voice beyond the last falls

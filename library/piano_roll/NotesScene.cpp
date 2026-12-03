@@ -248,7 +248,8 @@ void highlight_selected_notes(NotesScene& notes_scene) {
             ? in_selected_rows({.first_row_number = maybe_shown_chords->first,
                                 .number_of_rows = maybe_shown_chords->second},
                                event.chord_number)
-            : is_note_selection &&
+            // nothing is selected, e.g. right after opening a notes table
+            : is_note_selection && maybe_shown_chords.has_value() &&
                   event.chord_number == maybe_shown_chords->first &&
                   event.is_pitched ==
                       (row_type == RowType::pitched_note_type) &&
