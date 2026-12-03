@@ -22,10 +22,12 @@ void set_notes_voice_name(VoicesModel<SubVoice, SubNote>& voices_model,
   }
   // viewing the voice keeps viewing it under its new name
   auto& voice_filter = song.voice_filter;
-  if (voice_filter.has_value() &&
-      voice_filter->is_pitched == SubVoice::is_pitched() &&
-      voice_filter->voice_name == old_name) {
-    voice_filter->voice_name = name;
+  if (voice_filter.has_value()) {
+    auto& voice_names = get_filter_names<SubNote>(*voice_filter);
+    const auto name_index = voice_names.indexOf(old_name);
+    if (name_index >= 0) {
+      voice_names[name_index] = name;
+    }
   }
   update_shown_timeline(song);
   voices_model.set_cell(row_number, SubVoice::get_name_column(), name);

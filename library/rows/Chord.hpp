@@ -44,7 +44,7 @@ struct Chord {
 [[nodiscard]] auto is_modulation_column(int column_number) -> bool;
 
 // whether any of the chord's modulation fields isn't its default, words
-// included, e.g. to start a new section while viewing one voice
+// included, e.g. to start a new section while viewing some voices
 [[nodiscard]] auto modulates(const Chord& chord) -> bool;
 
 void modulate(PlayState& play_state, const Modulation& modulation);

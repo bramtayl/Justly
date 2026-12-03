@@ -439,7 +439,7 @@ void push_timeline_edit(SwitchTable& switch_table, Song& song,
   const auto old_table_state = get_table_state(switch_table);
 
   QString error_message;
-  // modulations can't be edited while viewing one voice
+  // modulations can't be edited while viewing some voices
   if (switch_table.keep_later_modulation && !voice_filter.has_value() &&
       !keep_later_modulation(new_timeline, old_timeline, *command,
                              error_message)) {

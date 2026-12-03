@@ -10,6 +10,7 @@ target_sources(JustlyLibrary PUBLIC FILE_SET justly_headers FILES
     "TableWithHeading.hpp"
     "SwitchDelegate.hpp"
     "SwitchTable.hpp"
+    "VoicesPanel.hpp"
 )
 
 target_sources(JustlyLibrary PRIVATE
@@ -23,4 +24,5 @@ target_sources(JustlyLibrary PRIVATE
     "TableWithHeading.cpp"
     "SwitchDelegate.cpp"
     "SwitchTable.cpp"
+    "VoicesPanel.cpp"
 )

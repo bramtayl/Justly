@@ -11,11 +11,11 @@ struct TimelineModel : public UndoRowsModel<Chord> {
   [[nodiscard]] auto get_status(int row_number, const Chord& row) const
       -> QString override;
 
-  // while viewing one voice, a new chord starts one of the voice's notes, so
+  // while viewing some voices, a new chord starts a note for the first, so
   // it doesn't merge into the chord before it
   [[nodiscard]] auto make_empty_row() const -> Chord override;
 
-  // while viewing one voice, modulations can't be edited, since they change
+  // while viewing some voices, modulations can't be edited, since they change
   // every voice
   [[nodiscard]] auto flags(const QModelIndex& index) const
       -> Qt::ItemFlags override;

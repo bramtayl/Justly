@@ -9,8 +9,8 @@ struct ViewMenu : public QMenu {
   QAction edit_unpitched_voices_action;
   QAction edit_sections_action;
   QAction edit_arrangement_action;
-  // every voice, or one; MainWindow fills it in each time it opens
-  QMenu voice_menu;
+  // shows the dock for viewing every voice, or some
+  QAction show_voices_action;
   QAction previous_chord_action;
   QAction next_chord_action;
   QAction show_piano_roll_action;

@@ -659,7 +659,7 @@ void ArrangementTests::test_play_arrangement() {
   open_file(main_window, test_dir.filePath("test_song.justly"));
 }
 
-// viewing one voice keeps viewing it in other sections
+// viewing some voices keeps viewing them in other sections
 void ArrangementTests::test_voice_view_across_sections() {
   auto& window_body = main_window.window_body;
   auto& switch_table = window_body.table_with_heading.switch_table;
@@ -668,7 +668,7 @@ void ArrangementTests::test_voice_view_across_sections() {
             make_song_text(make_section("A", make_chord()) +
                            make_section("B", make_chord(1, 1, "Q") +
                                                  make_chord(1, 1, "P"))));
-  show_voice(main_window, VoiceFilter{.is_pitched = true, .voice_name = "P"});
+  show_voice(main_window, VoiceFilter{.pitched_voice_names = {"P"}});
 
   switch_to(main_window, RowType::section_type, -1);
   double_click_cell(switch_table, 1, SECTION_CHORDS_COLUMN);

@@ -15,6 +15,17 @@
 
 namespace {
 
+// the names of the voices being viewed, or, if there are many, how many
+[[nodiscard]] auto describe_voice_filter(const VoiceFilter& voice_filter)
+    -> QString {
+  static const auto MAX_NAMED_VOICES = 3;
+  const auto voice_names = get_all_filter_names(voice_filter);
+  const auto number_of_voices = static_cast<int>(voice_names.size());
+  return number_of_voices <= MAX_NAMED_VOICES
+             ? voice_names.join(", ")
+             : SongMenuBar::tr("%n voices", nullptr, number_of_voices);
+}
+
 template <RowInterface SubRow>
 void show_model(SwitchTable& switch_table, RowsModel<SubRow>& rows_model,
                 const RowType row_type) {
@@ -179,10 +190,11 @@ void replace_table(SongMenuBar& song_menu_bar, WindowBody& window_body,
     const auto& song = window_body.song;
     const auto& voice_filter = song.voice_filter;
     const auto& section_name = song.sections.at(song.section_number).name;
-    label_text = voice_filter.has_value()
-                     ? SongMenuBar::tr("Section %1 for %2")
-                           .arg(section_name, voice_filter->voice_name)
-                     : SongMenuBar::tr("Section %1").arg(section_name);
+    label_text =
+        voice_filter.has_value()
+            ? SongMenuBar::tr("Section %1 for %2")
+                  .arg(section_name, describe_voice_filter(*voice_filter))
+            : SongMenuBar::tr("Section %1").arg(section_name);
 
     const auto old_parent_chord_number = get_parent_chord_number(switch_table);
 

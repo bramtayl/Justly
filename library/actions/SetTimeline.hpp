@@ -61,7 +61,7 @@ struct SetTimeline : public QUndoCommand {
 
 // Runs command, which edits the timeline or notes table, to see what it
 // changes, then pushes a SetTimeline that makes the same change to the song.
-// While viewing one voice, that merges the voice's timeline back into the
+// While viewing some voices, that merges their timeline back into the
 // song's (see merge_voice_timeline). With keep_later_timing, a timeline edit
 // that changes how long its chords last takes the difference from a
 // neighboring chord, so the chords after it start at the same time. With

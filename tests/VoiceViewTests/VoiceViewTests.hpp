@@ -22,5 +22,9 @@ struct VoiceViewTests : public TestFixture {
   void test_save_while_viewing();
   void test_rename_viewed_voice();
   void test_remove_viewed_voice();
-  void test_voice_menu();
+  void test_voices_panel();
+  void test_several_voices_rows();
+  void test_several_pitched_voices();
+  void test_rename_one_of_several_voices();
+  void test_remove_one_of_several_voices();
 };

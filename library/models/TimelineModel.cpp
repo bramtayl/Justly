@@ -15,14 +15,16 @@ auto TimelineModel::make_empty_row() const -> Chord {
   if (!voice_filter.has_value()) {
     return Chord();
   }
+  // for the first voice being viewed, pitched first
   Chord chord;
-  if (voice_filter->is_pitched) {
+  const auto& pitched_voice_names = voice_filter->pitched_voice_names;
+  if (!pitched_voice_names.empty()) {
     PitchedNote note;
-    note.voice_name = voice_filter->voice_name;
+    note.voice_name = pitched_voice_names.at(0);
     chord.pitched_notes.push_back(std::move(note));
   } else {
     UnpitchedNote note;
-    note.voice_name = voice_filter->voice_name;
+    note.voice_name = voice_filter->unpitched_voice_names.at(0);
     chord.unpitched_notes.push_back(std::move(note));
   }
   return chord;

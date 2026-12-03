@@ -16,6 +16,8 @@ struct RemoveVoiceRows : public QUndoCommand {
   const QList<SubVoice> old_voice_rows;
   QList<OrphanedVoiceNameLocation> orphaned_locations;
   const QString first_remaining_voice_name;
+  // the voices being viewed before removing, to view again after undoing
+  const std::optional<VoiceFilter> old_voice_filter;
 
   RemoveVoiceRows(VoicesModel<SubVoice, SubNote>& voices_model_input,
                   const int first_deleted_row_number_input,
@@ -30,7 +32,8 @@ struct RemoveVoiceRows : public QUndoCommand {
                 .at(first_deleted_row_number == 0
                         ? first_deleted_row_number + number_of_deleted_rows
                         : 0)
-                .name) {
+                .name),
+        old_voice_filter(voices_model.song.voice_filter) {
     for_each_note<SubNote>(
         voices_model.song,
         [&](const NoteLocation& location, const QString& voice_name) -> void {
@@ -50,7 +53,7 @@ struct RemoveVoiceRows : public QUndoCommand {
       set_voice_name<SubNote>(song, orphaned_location.location,
                               orphaned_location.old_voice_name);
     }
-    update_shown_timeline(song);
+    set_full_timeline(song, get_full_timeline(song), old_voice_filter);
   }
 
   void redo() override {
@@ -60,12 +63,20 @@ struct RemoveVoiceRows : public QUndoCommand {
       set_voice_name<SubNote>(song, orphaned_location.location,
                               first_remaining_voice_name);
     }
-    // stop viewing a removed voice
-    const auto& voice_filter = song.voice_filter;
-    if (voice_filter.has_value() &&
-        voice_filter->is_pitched == SubVoice::is_pitched() &&
-        has_voice(old_voice_rows, voice_filter->voice_name)) {
-      set_full_timeline(song, get_full_timeline(song), std::nullopt);
+    // stop viewing removed voices, and, if no viewed voices are left, view
+    // every voice
+    auto voice_filter = song.voice_filter;
+    if (voice_filter.has_value()) {
+      get_filter_names<SubNote>(*voice_filter)
+          .removeIf([this](const QString& voice_name) -> bool {
+            return has_voice(old_voice_rows, voice_name);
+          });
+      if (get_all_filter_names(*voice_filter).empty()) {
+        voice_filter.reset();
+      }
+    }
+    if (voice_filter != song.voice_filter) {
+      set_full_timeline(song, get_full_timeline(song), voice_filter);
     } else {
       update_shown_timeline(song);
     }

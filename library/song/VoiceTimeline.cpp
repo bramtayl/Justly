@@ -24,8 +24,7 @@ namespace {
 template <NoteInterface SubNote>
 [[nodiscard]] auto is_voice_note(const SubNote& note,
                                  const VoiceFilter& voice_filter) -> bool {
-  return voice_filter.is_pitched == SubNote::is_pitched() &&
-         note.voice_name == voice_filter.voice_name;
+  return get_filter_names<SubNote>(voice_filter).contains(note.voice_name);
 }
 
 template <NoteInterface SubNote>
@@ -62,7 +61,7 @@ template <NoteInterface SubNote>
 }
 
 // whether merging an edited voice timeline back in keeps the chord, even if
-// the voice no longer starts notes there
+// the voices no longer start notes there
 [[nodiscard]] auto keeps_chord(const Chord& chord,
                                const VoiceFilter& voice_filter) -> bool {
   const auto number_of_notes = count_notes(chord);
@@ -71,7 +70,7 @@ template <NoteInterface SubNote>
          number_of_notes > count_voice_notes(chord, voice_filter);
 }
 
-// the full chord's notes, with the voice's replaced by voice_notes, in the
+// the full chord's notes, with the voices' replaced by voice_notes, in the
 // same places where possible
 template <NoteInterface SubNote>
 [[nodiscard]] auto merge_notes(const QList<SubNote>& full_notes,
@@ -138,7 +137,7 @@ struct MergedChord {
       if (!is_last_region && !(voice_onset < full_end)) {
         error_message = VoiceTimeline::tr(
             "Chords can't start at or after the next modulation while "
-            "viewing one voice");
+            "viewing some voices");
         return false;
       }
       merged_chords.push_back(
@@ -169,7 +168,7 @@ struct MergedChord {
       combined_chords.push_back(merged_chord);
     }
   }
-  // the voice's notes keep their places in full chords that start at the same
+  // the voices' notes keep their places in full chords that start at the same
   // time, even if the full chord would otherwise have merged
   for (auto& combined_chord : combined_chords) {
     if (combined_chord.full_chord_pointer == nullptr) {
@@ -190,7 +189,7 @@ struct MergedChord {
   auto end = full_end;
   if (is_last_region) {
     end = other_voices_end < voice_end ? voice_end : other_voices_end;
-    // e.g. if the voice's chords were all removed
+    // e.g. if the voices' chords were all removed
     if (!(combined_chords.last().onset < end)) {
       end = full_end;
     }
@@ -242,7 +241,7 @@ auto make_voice_timeline(const QList<Chord>& full_timeline,
       const auto& first_chord = get_reference(chord_pointers.at(chord_number));
       auto beats = to_fraction(first_chord.beats);
       auto next_chord_number = chord_number + 1;
-      // merge chords without the voice's notes into the one before
+      // merge chords without the voices' notes into the one before
       while (
           next_chord_number < number_of_chords &&
           count_voice_notes(get_reference(chord_pointers.at(next_chord_number)),
@@ -276,7 +275,7 @@ auto merge_voice_timeline(const QList<Chord>& full_timeline,
   const auto number_of_regions = static_cast<int>(full_regions.size());
   if (voice_regions.size() != number_of_regions) {
     error_message = VoiceTimeline::tr(
-        "Modulations can't be added or removed while viewing one voice");
+        "Modulations can't be added or removed while viewing some voices");
     return std::nullopt;
   }
   for (auto region_number = 0; region_number < number_of_regions;
@@ -292,7 +291,7 @@ auto merge_voice_timeline(const QList<Chord>& full_timeline,
                              : get_reference(voice_chords.first()).modulation;
     if (full_modulation != voice_modulation) {
       error_message = VoiceTimeline::tr(
-          "Modulations can't be changed while viewing one voice");
+          "Modulations can't be changed while viewing some voices");
       return std::nullopt;
     }
   }

@@ -9,6 +9,10 @@ Song::Song()
       sections(make_single_section({})),
       arrangement(make_single_section_arrangement()) {}
 
+auto get_all_filter_names(const VoiceFilter& voice_filter) -> QStringList {
+  return voice_filter.pitched_voice_names + voice_filter.unpitched_voice_names;
+}
+
 auto get_full_timeline(const Song& song) -> const QList<Chord>& {
   return song.voice_filter.has_value() ? song.full_timeline : song.timeline;
 }

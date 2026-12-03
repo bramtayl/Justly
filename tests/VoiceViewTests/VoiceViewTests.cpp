@@ -3,7 +3,9 @@
 #include <QtCore/QTemporaryDir>
 #include <QtGui/QClipboard>
 #include <QtGui/QUndoStack>
+#include <QtWidgets/QDockWidget>
 #include <QtWidgets/QLabel>
+#include <QtWidgets/QListWidget>
 #include <QtWidgets/QPushButton>
 
 #include "column_numbers/PitchedNoteColumn.hpp"
@@ -16,6 +18,7 @@
 #include "widgets/IntervalRow.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
+#include "widgets/VoicesPanel.hpp"
 #include "widgets/WindowBody.hpp"
 
 namespace {
@@ -73,9 +76,12 @@ const auto* const VOICE_SONG = R"(<?xml version="1.0"?>
 </song>
 )";
 
-const VoiceFilter VOICE_A{.is_pitched = true, .voice_name = "A"};
-const VoiceFilter VOICE_B{.is_pitched = true, .voice_name = "B"};
-const VoiceFilter VOICE_D{.is_pitched = false, .voice_name = "D"};
+const VoiceFilter VOICE_A{.pitched_voice_names = {"A"}};
+const VoiceFilter VOICE_B{.pitched_voice_names = {"B"}};
+const VoiceFilter VOICE_D{.unpitched_voice_names = {"D"}};
+const VoiceFilter VOICES_A_D{.pitched_voice_names = {"A"},
+                             .unpitched_voice_names = {"D"}};
+const VoiceFilter VOICES_A_B{.pitched_voice_names = {"A", "B"}};
 
 const auto BEATS_COLUMN = static_cast<int>(TimelineColumn::beats_column);
 
@@ -125,6 +131,11 @@ void set_beats(MainWindow& main_window, const int row_number,
                         QVariant::fromValue(beats), Qt::EditRole));
 }
 
+auto get_voice_item(MainWindow& main_window, const int row_number)
+    -> QListWidgetItem& {
+  return get_reference(main_window.voices_panel.voices_list.item(row_number));
+}
+
 }  // namespace
 
 void VoiceViewTests::init() {
@@ -155,8 +166,7 @@ void VoiceViewTests::test_voice_rows() {
 
   show_voice(main_window, std::nullopt);
   QCOMPARE(describe(song.timeline), FULL_TIMELINE);
-  QCOMPARE(window_body.table_with_heading.heading.text(),
-           QString("Section A"));
+  QCOMPARE(window_body.table_with_heading.heading.text(), QString("Section A"));
 }
 
 void VoiceViewTests::test_unpitched_voice_rows() {
@@ -177,7 +187,8 @@ void VoiceViewTests::test_unpitched_voice_rows() {
 
 void VoiceViewTests::test_unchanged_merge() {
   const auto& full_timeline = main_window.window_body.song.timeline;
-  for (const auto& voice_filter : {VOICE_A, VOICE_B, VOICE_D}) {
+  for (const auto& voice_filter :
+       {VOICE_A, VOICE_B, VOICE_D, VOICES_A_D, VOICES_A_B}) {
     QString error_message;
     const auto maybe_merged = merge_voice_timeline(
         full_timeline, make_voice_timeline(full_timeline, voice_filter),
@@ -270,7 +281,7 @@ void VoiceViewTests::test_past_modulation_rejected() {
   show_voice(main_window, VOICE_A);
   close_message_later(main_window, waiting_for_message,
                       "Chords can't start at or after the next modulation "
-                      "while viewing one voice");
+                      "while viewing some voices");
   auto& model = get_model(get_switch_table(main_window));
   QVERIFY(model.setData(model.index(0, BEATS_COLUMN),
                         QVariant::fromValue(Rational(3)), Qt::EditRole));
@@ -299,7 +310,8 @@ void VoiceViewTests::test_modulations_read_only() {
 
   get_selection_model(switch_table).select(interval_index, SELECT_AND_CLEAR);
   close_message_later(main_window, waiting_for_message,
-                      "Modulations can't be changed while viewing one voice");
+                      "Modulations can't be changed while viewing some "
+                      "voices");
   window_body.controls_column.octave_row.plus_button.click();
   QVERIFY(!waiting_for_message);
   QCOMPARE(describe(get_full_timeline(window_body.song)), FULL_TIMELINE);
@@ -391,8 +403,8 @@ void VoiceViewTests::test_rename_viewed_voice() {
   QVERIFY(model.setData(
       model.index(0, static_cast<int>(PitchedVoiceColumn::name_column)), "Alto",
       Qt::EditRole));
-  QCOMPARE(song.voice_filter, std::optional(VoiceFilter{.is_pitched = true,
-                                                        .voice_name = "Alto"}));
+  QCOMPARE(song.voice_filter,
+           std::optional(VoiceFilter{.pitched_voice_names = {"Alto"}}));
   QCOMPARE(describe(song.timeline),
            QStringList({"2 Alto:a0", "1 Alto:a2", "* 1", "1 Alto:a5"}));
 
@@ -418,31 +430,143 @@ void VoiceViewTests::test_remove_viewed_voice() {
   maybe_switch_back_to_timeline(main_window, RowType::pitched_voice_type);
 }
 
-void VoiceViewTests::test_voice_menu() {
-  auto& voice_menu = main_window.song_menu_bar.view_menu.voice_menu;
+void VoiceViewTests::test_voices_panel() {
+  auto& voices_panel = main_window.voices_panel;
+  auto& voices_list = voices_panel.voices_list;
+  auto& show_all_button = voices_panel.show_all_button;
   const auto& song = main_window.window_body.song;
-  emit voice_menu.aboutToShow();
 
+  // pitched voices first, every voice checked
   QStringList names;
-  QAction* d_action_pointer = nullptr;
-  for (auto* const action_pointer : voice_menu.actions()) {
-    if (action_pointer->isSeparator()) {
-      names.push_back("|");
-      continue;
-    }
-    names.push_back(action_pointer->text());
-    if (action_pointer->text() == "D") {
-      d_action_pointer = action_pointer;
-    }
+  for (auto row_number = 0; row_number < voices_list.count(); row_number++) {
+    const auto& item = get_voice_item(main_window, row_number);
+    names.push_back(item.text());
+    QCOMPARE(item.checkState(), Qt::Checked);
   }
-  QCOMPARE(names, QStringList({"&All voices", "|", "A", "B", "|", "D"}));
-  QVERIFY(voice_menu.actions().at(0)->isChecked());
+  QCOMPARE(names, QStringList({"A", "B", "D"}));
+  QVERIFY(!show_all_button.isEnabled());
 
-  get_reference(d_action_pointer).trigger();
+  // unchecking B views A and D
+  get_voice_item(main_window, 1).setCheckState(Qt::Unchecked);
+  QCOMPARE(song.voice_filter, std::optional(VOICES_A_D));
+  QVERIFY(show_all_button.isEnabled());
+  QCOMPARE(main_window.window_body.table_with_heading.heading.text(),
+           QString("Section A for A, D"));
+
+  // the last checked voice can't be unchecked
+  get_voice_item(main_window, 0).setCheckState(Qt::Unchecked);
   QCOMPARE(song.voice_filter, std::optional(VOICE_D));
-  emit voice_menu.aboutToShow();
-  QVERIFY(!voice_menu.actions().at(0)->isChecked());
-  QVERIFY(voice_menu.actions().last()->isChecked());
+  get_voice_item(main_window, 2).setCheckState(Qt::Unchecked);
+  QCOMPARE(song.voice_filter, std::optional(VOICE_D));
+  QCOMPARE(get_voice_item(main_window, 2).checkState(), Qt::Checked);
+
+  // double clicking a voice views only it
+  emit voices_list.itemDoubleClicked(&get_voice_item(main_window, 1));
+  QCOMPARE(song.voice_filter, std::optional(VOICE_B));
+  QCOMPARE(get_voice_item(main_window, 2).checkState(), Qt::Unchecked);
+
+  // checking every voice views every voice
+  get_voice_item(main_window, 0).setCheckState(Qt::Checked);
+  QCOMPARE(song.voice_filter, std::optional(VOICES_A_B));
+  get_voice_item(main_window, 2).setCheckState(Qt::Checked);
+  QVERIFY(!song.voice_filter.has_value());
+  QCOMPARE(describe(song.timeline), FULL_TIMELINE);
+
+  // as does the button
+  show_voice(main_window, VOICE_A);
+  QCOMPARE(get_voice_item(main_window, 1).checkState(), Qt::Unchecked);
+  show_all_button.click();
+  QVERIFY(!song.voice_filter.has_value());
+  QCOMPARE(get_voice_item(main_window, 1).checkState(), Qt::Checked);
+
+  // the menu shows and hides the panel
+  auto& show_voices_action =
+      main_window.song_menu_bar.view_menu.show_voices_action;
+  show_voices_action.setChecked(true);
+  QVERIFY(!main_window.voices_dock.isHidden());
+  show_voices_action.setChecked(false);
+  QVERIFY(main_window.voices_dock.isHidden());
+}
+
+// viewing a pitched and an unpitched voice shows both kinds of notes
+void VoiceViewTests::test_several_voices_rows() {
+  auto& window_body = main_window.window_body;
+  const auto& song = window_body.song;
+  auto& switch_table = get_switch_table(main_window);
+  show_voice(main_window, VOICES_A_D);
+  QCOMPARE(describe(song.timeline),
+           QStringList({"2 A:a0", "1 A:a2", "* 1", "1 A:a5 D"}));
+
+  switch_to(main_window, RowType::unpitched_note_type, 3);
+  QCOMPARE(get_model(switch_table).rowCount(), 1);
+  maybe_switch_back_to_timeline(main_window, RowType::unpitched_note_type);
+  switch_to(main_window, RowType::pitched_note_type, 3);
+  QCOMPARE(get_model(switch_table).rowCount(), 1);
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
+
+  // moving the voices' chords moves both, but not B's, and after the last
+  // modulation, the section ends when the voices' last chord does
+  set_beats(main_window, 2, Rational(1, 2));
+  QCOMPARE(describe(get_full_timeline(song)),
+           QStringList({"1 A:a0 B", "1 B", "1 A:a2", "* 1/2 B", "1 A:a5 D"}));
+
+  // a new chord starts a note for the first pitched voice
+  select_cell(switch_table, 3, 0);
+  main_window.song_menu_bar.edit_menu.insert_menu.insert_after_action.trigger();
+  QCOMPARE(describe(song.timeline).last(), QString("1 A"));
+}
+
+// viewing only pitched voices hides the unpitched notes
+void VoiceViewTests::test_several_pitched_voices() {
+  const auto& song = main_window.window_body.song;
+  auto& switch_table = get_switch_table(main_window);
+  show_voice(main_window, VOICES_A_B);
+  QCOMPARE(describe(song.timeline),
+           QStringList({"1 A:a0 B", "1 B", "1 A:a2", "* 1 B", "1 A:a5"}));
+  double_click_cell(switch_table, 4,
+                    static_cast<int>(TimelineColumn::unpitched_notes_column));
+  QCOMPARE(switch_table.delegate.current_row_type, RowType::timeline_type);
+}
+
+void VoiceViewTests::test_rename_one_of_several_voices() {
+  auto& window_body = main_window.window_body;
+  const auto& song = window_body.song;
+  show_voice(main_window, VOICES_A_D);
+  switch_to(main_window, RowType::pitched_voice_type, -1);
+  auto& model = get_model(get_switch_table(main_window));
+  QVERIFY(model.setData(
+      model.index(0, static_cast<int>(PitchedVoiceColumn::name_column)), "Alto",
+      Qt::EditRole));
+  QCOMPARE(song.voice_filter,
+           std::optional(VoiceFilter{.pitched_voice_names = {"Alto"},
+                                     .unpitched_voice_names = {"D"}}));
+  // the panel shows the new name
+  QCOMPARE(get_voice_item(main_window, 0).text(), QString("Alto"));
+  QCOMPARE(get_voice_item(main_window, 0).checkState(), Qt::Checked);
+
+  window_body.undo_stack.undo();
+  QCOMPARE(song.voice_filter, std::optional(VOICES_A_D));
+  QCOMPARE(get_voice_item(main_window, 0).text(), QString("A"));
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_voice_type);
+}
+
+// removing one of the voices being viewed keeps viewing the others
+void VoiceViewTests::test_remove_one_of_several_voices() {
+  const auto& song = main_window.window_body.song;
+  show_voice(main_window, VOICES_A_D);
+  switch_to(main_window, RowType::pitched_voice_type, -1);
+  select_cell(get_switch_table(main_window), 0, 0);
+  close_message_later(main_window, waiting_for_message,
+                      "Reassigning 3 pitched note voices to the first "
+                      "remaining voice \"B\"");
+  main_window.song_menu_bar.edit_menu.remove_rows_action.trigger();
+  QVERIFY(!waiting_for_message);
+  QCOMPARE(song.voice_filter, std::optional(VOICE_D));
+  QCOMPARE(describe(song.timeline), QStringList({"3", "* 1", "1 D"}));
+
+  main_window.window_body.undo_stack.undo();
+  QCOMPARE(song.voice_filter, std::optional(VOICES_A_D));
+  maybe_switch_back_to_timeline(main_window, RowType::pitched_voice_type);
 }
 
 QTEST_MAIN(VoiceViewTests)

@@ -18,21 +18,46 @@ static const auto DEFAULT_STARTING_TEMPO = 100;
 static const auto MAX_TEMPO = 999;
 static const auto DEFAULT_STARTING_VELOCITY = 64;
 
-// shows only one voice's notes in the timeline
+// shows only some voices' notes in the timeline: the named voices, in the
+// order the voices tables list them. At least one name, of either kind
 struct VoiceFilter {
-  bool is_pitched = true;
-  QString voice_name;
+  QStringList pitched_voice_names = {};
+  QStringList unpitched_voice_names = {};
 
   [[nodiscard]] auto operator==(const VoiceFilter& other_filter) const
       -> bool = default;
 };
+
+// the filter's names of SubNote's kind of voice
+template <NoteInterface SubNote>
+[[nodiscard]] auto get_filter_names(const VoiceFilter& voice_filter)
+    -> const QStringList& {
+  if constexpr (SubNote::is_pitched()) {
+    return voice_filter.pitched_voice_names;
+  } else {
+    return voice_filter.unpitched_voice_names;
+  }
+}
+
+template <NoteInterface SubNote>
+[[nodiscard]] auto get_filter_names(VoiceFilter& voice_filter) -> QStringList& {
+  if constexpr (SubNote::is_pitched()) {
+    return voice_filter.pitched_voice_names;
+  } else {
+    return voice_filter.unpitched_voice_names;
+  }
+}
+
+// every name in the filter, pitched first
+[[nodiscard]] auto get_all_filter_names(const VoiceFilter& voice_filter)
+    -> QStringList;
 
 struct Song {
   double starting_key;
   double starting_velocity = DEFAULT_STARTING_VELOCITY;
   double starting_tempo = DEFAULT_STARTING_TEMPO;
   // what the timeline table shows: every voice's notes, or, with a
-  // voice_filter, only that voice's. Use get_full_timeline for the song
+  // voice_filter, only its voices'. Use get_full_timeline for the song
   // itself, e.g. to save it
   QList<Chord> timeline;
   std::optional<VoiceFilter> voice_filter;
@@ -149,8 +174,8 @@ void set_sections(Song& song, QList<Section> sections,
 [[nodiscard]] auto get_arranged_song(const Song& song) -> Song;
 
 // the song as the piano roll draws it and the play menu plays it: like
-// get_arranged_song, but, while viewing one voice, only with its notes, and
-// with its chords merged the way the timeline table shows them
+// get_arranged_song, but, while viewing some voices, only with their notes,
+// and with its chords merged the way the timeline table shows them
 struct ShownSong {
   // one open section, played once
   Song song;
@@ -219,8 +244,7 @@ struct ShownSong {
 // tempo, and how long it lasts, in beats of the tempo it starts with, e.g.
 // "Interval 81/5o-4 (+22 cents); Velocity ratio 1; Tempo ratio 1; 5 beats
 // at the starting tempo". Ratios too big to write exactly are approximate
-[[nodiscard]] auto get_section_status(const QList<Chord>& timeline)
-    -> QString;
+[[nodiscard]] auto get_section_status(const QList<Chord>& timeline) -> QString;
 
 // the status tip for unpitched notes, e.g. "Velocity 64; 100 bpm; Start at 0
 // ms; Duration 600 ms"

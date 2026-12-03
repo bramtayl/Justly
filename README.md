@@ -137,7 +137,7 @@ Chords have the following fields, each corresponding to a column. The modulation
 - "Pitched notes": the number of pitched notes in the chord.
 - "Unpitched notes": the number of unpitched notes in the chord.
 
-A chord that modulates never merges into the chord before it while viewing one voice (see below), even if it only has words.
+A chord that modulates never merges into the chord before it while viewing some voices (see below), even if it only has words.
 
 Both pitched and unpitched notes both have the following fields:
 
@@ -174,18 +174,24 @@ To edit a section's timeline, double click its "Chords" cell, in either the sect
 
 Undoing or redoing an edit to a timeline goes back to the section it was made in.
 
-### Viewing one voice
+### Viewing some voices
 
-Select a voice from "Voice" in the "View" menu to view and edit only that voice's notes. Select "All voices" to go back.
+Select "Shown voices" in the "View" menu to open a panel with a checkbox for each voice, in the same color as in the piano roll.
+Uncheck voices to hide their notes, and view and edit only the checked voices' notes.
+Double click a voice to view only that voice.
+Click "Show all voices", or check every voice, to go back.
+At least one voice stays checked.
 
-While viewing one voice:
+While viewing some voices:
 
-- A chord with none of the voice's notes merges into the chord before it, unless it modulates, or is the section's first chord. So a chord's "Beats" is the time until the voice's next chord.
-- Changing a chord's "Beats", or inserting or removing chords, moves the voice's later chords, but not other voices'. The voice's chords can't start at or after the next chord that modulates. After the last one, the section gets longer or shorter instead.
-- If the voice starts a note when no chord starts, Justly splits the song's chord there. If a chord is left with no notes from any voice, Justly merges it into the chord before it.
-- A new chord starts with one of the voice's notes, and new notes are for the voice.
+- A chord with none of the voices' notes merges into the chord before it, unless it modulates, or is the section's first chord. So a chord's "Beats" is the time until the voices' next chord.
+- Changing a chord's "Beats", or inserting or removing chords, moves the voices' later chords, but not other voices'. The voices' chords can't start at or after the next chord that modulates. After the last one, the section gets longer or shorter instead.
+- If the voices start a note when no chord starts, Justly splits the song's chord there. If a chord is left with no notes from any voice, Justly merges it into the chord before it.
+- A new chord starts with a note for the first checked voice, pitched voices first. New notes are for the first checked voice of their kind.
+- The pitched or unpitched notes of a chord only open if a voice of that kind is checked.
 - Modulations are shown, but can't be changed, added, or removed, since they change every voice.
-- Playing and the piano roll only include the voice. Saving and exporting include every voice.
+- Playing and the piano roll only include the checked voices. Saving and exporting include every voice.
+- Renaming a voice keeps it checked. Removing every checked voice shows every voice again.
 
 Undoing or redoing an edit goes back to the view it was made in.
 
@@ -197,7 +203,7 @@ Normally, changing how long chords last moves every chord after them. To keep th
 - Inserted chords take their time from the chord before them.
 - Removed chords give their time to the chord before them, or, if there isn't one, the chord after.
 
-While viewing one voice, this only changes the voice's chords, and never takes time from a chord that modulates.
+While viewing some voices, this only changes their chords, and never takes time from a chord that modulates.
 
 ### Keeping later modulation
 
@@ -297,7 +303,7 @@ In the "View" menu, you can choose among the following options:
 - "Unpitched voices" to view unpitched voices.
 - "Sections" to view the sections (see [Sections and the arrangement](#sections-and-the-arrangement) above).
 - "Arrangement" to view the arrangement.
-- "Voice" to view every voice, or only one (see [Viewing one voice](#viewing-one-voice) above).
+- "Shown voices" to show or hide the panel for viewing every voice, or only some (see [Viewing some voices](#viewing-some-voices) above).
 - "Previous chord" to view the pitched or unpitched notes of the previous chord.
 - "Next chord" to view the pitched or unpitched notes of the next chord.
 - "Piano roll" to show or hide the piano roll (see [Piano roll](#piano-roll) above).

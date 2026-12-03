@@ -1,10 +1,11 @@
 #include "widgets/MainWindow.hpp"
 
 #include <QtCore/QTimer>
-#include <QtGui/QActionGroup>
 #include <QtGui/QCloseEvent>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QDockWidget>
+#include <QtWidgets/QListWidget>
+#include <QtWidgets/QPushButton>
 #include <QtWidgets/QStatusBar>
 
 #include "actions/SetTimeline.hpp"
@@ -24,6 +25,7 @@
 #include "sound/Player.hpp"
 #include "widgets/SwitchTable.hpp"
 #include "widgets/TableWithHeading.hpp"
+#include "widgets/VoicesPanel.hpp"
 
 namespace {
 
@@ -64,37 +66,57 @@ void connect_show_rows(RowsModelBase& rows_model, QObject& context,
                    });
 }
 
-// fills in the voice menu, which has to change whenever voices do
-void fill_voice_menu(MainWindow& main_window) {
-  auto& voice_menu = main_window.song_menu_bar.view_menu.voice_menu;
-  voice_menu.clear();
-  auto& action_group =  // NOLINT(cppcoreguidelines-owning-memory)
-      *(new QActionGroup(&voice_menu));
-  const auto& song = main_window.window_body.song;
-  const auto add_voice_action =
-      [&main_window, &voice_menu, &action_group, &song](
-          const QString& text,
-          const std::optional<VoiceFilter>& voice_filter) -> void {
-    auto& action = get_reference(voice_menu.addAction(text));
-    action.setCheckable(true);
-    action.setChecked(song.voice_filter == voice_filter);
-    action_group.addAction(&action);
-    QObject::connect(&action, &QAction::triggered, &main_window,
-                     [&main_window, voice_filter]() -> void {
-                       show_voice(main_window, voice_filter);
-                     });
+// views the voices checked in the voices panel, unless none are, which
+// can't be shown, so the panel goes back to the voices being viewed
+void show_checked_voices(MainWindow& main_window) {
+  auto& voices_panel = main_window.voices_panel;
+  if (has_checked_voice(voices_panel)) {
+    show_voice(main_window, get_checked_filter(voices_panel));
+  } else {
+    fill_voices_panel(voices_panel, main_window.window_body.song);
+  }
+}
+
+void connect_voices_panel(MainWindow& main_window) {
+  auto& voices_panel = main_window.voices_panel;
+  auto& voices_list = voices_panel.voices_list;
+  QObject::connect(
+      &voices_list, &QListWidget::itemChanged, &main_window,
+      [&main_window]() -> void { show_checked_voices(main_window); });
+  QObject::connect(&voices_list, &QListWidget::itemDoubleClicked, &main_window,
+                   [&main_window, &voices_panel,
+                    &voices_list](QListWidgetItem* item_pointer) -> void {
+                     check_only_voice(voices_panel,
+                                      voices_list.row(item_pointer));
+                     show_checked_voices(main_window);
+                   });
+  QObject::connect(
+      &voices_panel.show_all_button, &QPushButton::clicked, &main_window,
+      [&main_window]() -> void { show_voice(main_window, std::nullopt); });
+
+  // the voices, or the voices being viewed, may have changed
+  const auto refill = [&main_window]() -> void {
+    fill_voices_panel(main_window.voices_panel, main_window.window_body.song);
   };
-  add_voice_action(MainWindow::tr("&All voices"), std::nullopt);
-  voice_menu.addSeparator();
-  for (const auto& voice : song.pitched_voices) {
-    add_voice_action(voice.name,
-                     VoiceFilter{.is_pitched = true, .voice_name = voice.name});
-  }
-  voice_menu.addSeparator();
-  for (const auto& voice : song.unpitched_voices) {
-    add_voice_action(
-        voice.name, VoiceFilter{.is_pitched = false, .voice_name = voice.name});
-  }
+  auto& window_body = main_window.window_body;
+  QObject::connect(&window_body.undo_stack, &QUndoStack::indexChanged,
+                   &main_window, refill);
+  auto& switch_table = window_body.table_with_heading.switch_table;
+  QObject::connect(&switch_table.pitched_voices_model,
+                   &QAbstractItemModel::modelReset, &main_window, refill);
+  QObject::connect(&switch_table.unpitched_voices_model,
+                   &QAbstractItemModel::modelReset, &main_window, refill);
+
+  auto& voices_dock = main_window.voices_dock;
+  voices_dock.setWidget(&voices_panel);
+  main_window.addDockWidget(Qt::RightDockWidgetArea, &voices_dock);
+  voices_dock.setVisible(false);
+  auto& show_voices_action =
+      main_window.song_menu_bar.view_menu.show_voices_action;
+  QObject::connect(&show_voices_action, &QAction::toggled, &voices_dock,
+                   &QDockWidget::setVisible);
+  QObject::connect(&voices_dock, &QDockWidget::visibilityChanged,
+                   &show_voices_action, &QAction::setChecked);
 }
 
 void connect_switch_to_table(QAction& action, QObject& context,
@@ -143,7 +165,9 @@ MainWindow::MainWindow()
     : window_body(*(new WindowBody)),
       song_menu_bar(*(new SongMenuBar(window_body))),
       piano_roll_widget(*(new PianoRollWidget(window_body))),
-      piano_roll_dock(*(new QDockWidget(MainWindow::tr("Piano Roll"), this))) {
+      piano_roll_dock(*(new QDockWidget(MainWindow::tr("Piano Roll"), this))),
+      voices_panel(*(new VoicesPanel)),
+      voices_dock(*(new QDockWidget(MainWindow::tr("Shown Voices"), this))) {
   setWindowIcon(QIcon(get_share_file("Justly.svg")));
 
   auto& switch_table = window_body.table_with_heading.switch_table;
@@ -220,10 +244,13 @@ MainWindow::MainWindow()
           const auto is_unpitched_notes =
               column ==
               static_cast<int>(TimelineColumn::unpitched_notes_column);
-          // while viewing one voice, only its kind of notes are shown
+          // while viewing some voices, only their kinds of notes are shown
           const auto& voice_filter = window_body.song.voice_filter;
-          const auto shows_kind = !voice_filter.has_value() ||
-                                  voice_filter->is_pitched == is_pitched_notes;
+          const auto shows_kind =
+              !voice_filter.has_value() ||
+              !(is_pitched_notes ? voice_filter->pitched_voice_names
+                                 : voice_filter->unpitched_voice_names)
+                   .empty();
           if ((is_pitched_notes || is_unpitched_notes) && shows_kind) {
             show_table(song_menu_bar, window_body,
                        (is_pitched_notes ? RowType::pitched_note_type
@@ -233,9 +260,7 @@ MainWindow::MainWindow()
         }
       });
 
-  QObject::connect(&song_menu_bar.view_menu.voice_menu, &QMenu::aboutToShow,
-                   this, [this]() -> void { fill_voice_menu(*this); });
-  fill_voice_menu(*this);
+  connect_voices_panel(*this);
 
   connect_navigate_chord_action(song_menu_bar.view_menu.previous_chord_action,
                                 *this, song_menu_bar, window_body,
@@ -384,4 +409,5 @@ void show_voice(MainWindow& main_window,
   show_full_timeline(window_body.table_with_heading.switch_table, song,
                      get_full_timeline(song), voice_filter, TableState());
   rebuild_piano_roll_scene(main_window.piano_roll_widget);
+  fill_voices_panel(main_window.voices_panel, song);
 }

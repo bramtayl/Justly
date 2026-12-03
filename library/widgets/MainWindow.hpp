@@ -8,6 +8,7 @@
 
 struct PianoRollWidget;
 struct SongMenuBar;
+struct VoicesPanel;
 struct WindowBody;
 
 struct MainWindow : public QMainWindow {
@@ -16,6 +17,8 @@ struct MainWindow : public QMainWindow {
   SongMenuBar& song_menu_bar;
   PianoRollWidget& piano_roll_widget;
   QDockWidget& piano_roll_dock;
+  VoicesPanel& voices_panel;
+  QDockWidget& voices_dock;
 
   explicit MainWindow();
 
@@ -28,7 +31,7 @@ struct MainWindow : public QMainWindow {
 
 void set_up();
 
-// shows every voice's notes, or, with a voice_filter, one voice's, in the
+// shows every voice's notes, or, with a voice_filter, only its voices', in the
 // timeline. Not undoable, since it doesn't change the song
 void show_voice(MainWindow& main_window,
                 const std::optional<VoiceFilter>& voice_filter);

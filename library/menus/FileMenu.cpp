@@ -78,7 +78,7 @@ FileMenu::FileMenu(WindowBody& window_body)
             FileMenu::tr("WAV file (*.wav)"), QFileDialog::AcceptSave, ".wav",
             FileMenu::tr("Export"));
         if (maybe_file.has_value()) {
-          // every voice, even while viewing one
+          // every voice, even while viewing some
           export_to_file(window_body.player,
                          get_arranged_song(window_body.song), *maybe_file);
         }
