@@ -43,8 +43,9 @@ void ExportTests::test_export_via_dialog() {
   static const auto STEREO = 2;
   static const auto MILLISECONDS_PER_SECOND = 1000.0;
   // the renderer stops at the end of the block where the finished timer
-  // fires, so allow a few blocks of slack either way
-  static const auto LENGTH_TOLERANCE_MILLISECONDS = 10.0;
+  // fires, so allow a few blocks of slack either way (blocks are larger on
+  // Windows, where fluidsynth's default audio.period-size is bigger)
+  static const auto LENGTH_TOLERANCE_MILLISECONDS = 20.0;
   // the first note starts at the end of the padding, so check a bit less
   static const auto LEAD_IN_CHECK_MILLISECONDS = 400.0;
   // out of 32767
