@@ -31,6 +31,15 @@
                 "CMAKE_BUILD_TYPE": "Release",
                 "TRACK_COVERAGE": "ON"
             }
+        },
+        {
+            "name": "asan",
+            "displayName": "Debug with tests, sanitizers, and libstdc++ assertions (GCC or Clang)",
+            "inherits": "debug-tests",
+            "cacheVariables": {
+                "CMAKE_CXX_FLAGS": "-g1 -D_GLIBCXX_ASSERTIONS -fsanitize=address,undefined -fno-omit-frame-pointer",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
+            }
         }
     ],
     "buildPresets": [
@@ -48,6 +57,11 @@
             "name": "coverage",
             "configurePreset": "coverage",
             "configuration": "Release"
+        },
+        {
+            "name": "asan",
+            "configurePreset": "asan",
+            "configuration": "Debug"
         }
     ],
     "testPresets": [
@@ -69,6 +83,20 @@
                 "outputOnFailure": true,
                 "maxPassedTestOutputSize": 10000000,
                 "maxFailedTestOutputSize": 10000000
+            }
+        },
+        {
+            "name": "asan",
+            "configurePreset": "asan",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true,
+                "maxPassedTestOutputSize": 10000000,
+                "maxFailedTestOutputSize": 10000000
+            },
+            "environment": {
+                "ASAN_OPTIONS": "detect_leaks=0",
+                "UBSAN_OPTIONS": "halt_on_error=1:print_stacktrace=1"
             }
         }
     ]

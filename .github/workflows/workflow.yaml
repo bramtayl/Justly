@@ -225,6 +225,49 @@ jobs:
           without_tests/Justly-*.msi
         if-no-files-found: error
 
+  # catches memory errors and undefined behavior, and, with libstdc++'s
+  # assertions, the kind of misuse MSVC's debug library would otherwise only
+  # report as a dialog that hangs the Windows tests. Leak checking is off:
+  # Qt, fontconfig, and fluidsynth deliberately leak at exit
+  asan_job:
+    runs-on: ubuntu-26.04
+    steps:
+    - name: Download
+      uses: actions/checkout@v7
+
+    - name: Install dependencies
+      run: >
+        sudo apt-get update &&
+        sudo apt-get install -y
+        cmake
+        libfluidsynth-dev
+        libqt6svg6-dev
+        libxml2-dev
+        qt6-base-dev
+        zlib1g-dev
+
+    - name: Restore the soundfont from the cache if available
+      uses: actions/cache@v6
+      with:
+        path: share/MS_Basic.sf3
+        key: ubuntu-26.04-soundfont_cache-v4
+
+    # CMake checks the soundfont's hash
+    - name: Download the soundfont if it's not cached
+      run: |
+        if [ ! -f share/MS_Basic.sf3 ]; then
+          curl --fail --location --output share/MS_Basic.sf3 "https://github.com/musescore/MuseScore/raw/v4.7.4/share/sound/MS%20Basic.sf3"
+        fi
+
+    - name: Configure
+      run: cmake --preset asan
+
+    - name: Build
+      run: cmake --build --preset asan
+
+    - name: Test
+      run: ctest --preset asan
+
   # builds the Flatpak the way Flathub will, and uploads it as a bundle that
   # the release includes
   flatpak_job:
@@ -256,7 +299,7 @@ jobs:
   # a separate job, so a release only happens if every platform passed,
   # and the platforms don't race each other to create it
   release_job:
-    needs: [main_job, flatpak_job]
+    needs: [main_job, asan_job, flatpak_job]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
