@@ -723,11 +723,14 @@ void TableTests::test_undo_shows_changed_rows() {
   auto& undo_stack = window_body.undo_stack;
   auto& view_menu = main_window.song_menu_bar.view_menu;
   const auto words_column = static_cast<int>(PitchedNoteColumn::words_column);
-  const auto& notes = window_body.song.timeline.at(1).pitched_notes;
+  // undoing and redoing replace the timeline, so look the notes up each time
+  const auto get_words = [&window_body]() -> QString {
+    return window_body.song.timeline.at(1).pitched_notes.at(0).words;
+  };
 
   switch_to(main_window, RowType::pitched_note_type, 1);
   auto& model = get_model(switch_table);
-  const auto old_words = notes.at(0).words;
+  const auto old_words = get_words();
   QVERIFY(model.setData(model.index(0, words_column), "edited", Qt::EditRole));
 
   view_menu.next_chord_action.trigger();
@@ -736,13 +739,13 @@ void TableTests::test_undo_shows_changed_rows() {
   undo_stack.undo();
   QCOMPARE(switch_table.delegate.current_row_type, RowType::pitched_note_type);
   QCOMPARE(get_parent_chord_number(switch_table), 1);
-  QCOMPARE(notes.at(0).words, old_words);
+  QCOMPARE(get_words(), old_words);
 
   view_menu.back_to_timeline_action.trigger();
   undo_stack.redo();
   QCOMPARE(switch_table.delegate.current_row_type, RowType::pitched_note_type);
   QCOMPARE(get_parent_chord_number(switch_table), 1);
-  QCOMPARE(notes.at(0).words, "edited");
+  QCOMPARE(get_words(), QString("edited"));
 
   undo_stack.undo();
   maybe_switch_back_to_timeline(main_window, RowType::pitched_note_type);
